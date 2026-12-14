@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_03de021decf53a 20-22
+README.md
+  s_b78d39dcf8f6bf::t_45730cdb245aef 166,170-172
+docs/009-reduce.md
+  s_b78d39dcf8f6bf::t_52ea90113e4e26 1,5,42-52
+docs/limitations.md
+  s_b78d39dcf8f6bf::t_7bfee1c5daa72f 7-9
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_f5674e3bb8909a 9,12,19,21,112-192
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_ac716fec76fcd2 279-306
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_fc3c423cc299af 24,26-33,35-66,68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f0e9f7cb0f9d9bf3c79969f1e7bc3a021d33f594",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
