@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace Photon\Exception;
 
-final class CompilationException extends PhotonException
+class CompilationException extends PhotonException
 {
-    public function __construct(string $id, string $file, int $line, string $reason)
-    {
-        parent::__construct("$id $file:$line $reason");
+    public function __construct(
+        public readonly string $id,
+        public readonly string $sourceFile,
+        public readonly int $sourceLine,
+        string $reason,
+    ) {
+        parent::__construct("$id $sourceFile:$sourceLine $reason");
     }
 }

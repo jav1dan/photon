@@ -1,9 +1,27 @@
 # PHoton
 
 PHoton compiles a small PHP kernel to CUDA C++ and uses NVRTC to produce PTX.
-This proof of concept accepts a named, file-backed function with a single
+The CUDA prototype executes a named, file-backed function with a single
 `#[Kernel]` attribute, two plain `float` parameters, and one return statement
 adding those parameters in either order. Each input is a list of PHP floats.
+
+## PHP frontend
+
+The [frontend](docs/002-frontend.md) also checks arithmetic, math calls,
+local variables, branches and bounded loops. It runs without FFI or CUDA.
+For example, after installing Composer dependencies, inspect a declaration
+without executing its file.
+
+```php
+require 'vendor/autoload.php';
+
+$frontend = new Photon\Compiler\Frontend();
+$source = $frontend->analyzeFile('tests/Fixtures/functions.php', 'Second\norm');
+echo $source->function->namespacedName;
+```
+
+Analysis of this norm succeeds. Execution still requires the two-input
+addition form described above.
 
 ## Quick start
 
@@ -68,7 +86,7 @@ or check for memory leaks.
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
-Device 0 only. No CPU fallback, cache, general expression support, or
+Device 0 only. No CPU fallback, cache, general expression code generation, or
 benchmarks.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.

@@ -1,0 +1,197 @@
+<?php
+
+declare(strict_types=1);
+
+use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Stmt\For_;
+use PhpParser\Node\Stmt\Return_;
+use PhpParser\NodeFinder;
+use Photon\Compiler\Frontend;
+use Photon\Compiler\Semantic\LoopBounds;
+use Photon\Compiler\Source\KernelSource;
+use Photon\Compiler\TypeSystem\ScalarType;
+use Photon\Exception\CompilationException;
+use Photon\Exception\SourceResolutionException;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class FrontendTest extends TestCase
+{
+    private string $file;
+
+    protected function setUp(): void
+    {
+        $path = tempnam(sys_get_temp_dir(), 'photon-');
+        self::assertNotFalse($path);
+        $this->file = $path;
+    }
+
+    protected function tearDown(): void
+    {
+        unlink($this->file);
+    }
+
+    private function analyze(string $body, string $prefix = '', string $signature = '(float $x): float'): KernelSource
+    {
+        $text = <<<'PHP'
+        <?php
+        namespace Demo;
+        use Photon\Attributes\Kernel as GPU;
+        throw new \LogicException('This file must never be executed');
+        PHP;
+        file_put_contents($this->file, $text . "\n$prefix\n#[GPU]\nfunction compute$signature {\n$body\n}");
+        return (new Frontend())->analyzeFile($this->file, '\\Demo\\COMPUTE');
+    }
+
+    public function testFileAnalysisPreservesOrderAndAnnotatesCalls(): void
+    {
+        $kernel = $this->analyze(<<<'PHP'
+        $positive = $x > 0.0;
+        if ($positive && !($x === 1.0)) {
+            $v = root($x);
+        } elseif ($x < -2.0 || $x !== 0.0) {
+            $v = -$x;
+        } else {
+            $v = 0.0;
+        }
+        $v *= 2;
+        $v /= 2.0;
+        $v -= 1;
+        return $v + \sqrt($x * $x);
+        PHP, 'use function sqrt as root; function sqrt(float $a): float { return $a; }');
+        self::assertSame('Demo\compute', (string) $kernel->function->namespacedName);
+        $calls = (new NodeFinder())->findInstanceOf($kernel->function, FuncCall::class);
+        self::assertCount(2, $calls);
+        foreach ($calls as $call) {
+            self::assertSame('sqrt', $call->getAttribute('photon.builtin'));
+            self::assertSame(ScalarType::Float64, $call->getAttribute('photon.type'));
+        }
+    }
+
+    public function testMathSignatures(): void
+    {
+        $source = $this->analyze(<<<'PHP'
+        $y = abs($x) + sqrt($x) + sin($x) + cos($x) + tan($x);
+        return exp($y) + log($y) + log10($y) + pow($y, 2) + floor($y) + ceil($y);
+        PHP);
+        $return = $source->function->stmts[1];
+        self::assertInstanceOf(Return_::class, $return);
+        self::assertSame(ScalarType::Float64, $return->expr?->getAttribute('photon.type'));
+    }
+
+    public function testBoundedLoops(): void
+    {
+        $kernel = $this->analyze(<<<'PHP'
+        $result = 0.0;
+        for ($i = 0; $i < 10000; $i++) {
+            $result += sin($x * $i);
+        }
+        for ($i = 1; $i >= -1; --$i) {
+            $y = $x * $i;
+        }
+        return $result + $y;
+        PHP);
+        foreach ([1 => 10000, 2 => 3] as $index => $count) {
+            $stmt = $kernel->function->stmts[$index];
+            self::assertInstanceOf(For_::class, $stmt);
+            $loop = $stmt->getAttribute('photon.loop');
+            self::assertInstanceOf(LoopBounds::class, $loop);
+            self::assertSame($count, $loop->iterations);
+        }
+    }
+
+    /** @return iterable<string, array{string, string, 2?: string, 3?: string}> */
+    public static function errors(): iterable
+    {
+        yield 'uninitialized' => ['return $y;', '2002'];
+        yield 'one branch' => ['if ($x > 0.0) { $y = $x; } return $y;', '2002'];
+        yield 'different branch types' => ['if (true) { $y = $x; } else { $y = false; } return $y;', '2003'];
+        yield 'no bool coercion' => ['if ($x) {} return $x;', '2003'];
+        yield 'no early return' => ['if (true) {return $x;} return $x;', '1004'];
+        yield 'no final return' => ['$x += 1;', '1004'];
+        yield 'invalid return' => ['return $x > 1.0;', '2003'];
+        yield 'integer arithmetic' => ['return $x + (2 * 3);', '2003'];
+        yield 'integer local' => ['$i = 1; return $x;', '2003'];
+        yield 'compound read' => ['$y += $x; return $x;', '2002'];
+        yield 'compound bool' => ['$x += true; return $x;', '2003'];
+        yield 'strict comparison' => ['$b = $x === 1; return $x;', '2003'];
+        yield 'unsupported operator' => ['return $x % 2;', '1004'];
+        yield 'global' => ['global $a; return $a;', '1004'];
+        yield 'superglobal' => ['return $_GET;', '1004'];
+        yield 'dynamic variable' => ['return $$x;', '1004'];
+        yield 'array' => ['return [$x];', '1004'];
+        yield 'side effect' => ['$x++; return $x;', '1004'];
+        yield 'unary bool' => ['return -true;', '2003'];
+        yield 'boolean argument' => ['return sqrt(false);', '2003'];
+        yield 'integer pow' => ['return pow(2, 3);', '2003'];
+        yield 'log base' => ['return log($x, 2);', '1011'];
+        yield 'pow arity' => ['return pow($x);', '1011'];
+        yield 'named argument' => ['return sqrt(num: $x);', '1011'];
+        yield 'dynamic call' => ['return $x($x);', '1010'];
+        yield 'recursive call' => ['return compute($x);', '1010'];
+        yield 'shadowed' => ['return sqrt($x);', '1010', 'function SQRT($a) { return $a; }'];
+        yield 'aliased user' => ['return sin($x);', '1010', 'use function Other\\sin;'];
+        yield 'nullable' => ['return $x;', '2001', '', '(?float $x): float'];
+        yield 'union' => ['return $x;', '2001', '', '(float $x): float|int'];
+        yield 'variadic' => ['return $x;', '1003', '', '(float ...$x): float'];
+        yield 'no params' => ['return 1.0;', '1003', '', '(): float'];
+        yield 'while' => ['while (true) {} return $x;', '1004'];
+        yield 'dynamic bound' => ['for ($i=0; $i<$x; $i++) {} return $x;', '3001'];
+        yield 'wrong direction' => ['for ($i=0; $i<3; $i--) {} return $x;', '3001'];
+        yield 'counter write' => ['for ($i=0; $i<3; $i++) {if (true) {$i+=1;}} return $x;', '3003'];
+        yield 'zero iterations' => ['for ($i=0; $i<0; $i++) {$v=$x;} return $v;', '2002'];
+        yield 'overflow' => ['for ($i=9223372036854775807; $i<=9223372036854775807; $i++) {} return $x;', '3002'];
+        yield 'extreme bounds' => ['for ($i=-9223372036854775807; $i<9223372036854775807; ++$i) {} return $x;', '3002'];
+        yield 'counter shadows parameter' => ['for ($x=0; $x<2; ++$x) {} return $x;', '2003'];
+        yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
+        yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
+    }
+
+    #[DataProvider('errors')]
+    public function testDiagnostic(string $body, string $code, string $prefix = '', string $signature = '(float $x): float'): void
+    {
+        try {
+            $this->analyze($body, $prefix, $signature);
+            self::fail('Expected rejection');
+        } catch (CompilationException $error) {
+            self::assertSame('PHT' . $code, $error->id);
+            self::assertSame($this->file, $error->sourceFile);
+            self::assertGreaterThan(0, $error->sourceLine);
+        }
+    }
+
+    public function testDiagnosticPointsToFailingExpression(): void
+    {
+        try {
+            $this->analyze(<<<'PHP'
+            $a = $x + 1;
+            if ($a >= 0.0) {
+                $a += $missing;
+            }
+            return $a;
+            PHP);
+            self::fail('Expected an undefined variable diagnostic');
+        } catch (CompilationException $error) {
+            self::assertSame(10, $error->sourceLine);
+            self::assertStringContainsString('$missing', $error->getMessage());
+        }
+    }
+
+    public function testParserErrors(): void
+    {
+        $this->expectException(SourceResolutionException::class);
+        $this->analyze('return +;');
+    }
+
+    public function testAmbiguousDeclaration(): void
+    {
+        $this->expectException(SourceResolutionException::class);
+        $this->analyze('return $x;', 'function compute() {}');
+    }
+
+    public function testMissingFile(): void
+    {
+        $this->expectException(SourceResolutionException::class);
+        (new Frontend())->analyzeFile($this->file . '.missing', 'foo');
+    }
+}

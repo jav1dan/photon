@@ -4,18 +4,36 @@ declare(strict_types=1);
 
 namespace Photon\Compiler\TypeSystem;
 
+use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
-use PhpParser\Node\Stmt\Function_;
-use Photon\Exception\CompilationException;
+use Photon\Compiler\Source\KernelSource;
+use Photon\Exception\TypeMismatchException;
 
 final class TypeAnalyzer
 {
-    public function check(Function_ $function, string $file): void
+    public function check(KernelSource $source): void
     {
-        foreach ([$function->returnType, ...array_map(static fn ($p) => $p->type, $function->params)] as $type) {
-            if (!$type instanceof Identifier || strtolower($type->name) !== 'float') {
-                throw new CompilationException('PHT2001', $file, $function->getStartLine(), 'Expected float types');
+        $function = $source->function;
+        $expressions = new ExpressionAnalyzer($source->file);
+        $scope = [];
+        foreach ($function->params as $param) {
+            if (!$param->type instanceof Identifier || strtolower($param->type->name) !== 'float'
+                || !$param->var instanceof Variable) {
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float parameter');
             }
+            $scope[$expressions->variable($param->var)] = ScalarType::Float64;
+            $param->var->setAttribute('photon.type', ScalarType::Float64);
         }
+        if (!$function->returnType instanceof Identifier || strtolower($function->returnType->name) !== 'float') {
+            throw new TypeMismatchException('PHT2001', $source->file, $function->getStartLine(), 'Expected float return type');
+        }
+        $body = $function->stmts;
+        $return = array_pop($body);
+        if (!$return instanceof \PhpParser\Node\Stmt\Return_ || !$return->expr) {
+            throw new \LogicException('Semantic validation must precede type checking');
+        }
+        $flow = new FlowAnalyzer($source->file, $expressions);
+        $scope = $flow->block($body, $scope);
+        $expressions->expect($return, $expressions->infer($return->expr, $scope), ScalarType::Float64);
     }
 }

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Photon\Codegen\Cuda\Generator;
+use Photon\Compiler\Frontend;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Exception\CompilationException;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -43,6 +44,17 @@ final class CompilerTest extends TestCase
         $this->expectException(CompilationException::class);
         $this->expectExceptionMessageMatches("~PHT$code .*functions.php:[1-9]~");
         (new Compiler())->compile($name);
+    }
+
+    public function testFrontendAcceptanceDoesNotEnableUnsupportedExecution(): void
+    {
+        $frontend = new Frontend();
+        $source = $frontend->analyze('Second\norm');
+        self::assertSame('Second\norm', (string) $source->function->namespacedName);
+
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionMessage('CUDA prototype supports only addition');
+        (new Compiler($frontend))->compile('Second\norm');
     }
 
     public function testMissingSource(): void

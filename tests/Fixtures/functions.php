@@ -67,3 +67,9 @@ function badAttribute(float $x, float $y): float
 {
     return $x + $y;
 }
+
+#[\Photon\Attributes\Kernel]
+function norm(float $x, float $y): float
+{
+    return sqrt($x * $x + $y * $y);
+}
