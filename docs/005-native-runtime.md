@@ -7,8 +7,9 @@ export map limits the shared library to the C entry points.
 
 ## Compatibility and device selection
 
-These are additive operations in ABI 2. Existing PHP calls still use
-`photon_upload`, `photon_map`, `photon_download` and `photon_release`.
+These are additive operations in ABI 2. The original PHP calls
+`photon_upload`, `photon_map`, `photon_download` and `photon_release` remain
+available. [Milestone 6](006-php-runtime.md) uses the staged operations.
 Rebuild after updating the header because PHP FFI resolves every declaration
 when it loads the library. A previous ABI 2 build lacks the new symbols.
 

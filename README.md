@@ -40,13 +40,41 @@ validate the source first. Pass the result to
 `(new Photon\Codegen\Cuda\Generator())->generate($kernel)` to inspect CUDA
 source without running it.
 
-## Quick start
+## PHP runtime
+
+Choose a backend explicitly. The [CPU example](examples/cpu.php) runs the
+validated PHP function without FFI, a CUDA toolkit or GPU. Use PHP CLI
+8.4.1+ and Composer 2.
+
+```sh
+composer install
+php examples/cpu.php
+```
+
+With a loaded kernel such as `calculate` below, reuse it across calls.
+
+```php
+$runtime = new Photon\Runtime\Runtime(new Photon\Backend\Cuda\CudaBackend(device: 0));
+$kernel = $runtime->compile('calculate');
+$x = $runtime->uploadBinary(pack('e*', 3.0, 5.0, 8.0));
+$y = $runtime->upload([4.0, 12.0, 15.0]);
+$result = $runtime->map($kernel, $x, $y);
+print_r($result->toArray());
+$kernel->release();
+```
+
+For a single call use `$runtime->map('calculate', $x, $y)`. See the
+[PHP runtime guide](docs/006-php-runtime.md) for ownership, binary transfers
+and error handling.
+
+## CUDA quick start
 
 Use Linux x86-64, PHP CLI 8.4.1+ with FFI enabled, Composer 2, CMake 3.19+,
 a C++17 compiler and CUDA Toolkit 12.4+ with NVRTC. Execution requires a
 supported NVIDIA GPU and compatible driver. Run from the project root.
-Milestone 5 extends ABI 2. Rebuild the native library before using the
-updated FFI header, even if your previous library reports ABI 2.
+Milestone 6 adds device-side zero allocation to ABI 2. Rebuild the native
+library before using the updated FFI header, even if your previous library
+reports ABI 2.
 
 ```sh
 composer install
@@ -72,7 +100,7 @@ function calculate(float $x, float $y): float
 After a bounds check and two input loads, the [generated CUDA](tests/Fixtures/norm.cu)
 writes `out[i] = sqrt(((v0 * v0) + (v1 * v1)));`. The expected output for
 the three pairs in the example is `[5.0, 13.0, 17.0]`.
-Only `toArray()` copies output back to PHP. Buffers can feed another map
+Call `toArray()` or `toBinary()` to copy results back to PHP. Buffers can feed another map
 on the same backend or be freed with `release()`.
 
 ## Verification
@@ -119,8 +147,8 @@ All 93 PHPUnit tests passed again with 308 assertions and 96.51% line coverage.
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
-The PHP backend selects device 0. At most 509 input buffers are supported.
-No CPU fallback, cache or benchmarks.
+CUDA selects device 0 by default and supports at most 509 input buffers.
+There is no automatic CPU fallback, compilation cache or benchmark suite.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
 The package name is provisional. MIT licensed.

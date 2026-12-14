@@ -1,0 +1,62 @@
+# ADR 006 — Backend-scoped PHP resources and explicit execution
+
+Accepted for Milestone 6. This extends [the native API](005-native-runtime.md)
+with `photon_buffer_zeros`. Rebuild the shared library from the same checkout
+as the FFI header. The ABI version remains 2.
+
+## Selection and validation
+
+Runtime requires an explicit Backend. Choose `new CpuBackend()` for PHP or
+`new CudaBackend(device: 0)` for CUDA. Each CUDA backend has one context.
+`CudaBackend::isAvailable(device: 0)` probes context creation and immediately
+releases the probe. It does not compile a kernel. Use `getDeviceInfo()` on
+the runtime for the actual selection. CUDA errors never change the backend.
+
+Both backends take a KernelDefinition built by the same frontend and
+lowering passes. Validation happens even for an empty map. The CPU backend
+binds the validated original function to a PHP callable and invokes it once
+per element. Source files must remain unchanged. The CUDA backend passes
+the IR to the generator. Only NativeBridge deals with FFI, native status
+codes and context pointers.
+
+## Compiled lifetime
+
+A named map checks inputs and prepares a temporary kernel for a nonempty
+launch. It releases the kernel in a finally block, including on arithmetic
+errors. `Runtime::compile()` instead gives the caller a CompiledKernel for
+explicit reuse. On CUDA, compilation creates PTX for the selected device,
+loads a module and releases PTX immediately. Each subsequent map with that
+handle launches the same module. There is no implicit cache.
+
+Each backend instance owns weak indexes for buffers and compiled kernels.
+Only handles in those indexes can be used together, even if two backends
+select the same device. The indexes hold PHP strings and callables for CPU,
+or opaque numeric IDs for CUDA. Live handles retain their cleanup callbacks
+and the underlying storage or CUDA context. Dropping the runtime does not
+invalidate a result buffer. Calling `release()` removes the binding, frees
+the resource and drops the callbacks. A second release is harmless.
+Destruction provides cleanup if the caller omitted explicit release.
+
+## Transfers and errors
+
+`allocate(n)` creates n positive Float64 zeros. CUDA clears the memory on
+the device. `uploadBinary()` and `toBinary()` use IEEE 754 Float64
+little-endian bytes, with no PHP array of elements. Lengths must be multiples
+of eight. `upload()` accepts a list of PHP floats and `toArray()` decodes a
+fresh copy. An empty map checks ownership, arity and length, then returns
+an empty buffer without launching a kernel.
+
+`map()` is synchronous. CUDA results stay on the device until an explicit
+download or release. `synchronize()` also exposes the native barrier and
+returns immediately on CPU. Division by zero raises KernelExecutionException
+on either backend. Invalid buffers raise BufferException. CUDA failures
+are translated into PHP exceptions, including native compiler logs and
+out-of-memory diagnostics.
+
+## Verification
+
+`composer test` runs the unit and CPU integration suites without FFI.
+The GPU suite also runs differential tests against a separately selected
+CPU backend. Finite results use an absolute tolerance of 1e-9 plus a
+relative tolerance of 1e-9. Tests check NaN and the sign of infinity
+separately. Run with `--fail-on-skipped` on hardware.
