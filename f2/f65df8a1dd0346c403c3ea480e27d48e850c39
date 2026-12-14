@@ -1,0 +1,23 @@
+.github/workflows/ci.yml
+  s_ee185ceeab580e::t_7f371f7e0b9f3c 24-28
+README.md
+  s_ee185ceeab580e::t_60d3f6d663691f 46-49,90-98,116-117
+docs/005-native-runtime.md
+  s_ee185ceeab580e::t_60d3f6d663691f 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f2f65df8a1dd0346c403c3ea480e27d48e850c39",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
