@@ -1,0 +1,53 @@
+tests/Unit/BenchmarkTest.php
+  s_ee185ceeab580e::t_e7783845c525e8 1-52,54-71
+  s_ee185ceeab580e::t_0a599460cff6a9 53
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_4af27ce70505a8 20-21,130-131
+  s_ee185ceeab580e::t_e7783845c525e8 36-48
+  s_ee185ceeab580e::t_abb36a1fd9da3d 49-50
+phpstan.neon
+  s_ee185ceeab580e::t_4af27ce70505a8 3
+src/Benchmark/Reference.php
+  s_ee185ceeab580e::t_944c0e3304b0b2 1-14,17-41,43-45,62-74
+  s_ee185ceeab580e::t_c8afc82e561573 15-16,42,46-61
+.php-cs-fixer.dist.php
+  s_ee185ceeab580e::t_4af27ce70505a8 7
+src/Benchmark/Execution.php
+  s_ee185ceeab580e::t_944c0e3304b0b2 1-48
+tests/Native/BenchmarkReportTest.php
+  s_ee185ceeab580e::t_7212357d51537a 1-25
+.github/workflows/ci.yml
+  s_ee185ceeab580e::t_e7783845c525e8 23,30
+src/Benchmark/Compilation.php
+  s_ee185ceeab580e::t_0a599460cff6a9 46
+  s_ee185ceeab580e::t_1ef914dbb1103b 1-45,47-56
+src/Benchmark/Suite.php
+  s_ee185ceeab580e::t_c8afc82e561573 38-39,41,92-95
+  s_ee185ceeab580e::t_4af27ce70505a8 46
+  s_ee185ceeab580e::t_944c0e3304b0b2 1-37,40,42-45,47-91,96-101
+src/Benchmark/Statistics.php
+  s_ee185ceeab580e::t_1ef914dbb1103b 1-39
+src/CLI/Application.php
+  s_ee185ceeab580e::t_944c0e3304b0b2 8,21,29-31
+benchmarks/php.php
+  s_ee185ceeab580e::t_398c617cabfba5 1-9,13,17-31,35-47
+  s_ee185ceeab580e::t_e7783845c525e8 10-12,14-16,32-34
+src/Benchmark/Inputs.php
+  s_ee185ceeab580e::t_398c617cabfba5 1-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "41eb3d943a1142e1a88d37175c6cbfd1d1635350",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
