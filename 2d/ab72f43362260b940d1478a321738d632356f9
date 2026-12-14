@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_95f956f77d1395 36-41
+README.md
+  s_b78d39dcf8f6bf::t_9a157f32a4401f 267-273
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_9b3e19a2504511 35-37
+docs/012-constant-time.md
+  s_b78d39dcf8f6bf::t_97831bf46539b0 1-64
+src/Attributes/ConstantTime.php
+  s_b78d39dcf8f6bf::t_4aa824fdeb4dcf 1-21
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_ad440cc83cb785 30,173-177,212-222
+src/Codegen/Cuda/ConstantTimePtx.php
+  s_b78d39dcf8f6bf::t_32efb1f82ccbb6 1-180
+src/Compiler/Frontend.php
+  s_b78d39dcf8f6bf::t_75208d30477e84 9,43
+src/Compiler/IR/KernelFunction.php
+  s_b78d39dcf8f6bf::t_2eae656c0159b1 14,22
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_d8b88a1bcd0bf8 52,55-63
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_05471fd1c9b8cd 12,25-39,45-54,71-95
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_0750662e55e168 1-135
+tests/Fixtures/constant.php
+  s_b78d39dcf8f6bf::t_770e52364254bb 1-81
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_9ca93e435bb1ed 11-13,27,503-536
+tests/Unit/ConstantTimePtxTest.php
+  s_b78d39dcf8f6bf::t_21faf2f35c0b8f 1-135
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_b5bbd1901608c2 232-287
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2dab72f43362260b940d1478a321738d632356f9",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
