@@ -1,21 +1,34 @@
 # Changelog
 
-## Unreleased
+## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 
-- Pool released CUDA buffers per context for reuse by later buffers of the same size. Add `CudaBackend::trim()`.
-- Keep the CUDA map status word in a reused context workspace instead of a fresh allocation per launch.
-- Compile kernels that return `bool`. Maps store them as 1.0 or 0.0.
-- Filter buffers with `bool` kernels and compact them with masks on CUDA and CPU.
-- Fuse CUDA filter predicates into compaction instead of building a mask.
-- Reduce Float32 and Float64 CUDA buffers with Sum, Min and Max.
-- Broadcast scalar map arguments on CUDA and the explicit CPU backend.
+PHoton 0.2.0 adds single precision, scalar arguments, integer storage,
+reductions and filters. The native ABI stays at version 2 and only gains
+symbols. Rebuild `libphoton.so` from this checkout after upgrading. The
+compiler version in cache keys changed, so 0.1.0 cache entries are not reused.
 
-- Support signed Int32 and Int64 CUDA storage and transfers.
-- Compare Float32 and Float64 execution with `benchmark --compare-precision`.
+### Added
 
-- Add opt-in Float32 buffers and arithmetic for CUDA. Rebuild libphoton.
+- Opt-in Float32 buffers and arithmetic for CUDA, and `benchmark --compare-precision`
+  to compare Float32 with Float64.
+- Scalar map arguments broadcast to every index on CUDA and the CPU backend.
+- Signed Int32 and Int64 CUDA storage and transfers.
+- `Runtime::reduce()` with Sum, Min and Max for Float32 and Float64 CUDA buffers.
+- Kernels that return `bool`. Maps store their results as 1.0 or 0.0.
+- `Runtime::filter()` with bool kernels and `Runtime::compact()` with masks,
+  stable in input order, on CUDA and the CPU backend. CUDA fuses the
+  predicate into compaction without building a mask.
+- `CudaBackend::trim()` frees pooled device memory.
 
-- Download CUDA results straight into the returned PHP string without a staging copy.
+### Performance
+
+- Released CUDA buffers stay in a per-context pool for reuse by buffers of
+  the same size, up to a quarter of device memory.
+- The map status word and compaction offsets live in a reused context
+  workspace instead of fresh allocations.
+- Downloads copy straight into the returned PHP string without a staging buffer.
+- On the RTX 3060, one million Float64 `norm` pairs take 3.8 ms end to end,
+  down from 6.8 ms in 0.1.0. See the README for the full sweep.
 
 ## [0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)
 

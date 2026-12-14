@@ -25,6 +25,6 @@ Keep untrusted pull requests off the self-hosted GPU runner.
 For release candidates, repeat installation from an empty checkout on Linux,
 run both CI jobs on the candidate commit and check the benchmark output.
 Confirm the Composer vendor and package name before tagging. Create the
-annotated v0.1.0 tag only on the verified commit and use the changelog entry
+annotated release tag, such as v0.2.0, only on the verified commit and use the changelog entry
 as the GitHub release notes. Submit the repository to Packagist and verify
 the published version in a separate application.

@@ -27,7 +27,7 @@ final readonly class KernelKey
         bool $filter = false,
     ) {
         $this->metadata = [
-            'compiler' => '0.1.0',
+            'compiler' => '0.2.0',
             'ir' => '1',
             // Map, reduction and compaction sources come from separate generators.
             'generator' => match (true) {

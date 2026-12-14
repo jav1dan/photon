@@ -13,13 +13,13 @@ cd "$work"
 php -r '
     $lock = json_decode(file_get_contents($argv[1]."/composer.lock"), true, flags: JSON_THROW_ON_ERROR);
     $repositories = [["type"=>"path", "url"=>$argv[1], "options"=>[
-        "symlink"=>false, "versions"=>["jav1dan/photon"=>"0.1.0"]
+        "symlink"=>false, "versions"=>["jav1dan/photon"=>"0.2.0"]
     ]]];
     foreach ($lock["packages"] as $package) {
         $repositories[] = ["type"=>"package", "package"=>$package];
     }
     $repositories[] = ["packagist.org"=>false];
-    echo json_encode(["repositories"=>$repositories, "require"=>["jav1dan/photon"=>"0.1.0"]], JSON_THROW_ON_ERROR);
+    echo json_encode(["repositories"=>$repositories, "require"=>["jav1dan/photon"=>"0.2.0"]], JSON_THROW_ON_ERROR);
 ' "$root" > composer.json
 composer install --no-dev --no-plugins --no-scripts --no-interaction --no-progress
 package=vendor/jav1dan/photon

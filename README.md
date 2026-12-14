@@ -7,8 +7,10 @@ PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
 NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
 it to every index of one or more equal-length buffers. Float64 is the default.
 
-**[v0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)** is available from source. The CUDA backend targets Linux x86-64. You can inspect generated
-code and run the explicit CPU backend without a GPU.
+**[v0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)** is available from source. It adds Float32,
+scalar broadcasting, reductions, filters and signed integer storage. The
+CUDA backend targets Linux x86-64. You can inspect generated code and run
+the explicit CPU backend without a GPU.
 
 ## Quick start
 
@@ -111,7 +113,7 @@ $kernel->release();
 
 Use `uploadBinary()` and `toBinary()` for packed little-endian data.
 Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
-explains handle ownership and cleanup. Unreleased: CUDA keeps released
+explains handle ownership and cleanup. CUDA keeps released
 buffers in a per-context pool, so a loop of same-size maps skips
 `cuMemAlloc`. Call `CudaBackend::trim()` to return pooled memory to the
 driver. See [limitations](docs/limitations.md).
@@ -122,11 +124,10 @@ to use transparent huge pages for big strings. On the RTX 3060 this cut
 a one-million-element Float64 download from about 2.6 ms to 1.4 ms. The
 setting applies to the whole process. See [synchronous downloads](docs/006-php-runtime.md#synchronous-downloads).
 
-### Scalar broadcasting (unreleased)
+### Scalar broadcasting
 
-Rebuild the native library before running [scale.php](examples/scale.php).
-A scalar can appear at any input position. Each thread receives the same
-value. At least one buffer must supply the length and all buffers must
+Run [scale.php](examples/scale.php). A scalar can appear at any input
+position. Each thread receives the same value. At least one buffer must supply the length and all buffers must
 have equal lengths. An empty buffer produces an empty result.
 
 ```php
@@ -144,10 +145,9 @@ print_r($result->toArray()); // [2.5, 5.0, 7.5]
 Changing the factor reuses the same CUDA specialization. Moving a scalar
 to a different argument position selects a different specialization.
 
-### Float32 on CUDA (unreleased)
+### Float32 on CUDA
 
-Rebuild the native library from the current checkout. With the same
-PHP function shown above, select precision once per backend.
+With the same PHP function shown above, select precision once per backend.
 
 ```php
 $single = new Runtime(new CudaBackend(type: \Photon\Memory\FloatType::Float32));
@@ -163,9 +163,9 @@ single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
 the same backend. CLI inspection and default benchmarks use Float64.
 
-### CUDA reductions (unreleased)
+### CUDA reductions
 
-Rebuild the native library and run [reduce.php](examples/reduce.php).
+Run [reduce.php](examples/reduce.php).
 Use `Reduction::Sum`, `Reduction::Min` or `Reduction::Max` with Float32 or
 Float64. The single result stays on the GPU until you download it.
 
@@ -178,9 +178,9 @@ echo $total->toArray()[0]; // 12
 An empty sum returns zero. Minimum and maximum require a nonempty input.
 See [reduction semantics](docs/009-reduce.md) for rounding and NaN behavior.
 
-### Filter and compaction (unreleased)
+### Filter and compaction
 
-Rebuild the native library and run [filter.php](examples/filter.php).
+Run [filter.php](examples/filter.php).
 A kernel that returns `bool` is a predicate. `filter()` passes each value
 first, followed by any scalars or equal-length buffers. It keeps the
 values for which the predicate returns true, in input order.
@@ -203,7 +203,7 @@ Both run on CUDA in either precision and on the CPU backend. On CUDA,
 writes no mask. The result length is known only after the GPU counts the
 kept elements. See [compaction](docs/010-filter.md).
 
-### Signed integer buffers (unreleased)
+### Signed integer buffers
 
 Use a dedicated CUDA backend to store and transfer signed integers.
 
@@ -289,7 +289,7 @@ square-root updates on 100,000 elements.
 | trig | 68.606 | 54.723 | 7.787 | 2.194 | 2.000 | 4.239 |
 | iterate | 421.929 | 321.893 | 82.163 | 20.901 | 5.283 | 7.431 |
 
-### Float32 and Float64 on the RTX 3060 (unreleased)
+### Float32 and Float64 on the RTX 3060
 
 The same sweep ran with `--compare-precision` and measured one million
 elements per workload. Median times include upload and download.
@@ -350,9 +350,9 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 
 ## Roadmap and contributing
 
-The v0.2 roadmap includes integer buffers, scalar broadcasting,
-reductions, filtering and more math functions. See the
-[changelog](CHANGELOG.md) for the release scope.
+v0.2.0 delivered Float32, signed integer storage, scalar broadcasting,
+reductions and filters. More math functions remain on the roadmap. See
+the [changelog](CHANGELOG.md) for each release.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·
 [Backend development](docs/backend-development.md) · [Contributing](CONTRIBUTING.md)
