@@ -49,6 +49,16 @@ final readonly class Compiler
             $parameters,
             TypeAnalyzer::returnType($function->returnType) ?? throw new \LogicException('Expected a validated return type'),
             $statements->block($function->stmts),
+            self::publicNames($function->getAttribute('photon.public')),
         );
+    }
+
+    /** @return list<string>|null */
+    private static function publicNames(mixed $names): ?array
+    {
+        if (!is_array($names)) {
+            return null;
+        }
+        return array_values(array_filter($names, is_string(...)));
     }
 }

@@ -11,6 +11,7 @@ final readonly class KernelFunction
     /**
      * @param list<Parameter> $parameters
      * @param list<Statement> $body
+     * @param list<string>|null $public Public parameter names of a constant-time kernel, or null.
      */
     public function __construct(
         public Position $position,
@@ -18,6 +19,7 @@ final readonly class KernelFunction
         public array $parameters,
         public ScalarType $returnType,
         public array $body,
+        public ?array $public = null,
     ) {
     }
 }

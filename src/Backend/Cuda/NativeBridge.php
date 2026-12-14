@@ -27,6 +27,7 @@ use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Backend\IntegerArgument;
 use Photon\Backend\Resources;
+use Photon\Codegen\Cuda\ConstantTimePtx;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
@@ -169,6 +170,11 @@ final class NativeBridge
         }
         if ($kernel instanceof KernelFunction) {
             Resources::signature($kernel, $this->type);
+            if ($kernel->public !== null && ($filter || $fused !== null)) {
+                // Compaction and reduction combine values with data-dependent control flow.
+                $at = $kernel->position;
+                throw new CompilationException('PHT4004', $at->file, $at->line, 'Constant-time kernels run only as maps');
+            }
         }
         $type = $this->type;
         if ($target === null) {
@@ -202,6 +208,17 @@ final class NativeBridge
                 }
                 $at = $kernel->position;
                 throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
+            }
+            if ($kernel instanceof KernelFunction && $kernel->public !== null) {
+                $secret = array_map(
+                    static fn ($parameter): bool => !in_array($parameter->name, $kernel->public, true),
+                    $kernel->parameters,
+                );
+                $violations = ConstantTimePtx::violations($ptx, $secret, $layout);
+                if ($violations !== []) {
+                    $at = $kernel->position;
+                    throw new CompilationException('PHT4004', $at->file, $at->line, 'Constant-time PTX check failed: ' . implode('; ', $violations));
+                }
             }
             return new Program($key, $source, $ptx);
         });

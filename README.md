@@ -264,6 +264,13 @@ $out = $words->map('quarter', $words->upload([1, 2]), 0x61707865);
 a float. See [integer kernels](docs/011-integers.md) for the operator rules,
 the wrapping, rotation and modular functions, and the limits.
 
+Add `#[ConstantTime]` to a kernel that handles secrets. The compiler then
+rejects branches, short-circuit operators, division and shift amounts that
+depend on secret parameters, and checks the generated PTX for branches and
+memory accesses on secret data. Use `Photon\ct\select()` instead of `if`.
+The guarantee covers the generated code, not the GPU hardware, and the CPU
+backend makes none. See [constant-time kernels](docs/012-constant-time.md).
+
 ### Language and execution limits
 
 - Use trusted, unchanged source files in a single-threaded CLI process.

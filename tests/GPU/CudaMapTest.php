@@ -8,6 +8,9 @@ use Photon\Backend\Cuda\NativeBridge;
 use Photon\CLI\Application;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\BufferException;
+use Photon\Exception\CompilationException;
+use Photon\Codegen\Cuda\ConstantTimePtx;
+use Photon\Compiler\Lowering\Compiler;
 use Photon\Exception\KernelExecutionException;
 use Photon\Exception\PhotonException;
 use Photon\Runtime\KernelDefinition;
@@ -21,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
+require_once __DIR__ . '/../Fixtures/constant.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -494,6 +498,40 @@ final class CudaMapTest extends TestCase
                 self::addToAssertionCount(1);
             }
         }
+    }
+
+    public function testConstantTimeKernelsPassThePtxCheck(): void
+    {
+        $gpu = $this->runtime(IntegerType::UInt64);
+        $cpu = new Runtime(new CpuBackend(IntegerType::UInt64));
+        mt_srand(9);
+        $a = $b = [];
+        for ($i = 0; $i < 300; ++$i) {
+            $a[] = mt_rand(PHP_INT_MIN, PHP_INT_MAX);
+            $b[] = $i % 5 === 0 ? $a[$i] : mt_rand(PHP_INT_MIN, PHP_INT_MAX);
+        }
+        foreach (['chacha' => [$a, $b], 'choose' => [$a, $b], 'exponent' => [array_slice($a, 0, 50), array_slice($b, 0, 50)]] as $kernel => $columns) {
+            $extra = $kernel === 'exponent' ? [-4294967295] : [];
+            self::assertSame(
+                $cpu->map("Secret\\$kernel", ...array_map($cpu->upload(...), $columns), ...$extra)->toArray(),
+                $gpu->map("Secret\\$kernel", ...array_map($gpu->upload(...), $columns), ...$extra)->toArray(),
+                $kernel,
+            );
+        }
+        // The same kernel with a secret modulus fails the source check.
+        $bridge = new NativeBridge(type: IntegerType::UInt64);
+        $ptx = $bridge->compile((new Compiler())->compile('Secret\\exponent'), layout: 'bbs')->ptx;
+        self::assertSame([], ConstantTimePtx::violations($ptx, [true, true, false], 'bbs'));
+        self::assertNotSame([], ConstantTimePtx::violations($ptx, [true, true, true], 'bbs'));
+        // An ordinary kernel that skips work for a matching key branches on it in PTX.
+        $ptx = $bridge->compile((new Compiler())->compile('Secret\\branchy'))->ptx;
+        self::assertStringContainsString('branch on a secret predicate', implode("\n", ConstantTimePtx::violations($ptx, [true, false])));
+        self::assertSame([], ConstantTimePtx::violations($ptx, [false, false]));
+        $floats = $this->runtime();
+        self::assertSame([1.0, 0.0], $floats->map('Secret\\positive', $floats->upload([2.0, -2.0]))->toArray());
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionMessage('Constant-time kernels run only as maps');
+        $floats->filter('Secret\\positive', $floats->upload([2.0, -2.0]));
     }
 
     public function testEmptyIntegerMapsCannotBypassTypeChecks(): void

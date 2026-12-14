@@ -33,6 +33,12 @@
   nonzero UInt64. CUDA results match the CPU backend bit for bit. Map
   arguments may be ints. CUDA status words report modulo by zero, negative
   shifts and `intdiv(PHP_INT_MIN, -1)` as well as division by zero.
+- `#[ConstantTime]` kernels. The frontend rejects branches, short-circuit
+  operators, division, float math functions, shift amounts and moduli that
+  depend on secret parameters, and a taint analysis of the PTX rejects
+  branches, memory accesses and divisions on secret data.
+  `Photon\ct\select()` replaces branches. The guarantee covers the
+  generated code, not the hardware, and the CPU backend makes none.
 - `examples/mandelbrot.php` renders the Mandelbrot set to a PNG file and
   estimates its area with a fused `mapReduce()`.
 

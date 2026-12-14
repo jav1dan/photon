@@ -9,6 +9,7 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
+use Photon\Attributes\ConstantTime;
 use Photon\Attributes\Kernel;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Exception\SemanticException;
@@ -21,15 +22,36 @@ final class Analyzer
         $function = $source->function;
         $file = $source->file;
         $line = $function->getStartLine();
-        $attribute = $function->attrGroups[0]->attrs[0] ?? null;
-        if (count($function->attrGroups) !== 1 || count($function->attrGroups[0]->attrs) !== 1
-            || !$attribute || strcasecmp((string) $attribute->name, Kernel::class) !== 0 || $attribute->args !== []) {
-            throw new SemanticException('PHT1002', $file, $line, 'Expected only #[Kernel] without arguments');
+        $kernel = 0;
+        $public = null;
+        foreach ($function->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                if (strcasecmp((string) $attribute->name, Kernel::class) === 0 && $attribute->args === []) {
+                    ++$kernel;
+                } elseif (strcasecmp((string) $attribute->name, ConstantTime::class) === 0 && $public === null) {
+                    $public = $this->publicNames($source, $attribute);
+                } else {
+                    $kernel = 2;
+                }
+            }
+        }
+        if ($kernel !== 1) {
+            throw new SemanticException('PHT1002', $file, $line, 'Expected #[Kernel] without arguments and at most #[ConstantTime]');
         }
         if ($function->byRef || !$function->params) {
             throw new SemanticException('PHT1003', $file, $line, 'Expected parameters and a value return');
         }
         $names = [];
+        foreach ($public ?? [] as $name) {
+            $known = array_filter($function->params, static fn ($param): bool
+                => $param->var instanceof Variable && $param->var->name === $name);
+            if ($known === []) {
+                throw new SemanticException('PHT1002', $file, $line, "Unknown public parameter \$$name");
+            }
+        }
+        if ($public !== null) {
+            $function->setAttribute('photon.public', $public);
+        }
         foreach ($function->params as $param) {
             if ($param->byRef || $param->variadic || $param->default !== null || $param->attrGroups !== []
                 || !$param->var instanceof Variable || !is_string($param->var->name) || isset($names[$param->var->name])) {
@@ -44,6 +66,31 @@ final class Analyzer
         foreach ((new NodeFinder())->findInstanceOf($function->stmts, FuncCall::class) as $call) {
             $this->resolveCall($source, $call);
         }
+    }
+
+    /** @return list<string> Parameter names that ConstantTime lists as public. */
+    private function publicNames(KernelSource $source, \PhpParser\Node\Attribute $attribute): array
+    {
+        $line = $attribute->getStartLine();
+        if ($attribute->args === []) {
+            return [];
+        }
+        $argument = $attribute->args[0];
+        $names = [];
+        if (count($attribute->args) === 1 && ($argument->name === null || $argument->name->toString() === 'public')
+            && $argument->value instanceof \PhpParser\Node\Expr\Array_) {
+            foreach ($argument->value->items as $item) {
+                if ($item->key !== null || $item->byRef || $item->unpack
+                    || !$item->value instanceof \PhpParser\Node\Scalar\String_) {
+                    break;
+                }
+                $names[] = $item->value->value;
+            }
+            if (count($names) === count($argument->value->items)) {
+                return array_values(array_unique($names));
+            }
+        }
+        throw new SemanticException('PHT1002', $source->file, $line, 'Expected #[ConstantTime(public: [names])] with string literals');
     }
 
     private function resolveCall(KernelSource $source, FuncCall $call): void

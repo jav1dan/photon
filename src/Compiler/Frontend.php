@@ -6,6 +6,7 @@ namespace Photon\Compiler;
 
 use Photon\Compiler\Parser\FunctionParser;
 use Photon\Compiler\Semantic\Analyzer;
+use Photon\Compiler\Semantic\ConstantTimeChecker;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Compiler\Source\SourceResolver;
 use Photon\Compiler\TypeSystem\TypeAnalyzer;
@@ -39,6 +40,7 @@ final readonly class Frontend
     {
         $this->semantic->validate($source);
         $this->types->check($source);
+        (new ConstantTimeChecker())->check($source);
         return $source;
     }
 }

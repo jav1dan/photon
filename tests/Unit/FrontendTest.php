@@ -229,6 +229,62 @@ final class FrontendTest extends TestCase
         );
     }
 
+    /** @return iterable<string, array{string, ?string, 2?: string}> */
+    public static function constantTime(): iterable
+    {
+        yield 'select' => ['return \\Photon\\ct\\select($x === $y, $x, $y);', null];
+        yield 'public branch' => ['$r = $x; if ($m > 3) { $r = $y; } return $r;', null];
+        yield 'loops' => ['for ($i = 0; $i < 8; ++$i) { $x = \\Photon\\u64\\rotl($x ^ $y, $i); } return $x;', null];
+        yield 'secret rotation' => ['return \\Photon\\u64\\rotl($x, $y);', null];
+        yield 'public shift' => ['$x <<= 3; return ($x >> $m) ^ \\Photon\\u64\\shr($y, $m);', null];
+        yield 'public modulus' => ['return \\Photon\\mod\\pow($x, $y, $m);', null];
+        yield 'public division' => ['return intdiv($m, 3) % $m;', null];
+        yield 'secret condition' => ['$r = 0; if ($x === 1) { $r = 1; } return $r;', '5001'];
+        yield 'secret elseif' => ['$r = 0; if ($m > 0) { $r = 1; } elseif ($y > 0) { $r = 2; } return $r;', '5001'];
+        yield 'laundered condition' => ['$c = $x & 1; $d = $c; if ($d === 1) { $m = 2; } return $m;', '5001'];
+        yield 'loop carried' => ['$r = 0; for ($i = 0; $i < 2; ++$i) { if ($r === 1) { $m = 1; } $r = $x; } return $m;', '5001'];
+        yield 'short circuit' => ['return \\Photon\\ct\\select($m > 0 && $x > 0, 1, 0);', '5001'];
+        yield 'secret modulo' => ['return $m % $x;', '5002'];
+        yield 'secret compound modulo' => ['$m %= $y; return $m;', '5002'];
+        yield 'secret intdiv' => ['return intdiv($x, 3);', '5002'];
+        yield 'secret shift' => ['return 1 << $x;', '5003'];
+        yield 'secret compound shift' => ['$m >>= $y; return $m;', '5003'];
+        yield 'secret logical shift' => ['return \\Photon\\u64\\shr($m, $x);', '5003'];
+        yield 'secret modulus' => ['return \\Photon\\mod\\mul($m, $m, $x);', '5003'];
+        yield 'float math' => ['return sqrt($a) * $b;', '5002', '(float $a, float $b, float $m): float'];
+        yield 'float division' => ['return $a / 2.0;', '5002', '(float $a, float $b, float $m): float'];
+    }
+
+    #[DataProvider('constantTime')]
+    public function testConstantTime(string $body, ?string $code, string $signature = '(int $x, int $y, int $m): int'): void
+    {
+        try {
+            $this->analyze($body, "#[\\Photon\\Attributes\\ConstantTime(public: ['m'])]", $signature);
+            self::assertNull($code);
+        } catch (CompilationException $error) {
+            self::assertSame('PHT' . $code, $error->id, $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function constantTimeAttributes(): iterable
+    {
+        yield 'unknown parameter' => ["#[\\Photon\\Attributes\\ConstantTime(public: ['z'])]"];
+        yield 'not a list' => ["#[\\Photon\\Attributes\\ConstantTime(public: 'x')]"];
+        yield 'variable name' => ["#[\\Photon\\Attributes\\ConstantTime(public: [PHP_EOL])]"];
+        yield 'other argument' => ["#[\\Photon\\Attributes\\ConstantTime(secret: ['x'])]"];
+        yield 'twice' => ["#[\\Photon\\Attributes\\ConstantTime, \\Photon\\Attributes\\ConstantTime]"];
+        yield 'second kernel' => ["#[\\Photon\\Attributes\\ConstantTime, GPU]"];
+    }
+
+    #[DataProvider('constantTimeAttributes')]
+    public function testConstantTimeAttribute(string $attribute): void
+    {
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionMessage('PHT1002');
+        $this->analyze('return $x;', $attribute, '(int $x): int');
+    }
+
     public function testDiagnosticPointsToFailingExpression(): void
     {
         try {

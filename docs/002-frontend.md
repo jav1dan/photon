@@ -32,6 +32,9 @@ as `\sqrt($x)` for standalone analysis.
   assignments, `intdiv()` and the functions of `Photon\u8`, `Photon\u32`,
   `Photon\u64`, `Photon\mod` and `Photon\ct`, called by qualified or
   imported name. See [integer kernels](011-integers.md).
+- An optional `#[ConstantTime]` or `#[ConstantTime(public: ['name'])]`
+  attribute next to Kernel. Its kernels pass the
+  [constant-time checks](012-constant-time.md).
 - Math functions with float results:
   - powers and logarithms: abs, sqrt, exp, expm1, log, log10, log1p, pow;
   - trigonometry: sin, cos, tan, asin, acos, atan, atan2, deg2rad, rad2deg, pi;
