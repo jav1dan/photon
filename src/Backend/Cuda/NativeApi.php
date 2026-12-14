@@ -23,6 +23,7 @@ interface NativeApi
     public function photon_abi_version(): int;
     public function photon_last_error(): string;
     public function photon_device_info(int $ordinal, CData $out): int;
+    public function photon_context_create_typed(int $ordinal, int $width, CData $out): int;
     public function photon_context_create_on(int $ordinal, CData $out): int;
     public function photon_context_destroy(CData $context): int;
     public function photon_free_memory(CData $context, CData $bytes): int;

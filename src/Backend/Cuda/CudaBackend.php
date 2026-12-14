@@ -9,7 +9,7 @@ use Photon\Backend\Resources;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Memory\Buffer;
-use Photon\Memory\Float64;
+use Photon\Memory\FloatType;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
@@ -20,10 +20,13 @@ final class CudaBackend implements Backend
     private readonly Resources $resources;
     private readonly NativeBridge $bridge;
 
-    public function __construct(Generator $generator = new Generator(), int $device = 0)
-    {
-        $this->bridge = new NativeBridge($device, $generator);
-        $this->resources = new Resources();
+    public function __construct(
+        Generator $generator = new Generator(),
+        int $device = 0,
+        private readonly FloatType $type = FloatType::Float64,
+    ) {
+        $this->bridge = new NativeBridge($device, $generator, type: $type);
+        $this->resources = new Resources($type);
     }
 
     private function __clone()
@@ -47,12 +50,12 @@ final class CudaBackend implements Backend
 
     public function upload(array $values): Buffer
     {
-        return $this->uploadBinary(Float64::encode($values));
+        return $this->uploadBinary($this->type->encode($values));
     }
 
     public function uploadBinary(string $bytes): Buffer
     {
-        return $this->buffer($this->bridge->upload($bytes), Float64::length($bytes));
+        return $this->buffer($this->bridge->upload($bytes), $this->type->length($bytes));
     }
 
     public function allocate(int $length): Buffer

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Codegen\Cuda;
 
+use Photon\Memory\FloatType;
 use Photon\Compiler\IR;
 use Photon\Exception\CompilationException;
 
@@ -18,7 +19,7 @@ final readonly class ExpressionEmitter
         return match (true) {
             $expr instanceof IR\Variable => $this->symbols->variable($expr),
             $expr instanceof IR\Constant => $this->literal($expr->value),
-            $expr instanceof IR\TypeConversion => 'static_cast<double>(' . $this->emit($expr->operand) . ')',
+            $expr instanceof IR\TypeConversion => "static_cast<{$this->symbols->scalar}>(" . $this->emit($expr->operand) . ')',
             $expr instanceof IR\UnaryOperation => '(' . $expr->operator->value . $this->emit($expr->operand) . ')',
             $expr instanceof IR\LogicalOperation, $expr instanceof IR\Comparison, $expr instanceof IR\BinaryOperation
                 => $this->binary($expr),
@@ -55,6 +56,9 @@ final readonly class ExpressionEmitter
                 'Unsupported CUDA math function',
             ),
         };
+        if ($this->symbols->type === FloatType::Float32) {
+            $name .= 'f';
+        }
         return $name . '(' . implode(', ', array_map($this->emit(...), $expr->arguments)) . ')';
     }
 
@@ -67,6 +71,9 @@ final readonly class ExpressionEmitter
             return $value . 'LL';
         }
         // Exact IEEE 754 bits, independent of locale and PHP precision settings.
+        if ($this->symbols->type === FloatType::Float32) {
+            return '__uint_as_float(0x' . bin2hex(pack('G', $value)) . 'U)';
+        }
         return '__longlong_as_double(0x' . bin2hex(pack('E', $value)) . 'ULL)';
     }
 }

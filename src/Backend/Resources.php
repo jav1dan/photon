@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Backend;
 
+use Photon\Memory\FloatType;
 use Photon\Backend\Contracts\Backend;
 use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
@@ -26,7 +27,7 @@ final class Resources
     /** @var \WeakMap<CompiledKernel, K> */
     private readonly \WeakMap $kernels;
 
-    public function __construct()
+    public function __construct(private readonly FloatType $type = FloatType::Float64)
     {
         $this->buffers = new \WeakMap();
         $this->kernels = new \WeakMap();
@@ -48,6 +49,7 @@ final class Resources
                 }
                 unset($this->buffers[$key]);
             },
+            $this->type,
         );
         $this->buffers[$buffer] = $data;
         return $buffer;

@@ -2,7 +2,7 @@
 
 - Target Linux x86-64 and single-threaded PHP CLI. Use trusted unchanged
   source files. This compiler provides no sandbox for untrusted PHP.
-- Each map returns one Float64 per index from equal-length input buffers.
+- Each map returns one value per index from equal-length input buffers.
   CUDA accepts at most 509 inputs. There are no reductions or cross-index
   reads. Loops are bounded at compile time to 10,000 iterations.
 - CUDA execution is synchronous. The CPU backend requires explicit

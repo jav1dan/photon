@@ -33,6 +33,10 @@ int photon_device_count(int *out);
 int photon_device_info(int ordinal, photon_device *out);
 int photon_context_create(photon_context **out);
 int photon_context_create_on(int ordinal, photon_context **out);
+/* Element width in bytes, 4 for photon_map_f32 or 8 for photon_map.
+ * All host buffers must match this width. Legacy constructors select 8. */
+int photon_context_create_typed(int ordinal, unsigned width,
+                                photon_context **out);
 int photon_context_destroy(photon_context *ctx);
 int photon_free_memory(photon_context *ctx, photon_id *bytes);
 int photon_synchronize(photon_context *ctx);

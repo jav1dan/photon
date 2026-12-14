@@ -6,6 +6,7 @@ use Photon\Benchmark\Inputs;
 
 require dirname(__DIR__) . '/src/Exception/PhotonException.php';
 require dirname(__DIR__) . '/src/Exception/BufferException.php';
+require dirname(__DIR__) . '/src/Memory/FloatType.php';
 require dirname(__DIR__) . '/src/Memory/Float64.php';
 require dirname(__DIR__) . '/src/Benchmark/Inputs.php';
 require __DIR__ . '/kernels.php';

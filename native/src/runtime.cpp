@@ -83,10 +83,15 @@ int photon_context_create(photon_context **out) {
 }
 
 int photon_context_create_on(int ordinal, photon_context **out) {
+  return photon_context_create_typed(ordinal, 8, out);
+}
+
+int photon_context_create_typed(int ordinal, unsigned width,
+                                photon_context **out) {
   return guarded([&] {
     require(out, "Missing context output");
     *out = nullptr;
-    auto id = contexts.store(std::make_unique<Context>(ordinal));
+    auto id = contexts.store(std::make_unique<Context>(ordinal, width));
     *out = reinterpret_cast<photon_context *>(static_cast<uintptr_t>(id));
   });
 }
@@ -135,9 +140,11 @@ int photon_module_load_ptx(photon_context *token, const char *ptx,
     require(ptx && *ptx, "Missing PTX");
     std::string text(ptx);
     require(text.find(".version ") != std::string::npos &&
-                text.find(".entry photon_map(") != std::string::npos,
+                text.find(std::string(".entry ") + ctx.entry() + "(") !=
+                    std::string::npos,
             "Expected PHoton PTX text");
-    *module = ctx.modules.store(std::make_unique<Module>(text, ctx.device));
+    *module = ctx.modules.store(
+        std::make_unique<Module>(text, ctx.device, ctx.entry()));
   });
 }
 
@@ -158,8 +165,8 @@ int photon_module_load(photon_context *token, photon_id code,
                        photon_id *module) {
   return active(token, [&](Context &ctx) {
     output(module);
-    *module = ctx.modules.store(
-        std::make_unique<Module>(ctx.programs.get(code), ctx.device));
+    *module = ctx.modules.store(std::make_unique<Module>(
+        ctx.programs.get(code), ctx.device, ctx.entry()));
   });
 }
 
@@ -174,7 +181,7 @@ int photon_buffer_alloc(photon_context *token, photon_id count,
                         photon_id *out) {
   return active(token, [&](Context &ctx) {
     output(out);
-    *out = ctx.buffers.store(std::make_unique<Buffer>(count));
+    *out = ctx.buffers.store(std::make_unique<Buffer>(count, ctx.width));
   });
 }
 
@@ -182,7 +189,7 @@ int photon_buffer_zeros(photon_context *token, photon_id count,
                         photon_id *out) {
   return active(token, [&](Context &ctx) {
     output(out);
-    auto buffer = std::make_unique<Buffer>(count);
+    auto buffer = std::make_unique<Buffer>(count, ctx.width);
     if (count)
       check(driver().clear(buffer->ptr, 0,
                            buffer->bytes() / sizeof(unsigned int)));
@@ -217,7 +224,7 @@ int photon_upload(photon_context *token, const char *bytes, photon_id count,
   return active(token, [&](Context &ctx) {
     output(out);
     require(bytes || !count, "Missing input data");
-    auto buffer = std::make_unique<Buffer>(count);
+    auto buffer = std::make_unique<Buffer>(count, ctx.width);
     buffer->upload(bytes, count);
     *out = ctx.buffers.store(std::move(buffer));
   });

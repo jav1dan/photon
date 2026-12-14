@@ -18,8 +18,9 @@ final class Buffer
         private readonly int $length,
         private ?\Closure $download,
         private ?\Closure $free,
+        public readonly FloatType $type = FloatType::Float64,
     ) {
-        Float64::bytes($length);
+        $this->type->bytes($length);
     }
 
     private function __clone()
@@ -36,7 +37,7 @@ final class Buffer
 
     public function sizeInBytes(): int
     {
-        return Float64::bytes($this->count());
+        return $this->type->bytes($this->count());
     }
 
     public function toBinary(): string
@@ -50,7 +51,7 @@ final class Buffer
     /** @return list<float> */
     public function toArray(): array
     {
-        return Float64::decode($this->toBinary());
+        return $this->type->decode($this->toBinary());
     }
 
     public function release(): void

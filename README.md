@@ -5,7 +5,7 @@
 
 PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
 NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
-it to every index of one or more equal-length Float64 buffers.
+it to every index of one or more equal-length buffers. Float64 is the default.
 
 **[v0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)** is available from source. The CUDA backend targets Linux x86-64. You can inspect generated
 code and run the explicit CPU backend without a GPU.
@@ -109,9 +109,28 @@ print_r($xyz->toArray()); // [13.0, 13.0, 17.0]
 $kernel->release();
 ```
 
-Use `uploadBinary()` and `toBinary()` for packed little-endian doubles.
+Use `uploadBinary()` and `toBinary()` for packed little-endian data.
 Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
 explains handle ownership and cleanup.
+
+### Float32 on CUDA (unreleased)
+
+Rebuild the native library from the current checkout. With the same
+PHP function shown above, select precision once per backend.
+
+```php
+$single = new Runtime(new CudaBackend(type: \Photon\Memory\FloatType::Float32));
+$x = $single->upload([3.0, 5.0]);
+$y = $single->uploadBinary(pack('g*', 4.0, 12.0));
+$out = $single->map('calculate', $x, $y);
+print_r($out->toArray()); // [5.0, 13.0]
+echo $out->sizeInBytes(); // 8
+```
+
+Float32 uses four bytes per element and rounds inputs and arithmetic to
+single precision. Use format `g*` for Float32 and `e*` for Float64.
+Raw bytes carry no type tag. Keep all inputs and compiled kernels on
+the same backend. The CLI and benchmarks still use Float64.
 
 ### Language and execution limits
 
@@ -222,7 +241,7 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 
 ## Roadmap and contributing
 
-The v0.2 roadmap includes Float32, integer buffers, scalar broadcasting,
+The v0.2 roadmap includes integer buffers, scalar broadcasting,
 reductions, filtering and more math functions. See the
 [changelog](CHANGELOG.md) for the release scope.
 

@@ -5,10 +5,27 @@ declare(strict_types=1);
 use Photon\Exception\PhotonException;
 use Photon\Memory\Buffer;
 use Photon\Memory\Float64;
+use Photon\Memory\FloatType;
 use PHPUnit\Framework\TestCase;
 
 final class MemoryTest extends TestCase
 {
+    public function testFloat32Encoding(): void
+    {
+        $type = FloatType::Float32;
+        self::assertSame('0000803f00000080', bin2hex($type->encode([1.0, -0.0])));
+        self::assertSame([16777216.0], $type->decode($type->encode([16777217.0])));
+        self::assertSame([], $type->decode(''));
+        $this->expectException(PhotonException::class);
+        $type->decode('abc');
+    }
+
+    public function testFloat32Overflow(): void
+    {
+        $this->expectException(PhotonException::class);
+        FloatType::Float32->bytes(intdiv(PHP_INT_MAX, 4) + 1);
+    }
+
     public function testLittleEndianEncoding(): void
     {
         self::assertSame('000000000000f03f', bin2hex(Float64::encode([1.0])));

@@ -19,7 +19,7 @@ use Photon\Exception\DeviceException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Exception\MemoryException;
 use Photon\Exception\PhotonException;
-use Photon\Memory\Float64;
+use Photon\Memory\FloatType;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
@@ -46,6 +46,7 @@ final class NativeBridge
         private readonly Generator $generator = new Generator(),
         private readonly KernelCache $cache = new KernelCache(),
         private readonly ?Timings $timings = null,
+        private readonly FloatType $type = FloatType::Float64,
     ) {
         if ($device !== null && ($device < 0 || $device > 2147483647)) {
             throw new BackendUnavailableException('Invalid CUDA device ordinal');
@@ -53,7 +54,10 @@ final class NativeBridge
         $api = self::binding();
         $this->api = $api;
         $this->context = $api->new('photon_context *');
-        if ($device !== null && $api->photon_context_create_on($device, FFI::addr($this->context)) !== 0) {
+        if (
+            $device !== null
+            && $api->photon_context_create_typed($device, $type->value, FFI::addr($this->context)) !== 0
+        ) {
             throw new BackendUnavailableException($api->photon_last_error());
         }
     }
@@ -153,10 +157,10 @@ final class NativeBridge
         if (!preg_match('/^compute_([1-9][0-9]?)([0-9])$/D', $target, $parts)) {
             throw new PhotonException('Expected an architecture such as compute_86');
         }
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion());
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type);
         return $this->cache->remember($key, function () use ($kernel, $key, $parts): Program {
             $this->timings?->begin();
-            $source = $this->generator->generate($kernel);
+            $source = $this->generator->generate($kernel, $this->type);
             $this->timings?->end('codegen');
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
             $this->timings?->end('nvrtc');
@@ -203,7 +207,7 @@ final class NativeBridge
 
     public function allocate(int $length): int
     {
-        Float64::bytes($length);
+        $this->type->bytes($length);
         $out = $this->api->new('photon_id[1]');
         $this->check($this->api->photon_buffer_zeros($this->context, $length, $out));
         return $this->id($out);
@@ -212,7 +216,7 @@ final class NativeBridge
     public function upload(string $bytes): int
     {
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_upload($this->context, $bytes, Float64::length($bytes), $out));
+        $this->check($this->api->photon_upload($this->context, $bytes, $this->type->length($bytes), $out));
         return $this->id($out);
     }
 
@@ -221,7 +225,7 @@ final class NativeBridge
         if ($length === 0) {
             return '';
         }
-        $size = Float64::bytes($length);
+        $size = $this->type->bytes($length);
         $bytes = $this->downloadBuffer;
         if ($bytes === null || FFI::sizeof($bytes) < $size) {
             $bytes = $this->api->new("char[$size]");

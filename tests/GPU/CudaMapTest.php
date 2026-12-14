@@ -13,6 +13,7 @@ use Photon\Exception\PhotonException;
 use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Runtime;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Photon\Memory\FloatType;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
@@ -21,16 +22,45 @@ require_once __DIR__ . '/../../benchmarks/kernels.php';
 
 final class CudaMapTest extends TestCase
 {
-    private function runtime(): Runtime
+    private function runtime(FloatType $type = FloatType::Float64): Runtime
     {
         try {
-            return new Runtime(new CudaBackend());
+            return new Runtime(new CudaBackend(type: $type));
         } catch (BackendUnavailableException $error) {
             if ($error->getMessage() === 'CUDA_ERROR_NO_DEVICE') {
                 self::markTestSkipped($error->getMessage());
             }
             throw $error;
         }
+    }
+
+    public function testFloat32RoundsIntermediateResults(): void
+    {
+        $runtime = $this->runtime(FloatType::Float32);
+        $x = $runtime->upload([16777216.0]);
+        $one = $runtime->upload([1.0]);
+        $result = $runtime->map('Second\add', $x, $one);
+        self::assertSame([16777216.0], $result->toArray());
+        $this->expectException(KernelExecutionException::class);
+        $runtime->map('Second\divide', $x, $runtime->allocate(1));
+    }
+
+    public function testFloat32Maps(): void
+    {
+        $double = $this->runtime();
+        $runtime = $this->runtime(FloatType::Float32);
+        $x = $runtime->upload([3.0, 5.0, 8.0]);
+        $y = $runtime->uploadBinary(pack('g*', 4.0, 12.0, 15.0));
+        $norm = $runtime->compile('Second\norm');
+        $out = $runtime->map($norm, $x, $y);
+        self::assertSame(FloatType::Float32, $out->type);
+        self::assertSame(12, $out->sizeInBytes());
+        self::assertSame([5.0, 13.0, 17.0], $out->toArray());
+        self::assertSame($out->toBinary(), $runtime->map('Second\add', $out, $runtime->allocate(3))->toBinary());
+        $empty = $runtime->allocate(0);
+        self::assertSame(FloatType::Float32, $runtime->map($norm, $empty, $empty)->type);
+        $this->expectException(BufferException::class);
+        $runtime->map($norm, $x, $double->allocate(3));
     }
 
     public function testBinaryDownloadsReturnIndependentSnapshots(): void

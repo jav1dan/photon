@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Codegen\Cuda;
 
+use Photon\Memory\FloatType;
 use Photon\Compiler\IR;
 use Photon\Compiler\TypeSystem\ScalarType;
 
@@ -15,12 +16,19 @@ final class Symbols
     /** @var list<string> */
     private array $declarations = [];
 
+    public readonly string $scalar;
+
+    public function __construct(public readonly FloatType $type = FloatType::Float64)
+    {
+        $this->scalar = $type === FloatType::Float32 ? 'float' : 'double';
+    }
+
     public function bind(IR\Parameter $parameter, int $index): void
     {
         $key = $parameter->type->name . ':' . $parameter->name;
         $name = 'v' . count($this->names);
         $this->names[$key] = $name;
-        $this->declarations[] = "    double $name = input{$index}[i];";
+        $this->declarations[] = "    {$this->scalar} $name = input{$index}[i];";
     }
 
     public function variable(IR\Variable $variable): string
@@ -28,7 +36,7 @@ final class Symbols
         $key = $variable->type->name . ':' . $variable->name;
         if (!isset($this->names[$key])) {
             $type = match ($variable->type) {
-                ScalarType::Float64 => 'double',
+                ScalarType::Float64 => $this->scalar,
                 ScalarType::Boolean => 'bool',
                 ScalarType::Int64 => 'long long',
             };

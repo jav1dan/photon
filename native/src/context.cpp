@@ -3,7 +3,8 @@
 #include <limits>
 
 namespace photon {
-Context::Context(int ordinal) {
+Context::Context(int ordinal, unsigned width) : width(width) {
+  require(width == 4 || width == 8, "Invalid floating-point width");
   auto selected = describe(ordinal, device);
   const auto &api = driver();
 #if CUDA_VERSION >= 13000
@@ -49,8 +50,9 @@ std::string Context::compile(const char *source) const {
   return compile_ptx(source, device.major, device.minor);
 }
 
-Buffer::Buffer(photon_id n) : count(n), initialized(n == 0) {
-  require(n <= std::numeric_limits<size_t>::max() / sizeof(double),
+Buffer::Buffer(photon_id n, unsigned width)
+    : count(n), width(width), initialized(n == 0) {
+  require(n <= std::numeric_limits<size_t>::max() / width,
           "Buffer size overflow");
   if (n)
     check(driver().allocate(&ptr, bytes()));

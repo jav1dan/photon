@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Cache;
 
+use Photon\Memory\FloatType;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Position;
 
@@ -13,12 +14,17 @@ final readonly class KernelKey
     public array $metadata;
     public string $hash;
 
-    public function __construct(KernelFunction $kernel, string $target, string $nvrtc)
-    {
+    public function __construct(
+        KernelFunction $kernel,
+        string $target,
+        string $nvrtc,
+        FloatType $type = FloatType::Float64,
+    ) {
         $this->metadata = [
             'compiler' => '0.1.0',
             'ir' => '1',
-            'generator' => '1',
+            'generator' => '2',
+            'precision' => $type->name,
             'backend' => 'cuda',
             'abi' => '2',
             'target' => $target,

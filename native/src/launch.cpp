@@ -42,11 +42,12 @@ unsigned input_count(CUfunction kernel) {
 }
 } // namespace
 
-Module::Module(const std::string &ptx, const photon_device &device) {
+Module::Module(const std::string &ptx, const photon_device &device,
+               const char *entry) {
   const auto &api = driver();
   check(api.load(&handle, ptx.data(), 0, nullptr, nullptr));
   try {
-    check(api.function(&kernel, handle, "photon_map"));
+    check(api.function(&kernel, handle, entry));
     arity = input_count(kernel);
     int limit;
     check(api.function_attribute(
@@ -86,8 +87,8 @@ Invocation::Invocation(Context &context, const photon_id *ids, unsigned arity)
 photon_id Invocation::map(const char *source) const {
   require(source && *source, "Missing CUDA source");
   if (!count)
-    return context.buffers.store(std::make_unique<Buffer>(0));
-  Module module(context.compile(source), context.device);
+    return context.buffers.store(std::make_unique<Buffer>(0, context.width));
+  Module module(context.compile(source), context.device, context.entry());
   return run(module);
 }
 
@@ -96,10 +97,10 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
   auto blocks = (count + module.threads - 1) / module.threads;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Grid too large");
-  auto result = std::make_unique<Buffer>(count);
+  auto result = std::make_unique<Buffer>(count, context.width);
   if (count) {
     const auto &api = driver();
-    Buffer status(1);
+    Buffer status(1, sizeof(int));
     check(api.clear(status.ptr, 0, 1));
     auto length = count;
     auto args = inputs;

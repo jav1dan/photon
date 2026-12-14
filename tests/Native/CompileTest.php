@@ -7,10 +7,38 @@ use Photon\Cache\KernelCache;
 use Photon\CLI\Application;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Compiler\Timings;
+use Photon\Memory\FloatType;
 use PHPUnit\Framework\TestCase;
 
 final class CompileTest extends TestCase
 {
+    public function testFloat32Specialization(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        try {
+            $single = new NativeBridge(cache: $cache, type: FloatType::Float32);
+            $double = new NativeBridge(cache: $cache);
+            $compiler = new Compiler();
+            $file = __DIR__ . '/../Fixtures/functions.php';
+            $norm = $compiler->compileFile($file, 'Second\norm');
+            $program = $single->compile($norm, 'compute_86');
+            self::assertStringContainsString('.entry photon_map_f32(', $program->ptx);
+            self::assertStringContainsString('sqrt.rn.f32', $program->ptx);
+            self::assertStringNotContainsString('.f64', $program->ptx);
+            self::assertNotSame($double->compile($norm, 'compute_86')->key->hash, $program->key->hash);
+            foreach (['Second\math', 'Second\iterate', 'Second\guarded'] as $name) {
+                $ir = $compiler->compileFile($file, $name);
+                $code = $single->compile($ir, 'compute_86')->cuda;
+                self::assertStringNotContainsString('double', $code);
+            }
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
     public function testBindingSurvivesBridgeDestruction(): void
     {
         $property = new ReflectionProperty(NativeBridge::class, 'api');

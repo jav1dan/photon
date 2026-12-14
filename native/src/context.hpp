@@ -9,12 +9,13 @@ class Buffer final {
 public:
   CUdeviceptr ptr = 0;
   const photon_id count;
+  const unsigned width;
   bool initialized = false;
 
-  explicit Buffer(photon_id n);
+  Buffer(photon_id n, unsigned width);
   Buffer(const Buffer &) = delete;
   ~Buffer();
-  size_t bytes() const { return count * sizeof(double); }
+  size_t bytes() const { return count * width; }
   void upload(const char *data, photon_id length);
   void download(char *data, photon_id length) const;
   void release();
@@ -28,7 +29,8 @@ public:
   CUfunction kernel = nullptr;
   unsigned arity = 0;
   unsigned threads = 0;
-  Module(const std::string &ptx, const photon_device &device);
+  Module(const std::string &ptx, const photon_device &device,
+         const char *entry);
   Module(const Module &) = delete;
   ~Module();
   void unload();
@@ -43,7 +45,11 @@ public:
   Handles<Module> modules;
   Handles<std::string> programs;
 
-  explicit Context(int ordinal);
+  const unsigned width;
+  const char *entry() const {
+    return width == 4 ? "photon_map_f32" : "photon_map";
+  }
+  Context(int ordinal, unsigned width);
   Context(const Context &) = delete;
   ~Context();
   void close();
