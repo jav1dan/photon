@@ -1,0 +1,39 @@
+README.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 242-255
+CONTRIBUTING.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-30
+docs/supported-php.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-24
+docs/backend-development.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-17
+docs/native-runtime.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-21
+docs/type-system.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-17
+docs/architecture.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-20
+docs/installation.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-57
+docs/limitations.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-15
+docs/ir.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-11
+CHANGELOG.md
+  s_ee185ceeab580e::t_7ead8ee6dea3b2 1-20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8b92c4c24a0e043e0fc094c28907f3d07abedba2",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
