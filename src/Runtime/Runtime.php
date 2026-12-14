@@ -23,13 +23,17 @@ final readonly class Runtime
 
     public function map(string $function, Buffer ...$inputs): Buffer
     {
-        if (count($inputs) !== 2) {
-            throw new PhotonException('Expected two input buffers');
+        $kernel = $this->compiler->compile($function);
+        $arity = count($kernel->parameters);
+        if (count($inputs) !== $arity) {
+            throw new PhotonException("Expected $arity input buffers");
         }
-        [$a, $b] = array_values($inputs);
-        if ($a->count() !== $b->count()) {
-            throw new PhotonException('Input lengths differ');
+        $inputs = array_values($inputs);
+        foreach ($inputs as $input) {
+            if ($input->count() !== $inputs[0]->count()) {
+                throw new PhotonException('Input lengths differ');
+            }
         }
-        return $this->backend->execute($this->compiler->compile($function), $a, $b);
+        return $this->backend->execute($kernel, ...$inputs);
     }
 }

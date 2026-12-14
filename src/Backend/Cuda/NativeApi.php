@@ -17,5 +17,5 @@ interface NativeApi
     public function photon_upload(CData $context, string $bytes, int $length, CData $out): int;
     public function photon_download(CData $context, int $id, CData $out, int $length): int;
     public function photon_release(CData $context, int $id): int;
-    public function photon_map(CData $context, string $source, int $a, int $b, CData $out): int;
+    public function photon_map(CData $context, string $source, CData $inputs, int $arity, CData $out): int;
 }

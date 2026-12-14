@@ -73,3 +73,39 @@ function norm(float $x, float $y): float
 {
     return sqrt($x * $x + $y * $y);
 }
+
+#[\Photon\Attributes\Kernel]
+function guarded(float $x, float $y): float
+{
+    if ($y !== 0.0 && $x / $y > 0.0) {
+        $result = $x / $y;
+    } elseif ($y === 0.0 || $x / $y === 0.0) {
+        $result = 0.0;
+    } else {
+        $result = -1.0;
+    }
+    return $result;
+}
+
+#[\Photon\Attributes\Kernel]
+function divide(float $x, float $y): float
+{
+    return $x / $y;
+}
+
+#[\Photon\Attributes\Kernel]
+function iterate(float $x, float $y, float $z): float
+{
+    $value = $x;
+    for ($i = 2; $i >= -1; $i--) {
+        $value += $y * $i;
+    }
+    return $value + $z * $i;
+}
+
+#[\Photon\Attributes\Kernel]
+function math(float $x): float
+{
+    $a = abs($x) + sqrt($x) + sin($x) + cos($x) + tan($x);
+    return $a + exp($x) + log($x) + log10($x) + pow($x, 2) + floor($x) + ceil($x);
+}

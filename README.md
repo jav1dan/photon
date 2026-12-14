@@ -1,9 +1,11 @@
 # PHoton
 
 PHoton compiles a small PHP kernel to CUDA C++ and uses NVRTC to produce PTX.
-The CUDA prototype executes a named, file-backed function with a single
-`#[Kernel]` attribute, two plain `float` parameters, and one return statement
-adding those parameters in either order. Each input is a list of PHP floats.
+The [CUDA generator](docs/004-cuda.md) accepts a named, file-backed
+function with a single `#[Kernel]` attribute, one or more plain `float`
+parameters and a final float return. Map applies it element by element to
+equal-length buffers. It supports arithmetic, eleven math functions, local
+variables, branches and bounded loops.
 
 ## PHP frontend
 
@@ -34,39 +36,42 @@ echo (new Photon\Compiler\IR\Printer())->print($kernel);
 ```
 
 Use `$compiler->compile($name)` for an already loaded function. Both paths
-validate the source first. CUDA execution still requires the two-input
-addition form described above.
+validate the source first. Pass the result to
+`(new Photon\Codegen\Cuda\Generator())->generate($kernel)` to inspect CUDA
+source without running it.
 
 ## Quick start
 
 Use Linux x86-64, PHP CLI 8.4.1+ with FFI enabled, Composer 2, CMake 3.19+,
 a C++17 compiler, and a CUDA Toolkit with NVRTC and the CUDA Driver library.
 Execution requires a supported NVIDIA GPU and compatible driver.
-Run from the project root.
+Run from the project root. Milestone 4 requires ABI 2. Rebuild the
+native library before running examples if you used an earlier version.
 
 ```sh
 composer install
 cmake -S native -B build
 cmake --build build
-php -d ffi.enable=1 examples/add.php
+php -d ffi.enable=1 examples/norm.php
 ```
 
 If CMake cannot find CUDA, pass `-DCUDAToolkit_ROOT=/opt/cuda` or your
 toolkit path when configuring. Enable the FFI extension in PHP first if
 `php -m` does not list it.
 
-[The example](examples/add.php) compiles this function.
+[The norm example](examples/norm.php) compiles this function.
 
 ```php
 #[Kernel]
-function add(float $a, float $b): float
+function calculate(float $x, float $y): float
 {
-    return $a + $b;
+    return sqrt($x * $x + $y * $y);
 }
 ```
 
-The generated kernel writes `out[i] = a[i] + b[i];` after checking bounds.
-The expected result for 1.5 and 2.25 is a one-element array containing 3.75.
+After a bounds check and two input loads, the [generated CUDA](tests/Fixtures/norm.cu)
+writes `out[i] = sqrt(((v0 * v0) + (v1 * v1)));`. The expected output for
+the three pairs in the example is `[5.0, 13.0, 17.0]`.
 Only `toArray()` copies output back to PHP. Buffers can feed another map
 on the same backend or be freed with `release()`.
 
@@ -77,7 +82,7 @@ composer test
 composer analyse
 composer style
 ctest --test-dir build --output-on-failure
-php tests/emit.php | build/native_test --ptx
+php tests/emit.php norm | build/native_test --ptx
 php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --display-skipped --fail-on-skipped
 ```
 
@@ -90,18 +95,18 @@ the dependencies above.
 
 ## Hardware verification
 
-On 2026-12-14, a local run on a GeForce RTX 3060 (12 GB) with NVIDIA
+Before ABI 2, a local run on 2026-12-14 on a GeForce RTX 3060 (12 GB) with NVIDIA
 driver 620.85.02, CUDA UMD 13.5 and PHP 8.5.13 returned `[3.75]` for
 `examples/add.php`. All four GPU tests passed with nine assertions and
 no skips. They cover addition, device buffer reuse, empty inputs, release,
-context isolation and input validation. This run did not measure performance
-or check for memory leaks.
+context isolation and input validation. Compute Sanitizer reported zero
+errors and zero leaked bytes for those four tests. Hardware validation of
+ABI 2 and the expanded kernel set is pending.
 
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
-Device 0 only. No CPU fallback, cache, general expression code generation, or
-benchmarks.
+Device 0 only. At most 509 input buffers. No CPU fallback, cache or benchmarks.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
 The package name is provisional. MIT licensed.

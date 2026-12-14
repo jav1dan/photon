@@ -4,47 +4,54 @@ declare(strict_types=1);
 
 namespace Photon\Codegen\Cuda;
 
-use Photon\Compiler\IR;
+use Photon\Compiler\IR\KernelFunction;
 use Photon\Exception\CompilationException;
 
 final class Generator
 {
-    public function generate(IR\KernelFunction $kernel): string
+    public function generate(KernelFunction $kernel): string
     {
-        $at = $kernel->position;
-        if (count($kernel->parameters) !== 2) {
-            throw new CompilationException('PHT1003', $at->file, $at->line, 'CUDA prototype requires two inputs');
-        }
-        $stmt = $kernel->body[0] ?? null;
-        if (count($kernel->body) !== 1 || !$stmt instanceof IR\ReturnStatement
-            || !$stmt->value instanceof IR\BinaryOperation || $stmt->value->operator !== IR\Arithmetic::Add
-            || !$stmt->value->left instanceof IR\Variable || !$stmt->value->right instanceof IR\Variable) {
+        // Keep arguments within 4096 bytes including output, length and status.
+        if (!$kernel->parameters || count($kernel->parameters) > 509) {
             throw new CompilationException(
-                'PHT1004',
-                $at->file,
-                $stmt->position->line ?? $at->line,
-                'CUDA prototype supports only addition'
+                'PHT4002',
+                $kernel->position->file,
+                $kernel->position->line,
+                'CUDA requires between 1 and 509 input buffers',
             );
         }
-        $order = [$stmt->value->left->name, $stmt->value->right->name];
-        $parameters = [$kernel->parameters[0]->name, $kernel->parameters[1]->name];
-        $expression = match ($order) {
-            $parameters => 'a[i] + b[i]',
-            array_reverse($parameters) => 'b[i] + a[i]',
-            default => throw new CompilationException(
-                'PHT1005',
-                $at->file,
-                $stmt->position->line,
-                'Add each parameter exactly once'
-            ),
-        };
+        $symbols = new Symbols();
+        $inputs = [];
+        foreach ($kernel->parameters as $parameter) {
+            $index = count($inputs);
+            $inputs[] = "const double* input$index";
+            $symbols->bind($parameter, $index);
+        }
+        $signature = implode(",\n    ", $inputs);
+        $body = (new StatementEmitter($symbols))->block($kernel->body);
+        $declarations = $symbols->declarations();
         return <<<CUDA
-        extern "C" __global__ void photon_map(const double* a, const double* b, double* out, unsigned long long n)
+        static __device__ double photon_div(double x, double y, int* status)
+        {
+            if (y == 0.0) {
+                atomicExch(status, 1);
+                return 0.0;
+            }
+            return x / y;
+        }
+
+        extern "C" __global__ void photon_map(
+            $signature,
+            double* out,
+            unsigned long long n,
+            int* status)
         {
             unsigned long long i = (unsigned long long)blockIdx.x * blockDim.x + threadIdx.x;
             if (i >= n) return;
-            out[i] = $expression;
+        $declarations
+        $body
         }
+
         CUDA;
     }
 }

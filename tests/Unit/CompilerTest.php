@@ -23,17 +23,16 @@ final class CompilerTest extends TestCase
         $source = $generator->generate($sum);
         self::assertSame($source, $generator->generate($compiler->compile('First\ADD')));
         self::assertStringContainsString('if (i >= n) return;', $source);
-        self::assertStringContainsString('out[i] = a[i] + b[i];', $source);
+        self::assertStringContainsString('out[i] = (v0 + v1);', $source);
         self::assertStringNotContainsString('class', $source);
-        self::assertStringContainsString('b[i] + a[i]', $generator->generate($compiler->compile('Second\add')));
+        self::assertStringContainsString('(v1 + v0)', $generator->generate($compiler->compile('Second\add')));
     }
 
     /** @return iterable<string, array{string, string}> */
     public static function invalid(): iterable
     {
         yield "attribute" => ["Second\\badAttribute", "1002"];
-        foreach (['plain' => '1002', 'wrong' => '2001', 'extra' => '1004', 'duplicate' => '1005',
-            'subtract' => '1004', 'reference' => '1003', 'single' => '1003'] as $name => $code) {
+        foreach (['plain' => '1002', 'wrong' => '2001', 'extra' => '1004', 'reference' => '1003'] as $name => $code) {
             yield $name => ['First\\' . $name, $code];
         }
     }
@@ -46,15 +45,14 @@ final class CompilerTest extends TestCase
         (new Generator())->generate((new Compiler())->compile($name));
     }
 
-    public function testFrontendAcceptanceDoesNotEnableUnsupportedExecution(): void
+    public function testFrontendProducesCompilableNorm(): void
     {
         $frontend = new Frontend();
         $source = $frontend->analyze('Second\norm');
         self::assertSame('Second\norm', (string) $source->function->namespacedName);
 
-        $this->expectException(CompilationException::class);
-        $this->expectExceptionMessage('CUDA prototype supports only addition');
-        (new Generator())->generate((new Compiler($frontend))->compile('Second\norm'));
+        $cuda = (new Generator())->generate((new Compiler($frontend))->compile('Second\norm'));
+        self::assertStringContainsString('out[i] = sqrt(((v0 * v0) + (v1 * v1)));', $cuda);
     }
 
     public function testMissingSource(): void

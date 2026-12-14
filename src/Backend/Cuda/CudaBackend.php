@@ -39,8 +39,8 @@ final class CudaBackend implements Backend
         } catch (FFI\Exception $error) {
             throw new BackendUnavailableException($error->getMessage(), 0, $error);
         }
-        if ($api->photon_abi_version() !== 1) {
-            throw new BackendUnavailableException('Incompatible PHoton ABI');
+        if ($api->photon_abi_version() !== 2) {
+            throw new BackendUnavailableException('Incompatible PHoton ABI, rebuild libphoton.so');
         }
         $this->api = $api;
         $this->handles = new \WeakMap();
@@ -79,20 +79,26 @@ final class CudaBackend implements Backend
         return $this->buffer($out, count($values));
     }
 
-    public function execute(KernelFunction $kernel, Buffer $a, Buffer $b): Buffer
+    public function execute(KernelFunction $kernel, Buffer ...$inputs): Buffer
     {
-        $length = $a->count();
-        if ($length !== $b->count() || !isset($this->handles[$a], $this->handles[$b])) {
-            throw new PhotonException('Incompatible input buffers');
+        $inputs = array_values($inputs);
+        $arity = count($inputs);
+        if ($arity === 0 || $arity !== count($kernel->parameters)) {
+            throw new PhotonException('Invalid CUDA input count');
         }
+        $source = $this->generator->generate($kernel);
+        $length = $inputs[0]->count();
+        $handles = [];
+        foreach ($inputs as $input) {
+            if ($input->count() !== $length || !isset($this->handles[$input])) {
+                throw new PhotonException('Incompatible input buffers');
+            }
+            $handles[] = $this->handles[$input];
+        }
+        $ids = $this->api->new("photon_id[$arity]");
+        FFI::memcpy($ids, pack('Q*', ...$handles), FFI::sizeof($ids));
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_map(
-            $this->context(),
-            $this->generator->generate($kernel),
-            $this->handles[$a],
-            $this->handles[$b],
-            $out,
-        ));
+        $this->check($this->api->photon_map($this->context(), $source, $ids, $arity, $out));
         return $this->buffer($out, $length);
     }
 

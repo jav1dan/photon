@@ -94,13 +94,13 @@ final class LoweringTest extends TestCase
         self::assertSame($text, $printer->print($compiler->compileFile(self::FILE, 'Analysis\series')));
     }
 
-    public function testBackendRejectsExtraStatementsEvenWithAdditionReturn(): void
+    public function testBackendPreservesUpdatesBeforeReturn(): void
     {
         $kernel = (new Compiler())->compileFile(self::FILE, 'Analysis\updated');
         self::assertCount(2, $kernel->body);
-        $this->expectException(CompilationException::class);
-        $this->expectExceptionMessage('PHT1004');
-        (new Generator())->generate($kernel);
+        $cuda = (new Generator())->generate($kernel);
+        self::assertStringContainsString('v0 = (v0 + __longlong_as_double(0x3fe0000000000000ULL));', $cuda);
+        self::assertStringContainsString('out[i] = (v0 + v1);', $cuda);
     }
 
     public function testInvalidSourceCannotBypassAnalysis(): void

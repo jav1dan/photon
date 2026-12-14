@@ -12,5 +12,5 @@ interface Backend
     /** @param list<float> $values */
     public function upload(array $values): Buffer;
 
-    public function execute(KernelFunction $kernel, Buffer $a, Buffer $b): Buffer;
+    public function execute(KernelFunction $kernel, Buffer ...$inputs): Buffer;
 }

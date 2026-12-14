@@ -8,6 +8,7 @@ extern "C" {
 #include <memory>
 #include <stdexcept>
 #include <unordered_map>
+#include <vector>
 
 namespace {
 thread_local char error[16384];
@@ -111,7 +112,7 @@ struct photon_context {
   }
 };
 
-int photon_abi_version() { return 1; }
+int photon_abi_version() { return 2; }
 const char *photon_last_error() { return error; }
 int photon_context_create(photon_context **out) {
   return guarded([&] {
@@ -158,15 +159,20 @@ int photon_release(photon_context *ctx, photon_id id) {
     ctx->buffers.erase(id);
   });
 }
-int photon_map(photon_context *ctx, const char *source, photon_id a,
-               photon_id b, photon_id *out) {
+int photon_map(photon_context *ctx, const char *source, const photon_id *inputs,
+               unsigned int arity, photon_id *out) {
   return guarded([&] {
-    require(ctx && source && out, "Invalid map arguments");
+    require(ctx && source && inputs && out, "Invalid map arguments");
+    require(arity > 0 && arity <= 509, "Invalid CUDA input count");
     Current active(ctx->handle);
-    auto &left = ctx->get(a);
-    auto &right = ctx->get(b);
-    auto n = left.count;
-    require(n == right.count, "Input lengths differ");
+    auto n = ctx->get(inputs[0]).count;
+    std::vector<void *> args;
+    args.reserve(arity + 3);
+    for (unsigned int i = 0; i < arity; ++i) {
+      auto &input = ctx->get(inputs[i]);
+      require(n == input.count, "Input lengths differ");
+      args.push_back(&input.ptr);
+    }
     auto blocks = (n + threads - 1) / threads;
     require(blocks <= static_cast<unsigned>(ctx->max_grid), "Grid too large");
     auto result = std::make_unique<Buffer>(n);
@@ -177,10 +183,18 @@ int photon_map(photon_context *ctx, const char *source, photon_id a,
           cuModuleLoadDataEx(&module.handle, ptx.data(), 0, nullptr, nullptr));
       CUfunction kernel;
       check(cuModuleGetFunction(&kernel, module.handle, "photon_map"));
-      void *args[] = {&left.ptr, &right.ptr, &result->ptr, &n};
+      Buffer status(1);
+      check(cuMemsetD32(status.ptr, 0, 1));
+      args.push_back(&result->ptr);
+      args.push_back(&n);
+      args.push_back(&status.ptr);
       check(cuLaunchKernel(kernel, static_cast<unsigned>(blocks), 1, 1, threads,
-                           1, 1, 0, nullptr, args, nullptr));
+                           1, 1, 0, nullptr, args.data(), nullptr));
       check(cuCtxSynchronize());
+      int failure = 0;
+      check(cuMemcpyDtoH(&failure, status.ptr, sizeof failure));
+      if (failure)
+        throw std::runtime_error("Division by zero in CUDA kernel");
     }
     *out = ctx->store(std::move(result));
   });
