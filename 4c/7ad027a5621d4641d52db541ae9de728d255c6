@@ -1,0 +1,27 @@
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_d789b98aef4ee9 14,24-25
+  s_ee185ceeab580e::t_decfb7f3e09e23 15-23,26-27
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_d789b98aef4ee9 69-79
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_decfb7f3e09e23 49-61,63-66,84
+  s_ee185ceeab580e::t_d789b98aef4ee9 62
+docs/006-php-runtime.md
+  s_ee185ceeab580e::t_f70aaf557f1732 63-76
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4c7ad027a5621d4641d52db541ae9de728d255c6",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
