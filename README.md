@@ -163,11 +163,13 @@ single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
 the same backend. CLI inspection and default benchmarks use Float64.
 
-### CUDA reductions
+### Reductions
 
 Run [reduce.php](examples/reduce.php).
 Use `Reduction::Sum`, `Reduction::Min` or `Reduction::Max` with Float32 or
-Float64. The single result stays on the GPU until you download it.
+Float64 on CUDA, or with the CPU backend. On CUDA the single result stays on
+the GPU until you download it. The CPU backend adds in the CUDA order, so
+Float64 results match CUDA bit for bit.
 
 ```php
 $values = $runtime->upload([3.0, -2.0, 7.0, 4.0]);

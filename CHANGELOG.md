@@ -17,6 +17,9 @@
   arithmetic gain less: Float64 `norm` drops from 9.1 to 7.6 ms. The native
   library gains `photon_map_reduce_load` and `photon_map_reduce`. Rebuild
   `libphoton.so`.
+- The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
+  of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
+  can serve as a reference.
 
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 

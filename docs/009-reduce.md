@@ -1,7 +1,8 @@
-# CUDA reductions
+# Reductions
 
 Runtime delegates reductions to backends implementing `ReductionBackend`.
 The CUDA backend supports Sum, Min and Max on one Float32 or Float64 buffer.
+The CPU backend supports them on its Float64 buffers.
 The result is a new one-element device buffer of the same type. Input
 ownership and contents remain unchanged. Empty sums allocate one zero on
 the device. Empty extrema raise BufferException. NaN propagates through
@@ -37,6 +38,17 @@ every intermediate buffer alive until synchronization. RAII frees
 temporaries on both success and failure. Only the final buffer enters the
 context's handle table. A singleton still runs one pass to preserve
 independent ownership. No partial result crosses the host boundary.
+
+## CPU reference
+
+The CPU backend reproduces the CUDA combination order in PHP. Each pass
+uses the same grid of 256-lane blocks, then grid-stride lane sums and the
+halving tree inside each block. Passes repeat until one value remains. Its
+Float64 sums therefore match CUDA bit for bit and can serve as a reference.
+A sequential loop would round differently. Min and Max propagate NaN and
+order -0.0 below +0.0, as CUDA fmin and fmax do, so their results do not
+depend on the order. On the CPU backend, a sum of one million values takes
+about 170 ms.
 
 ## Fused map-reduce
 

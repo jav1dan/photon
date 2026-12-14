@@ -21,17 +21,51 @@ final class CpuRuntimeTest extends TestCase
         $this->runtime = new Runtime(new CpuBackend());
     }
 
-    public function testUnsupportedReductionFailsExplicitly(): void
+    public function testReductions(): void
     {
-        $input = $this->runtime->upload([1.0]);
-        try {
-            $this->runtime->mapReduce(Reduction::Sum, 'First\single', $input);
-            self::fail('The CPU backend has no reductions');
-        } catch (KernelExecutionException $error) {
-            self::assertStringContainsString('does not support reductions', $error->getMessage());
+        $values = $this->runtime->upload([3.0, -2.0, 7.0, 4.0]);
+        self::assertSame([12.0], $this->runtime->reduce(Reduction::Sum, $values)->toArray());
+        self::assertSame([-2.0], $this->runtime->reduce(Reduction::Min, $values)->toArray());
+        self::assertSame([7.0], $this->runtime->reduce(Reduction::Max, $values)->toArray());
+        self::assertSame([3.0, -2.0, 7.0, 4.0], $values->toArray());
+        $nan = $this->runtime->upload([1.0, NAN, 2.0]);
+        foreach (Reduction::cases() as $operation) {
+            self::assertNan($this->runtime->reduce($operation, $nan)->toArray()[0]);
         }
+        // -0.0 orders below +0.0 in either order, as CUDA fmin and fmax do.
+        foreach ([[0.0, -0.0], [-0.0, 0.0]] as $zeros) {
+            $input = $this->runtime->upload($zeros);
+            self::assertSame('8000000000000000', bin2hex(strrev($this->runtime->reduce(Reduction::Min, $input)->toBinary())));
+            self::assertSame('0000000000000000', bin2hex($this->runtime->reduce(Reduction::Max, $input)->toBinary()));
+        }
+        $negative = $this->runtime->upload([-0.0, -0.0]);
+        self::assertSame('8000000000000000', bin2hex(strrev($this->runtime->reduce(Reduction::Sum, $negative)->toBinary())));
+        // A sequential loop rounds every small term away and returns 1.0.
+        // The CUDA order sums most small terms in other lanes first.
+        $small = array_fill(0, 256, 2.0 ** -53);
+        self::assertSame(1.0, array_sum([1.0, ...$small]));
+        $order = $this->runtime->upload([1.0, ...$small]);
+        self::assertGreaterThan(1.0, $this->runtime->reduce(Reduction::Sum, $order)->toArray()[0]);
+    }
+
+    public function testEmptyReductionsAndMapReduce(): void
+    {
+        $empty = $this->runtime->allocate(0);
+        self::assertSame([0.0], $this->runtime->reduce(Reduction::Sum, $empty)->toArray());
+        self::assertSame([0.0], $this->runtime->mapReduce(Reduction::Sum, 'Second\norm', $empty, $empty)->toArray());
+        foreach ([Reduction::Min, Reduction::Max] as $operation) {
+            try {
+                $this->runtime->reduce($operation, $empty);
+                self::fail('Empty extrema must fail');
+            } catch (BufferException $error) {
+                self::assertStringContainsString('nonempty', $error->getMessage());
+            }
+        }
+        $x = $this->runtime->upload([3.0, -1.0, 7.5, 0.0, 2.0, 9.0]);
+        self::assertSame([3.0], $this->runtime->mapReduce(Reduction::Sum, 'Predicate\above', $x, 2.0)->toArray());
+        self::assertSame([18.0], $this->runtime->mapReduce(Reduction::Max, 'First\single', $x)->toArray());
         $this->expectException(KernelExecutionException::class);
-        $this->runtime->reduce(Reduction::Sum, $input);
+        $this->runtime->mapReduce(Reduction::Sum, 'Second\divide', $x, 0.0);
     }
 
     public function testPredicateMapsProduceOnesAndZeros(): void

@@ -276,6 +276,34 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    /** The CPU backend adds in the CUDA order, so Float64 results match bit for bit. */
+    public function testCpuReductionsMatchCudaBitForBit(): void
+    {
+        $gpu = $this->runtime();
+        $cpu = new Runtime(new CpuBackend());
+        foreach ([1, 2, 255, 257, 2048, 2049, 262143, 262145, 600001] as $length) {
+            $values = self::sample($length, 7 * $length);
+            foreach ($values as $i => $value) {
+                $values[$i] = $value / 3.0 * ($i % 5 === 0 ? 1.0e-9 : 1.0);
+            }
+            $values = array_values(array_replace($values, [intdiv($length, 2) => -0.0]));
+            $x = $gpu->upload($values);
+            $y = $cpu->upload($values);
+            foreach (Reduction::cases() as $operation) {
+                self::assertSame(
+                    bin2hex($gpu->reduce($operation, $x)->toBinary()),
+                    bin2hex($cpu->reduce($operation, $y)->toBinary()),
+                    "$operation->name of $length",
+                );
+            }
+            self::assertSame(
+                bin2hex($gpu->mapReduce(Reduction::Sum, 'Second\norm', $x, $x)->toBinary()),
+                bin2hex($cpu->mapReduce(Reduction::Sum, 'Second\norm', $y, $y)->toBinary()),
+                "norm of $length",
+            );
+        }
+    }
+
     public function testMapReduceErrors(): void
     {
         $runtime = $this->runtime();

@@ -4,7 +4,9 @@
   source files. This compiler provides no sandbox for untrusted PHP.
 - Each map returns one value per index from equal-length input buffers.
   CUDA accepts at most 509 inputs. Maps cannot read other indices.
-  Separate CUDA reductions support floating-point sum, minimum and maximum.
+  Reductions support floating-point sum, minimum and maximum on CUDA and
+  the CPU. The CPU backend evaluates map-reduce through a temporary map
+  result.
   Filter and compaction keep values in input order. CUDA filters evaluate
   the predicate twice per element. Backends without a fused filter, such
   as the CPU, build a temporary mask.

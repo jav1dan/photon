@@ -6,16 +6,19 @@ namespace Photon\Backend\Cpu;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\CompactionBackend;
+use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Backend\Resources;
+use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
 use Photon\Memory\Float64;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
+use Photon\Runtime\Reduction;
 
-final class CpuBackend implements Backend, CompactionBackend
+final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
 {
     /** @var Resources<string, \Closure(float...): (float|bool)> */
     private readonly Resources $resources;
@@ -104,6 +107,87 @@ final class CpuBackend implements Backend, CompactionBackend
             throw new KernelExecutionException($error->getMessage(), 0, $error);
         }
         return $this->uploadBinary($result);
+    }
+
+    public function reduce(Reduction $operation, Buffer $input): Buffer
+    {
+        $data = $this->resources->data($input);
+        if ($input->count() === 0) {
+            if ($operation !== Reduction::Sum) {
+                throw new BufferException('Minimum and maximum require a nonempty buffer');
+            }
+            return $this->allocate(1);
+        }
+        /** @var non-empty-list<float> $values */
+        $values = array_values((array) unpack('e*', (string) $data));
+        $result = match ($operation) {
+            Reduction::Sum => self::sum($values),
+            Reduction::Min => self::extremum($values, false),
+            Reduction::Max => self::extremum($values, true),
+        };
+        return $this->uploadBinary(pack('e', $result));
+    }
+
+    /**
+     * Add in the order of the CUDA reduction, so Float64 sums match CUDA bit
+     * for bit. Each pass covers the values with a grid of 256-lane blocks:
+     * up to 2,048 values use one block, larger inputs up to 1,024 blocks.
+     * Every lane adds a grid-stride sequence, then each block halves its
+     * active lanes. Passes repeat until one value remains.
+     *
+     * @param non-empty-list<float> $values
+     */
+    private static function sum(array $values): float
+    {
+        $count = count($values);
+        do {
+            $blocks = $count <= 2048 ? 1 : min(intdiv($count + 255, 256), 1024);
+            $stride = $blocks * 256;
+            $partials = [];
+            for ($block = 0; $block < $blocks; ++$block) {
+                $base = $block * 256;
+                $lanes = array_fill(0, 256, 0.0);
+                for ($lane = 0; $lane < 256 && $base + $lane < $count; ++$lane) {
+                    $a = $values[$base + $lane];
+                    for ($j = $base + $lane + $stride; $j < $count; $j += $stride) {
+                        $a += $values[$j];
+                    }
+                    $lanes[$lane] = $a;
+                }
+                // Lanes beyond the input never take part.
+                for ($step = 128; $step > 0; $step >>= 1) {
+                    for ($lane = 0; $lane < $step && $base + $lane + $step < $count; ++$lane) {
+                        $lanes[$lane] += $lanes[$lane + $step];
+                    }
+                }
+                $partials[] = $lanes[0];
+            }
+            $values = $partials;
+            $count = $blocks;
+        } while ($count > 1);
+        return $values[0];
+    }
+
+    /**
+     * NaN propagates. Otherwise -0.0 orders below +0.0, as CUDA fmin and fmax
+     * order them, so the result does not depend on the combination order.
+     *
+     * @param non-empty-list<float> $values
+     */
+    private static function extremum(array $values, bool $max): float
+    {
+        $result = $values[0];
+        foreach ($values as $value) {
+            if (is_nan($value)) {
+                return NAN;
+            }
+            if ($max ? $value > $result : $value < $result) {
+                $result = $value;
+            } elseif ($value === 0.0 && $result === 0.0 && (fdiv(1.0, $value) > 0.0) === $max) {
+                $result = $value;
+            }
+        }
+        return $result;
     }
 
     public function compact(Buffer $values, Buffer $mask): Buffer
