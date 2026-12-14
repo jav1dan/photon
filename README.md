@@ -271,6 +271,12 @@ memory accesses on secret data. Use `Photon\ct\select()` instead of `if`.
 The guarantee covers the generated code, not the GPU hardware, and the CPU
 backend makes none. See [constant-time kernels](docs/012-constant-time.md).
 
+`examples/crypto.php` computes Diffie-Hellman style public keys `7^x mod p`
+for secret exponents over the prime 2^64 − 2^32 + 1 in a constant-time
+kernel, and SplitMix64 random numbers. On the RTX 3060 it computes about
+15 million modular exponentiations per second and checks a sample against
+the CPU backend.
+
 ### Language and execution limits
 
 - Use trusted, unchanged source files in a single-threaded CLI process.

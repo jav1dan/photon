@@ -39,6 +39,8 @@
   branches, memory accesses and divisions on secret data.
   `Photon\ct\select()` replaces branches. The guarantee covers the
   generated code, not the hardware, and the CPU backend makes none.
+- `examples/crypto.php` computes modular exponentiations in a constant-time
+  kernel and SplitMix64 random numbers, and checks them against the CPU.
 - `examples/mandelbrot.php` renders the Mandelbrot set to a PNG file and
   estimates its area with a fused `mapReduce()`.
 

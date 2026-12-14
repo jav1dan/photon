@@ -81,6 +81,9 @@ functions read ints as unsigned and return the 64-bit pattern.
 Import a namespace with `use Photon\u64;` and call `u64\add()`, or import
 single functions with `use function Photon\u64\add;`.
 
+`examples/crypto.php` uses `mod\pow` and the SplitMix64 kernel above, and
+compares a sample of GPU results with the CPU backend.
+
 ## Limits
 
 Integer backends run maps only. Reduction, compaction, filters and fused
