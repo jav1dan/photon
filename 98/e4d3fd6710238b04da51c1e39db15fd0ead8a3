@@ -1,0 +1,19 @@
+docs/007-cache-cli.md
+  s_ee185ceeab580e::t_da00d0b24256f9 57-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "98e4d3fd6710238b04da51c1e39db15fd0ead8a3",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
