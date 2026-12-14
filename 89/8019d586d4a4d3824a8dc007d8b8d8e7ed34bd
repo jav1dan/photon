@@ -1,0 +1,71 @@
+README.md
+  s_b78d39dcf8f6bf::t_f55fab6c4881e5 172-195
+docs/010-filter.md
+  s_b78d39dcf8f6bf::t_e63bf52e7169be 1-54
+docs/limitations.md
+  s_b78d39dcf8f6bf::t_d223c59d5997f6 8-9
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_c186d1e2c61700 5-6
+examples/filter.php
+  s_b78d39dcf8f6bf::t_4b8dc302db7e64 1-23
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_511ab7d45265ff 57-62
+native/src/context.cpp
+  s_b78d39dcf8f6bf::t_cb09b269859a7a 31,45-46,51-58
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_324886411ba8bf 29-31,33-35,37,41,55-58
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_eab848ee781fb5 47-48,53,61-72,123,162,187-236
+native/src/launch.hpp
+  s_b78d39dcf8f6bf::t_a5e7c472bbfbee 19-20
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_6feaf2e4bbba71 148-149,161-188
+native/tests/gpu.cpp
+  s_b78d39dcf8f6bf::t_172ed0b5c4d383 85-88
+src/Backend/Contracts/CompactionBackend.php
+  s_b78d39dcf8f6bf::t_8f201ff2c597b3 1-13
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_6a603502a68aad 8-9,18,69-73,109-124
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_4d8298ec3082a4 8,10,23,84-88,140-152
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_27464d33509bbf 36-37
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_322efc9a26a56e 15-16,156,172-176,181-183,220-235
+src/Backend/Resources.php
+  s_b78d39dcf8f6bf::t_c77e669a2715c1 63,70,82-95
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_a0c4bbc0756c87 7-8,22,31-36
+src/Codegen/Cuda/Builtin.php
+  s_b78d39dcf8f6bf::t_887be1ffba433e 1-11
+src/Codegen/Cuda/CompactionGenerator.php
+  s_b78d39dcf8f6bf::t_e563000ac4903b 1-105
+src/Runtime/CompiledKernel.php
+  s_b78d39dcf8f6bf::t_f62d35a6baa43c 18-19
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_15973aad9f7c77 9,11,61-93
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_2be7fa5b60dbc5 73-143
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_0456a4a9a2f0b7 34-66
+tests/Native/CompileTest.php
+  s_b78d39dcf8f6bf::t_288f45d194df45 13,40-59
+tests/Unit/KernelCacheTest.php
+  s_b78d39dcf8f6bf::t_bdd15746d37d85 8-9,51-53
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "898019d586d4a4d3824a8dc007d8b8d8e7ed34bd",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
