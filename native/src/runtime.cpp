@@ -101,12 +101,17 @@ int photon_context_destroy(photon_context *ctx) {
 }
 
 int photon_free_memory(photon_context *token, photon_id *bytes) {
-  return active(token, [&](Context &) {
+  return active(token, [&](Context &ctx) {
     output(bytes);
     size_t available, total;
     check(driver().memory_info(&available, &total));
-    *bytes = available;
+    // Pooled blocks belong to this context and are reusable on demand.
+    *bytes = available + ctx.pool.bytes();
   });
+}
+
+int photon_trim(photon_context *token) {
+  return active(token, [](Context &ctx) { ctx.pool.trim(); });
 }
 
 int photon_synchronize(photon_context *ctx) {
@@ -301,7 +306,7 @@ int photon_buffer_alloc(photon_context *token, photon_id count,
                         photon_id *out) {
   return active(token, [&](Context &ctx) {
     output(out);
-    *out = ctx.buffers.store(std::make_unique<Buffer>(count, ctx.width));
+    *out = ctx.buffers.store(std::make_unique<Buffer>(count, ctx.width, &ctx.pool));
   });
 }
 
@@ -309,7 +314,7 @@ int photon_buffer_zeros(photon_context *token, photon_id count,
                         photon_id *out) {
   return active(token, [&](Context &ctx) {
     output(out);
-    auto buffer = std::make_unique<Buffer>(count, ctx.width);
+    auto buffer = std::make_unique<Buffer>(count, ctx.width, &ctx.pool);
     if (count)
       check(driver().clear(buffer->ptr, 0,
                            buffer->bytes() / sizeof(unsigned int)));
@@ -344,7 +349,7 @@ int photon_upload(photon_context *token, const char *bytes, photon_id count,
   return active(token, [&](Context &ctx) {
     output(out);
     require(bytes || !count, "Missing input data");
-    auto buffer = std::make_unique<Buffer>(count, ctx.width);
+    auto buffer = std::make_unique<Buffer>(count, ctx.width, &ctx.pool);
     buffer->upload(bytes, count);
     *out = ctx.buffers.store(std::move(buffer));
   });

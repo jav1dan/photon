@@ -172,6 +172,16 @@ final class CudaBackend implements Backend, ReductionBackend, FilterBackend
         return $this->buffer($id, $length);
     }
 
+    /**
+     * Released device buffers stay pooled for reuse by buffers of the same
+     * size, up to a quarter of device memory. Trim returns them to the driver,
+     * for example before another process needs the memory.
+     */
+    public function trim(): void
+    {
+        $this->bridge->trim();
+    }
+
     public function synchronize(): void
     {
         $this->bridge->synchronize();

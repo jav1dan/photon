@@ -13,6 +13,7 @@ use Photon\Exception\PhotonException;
 use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Runtime;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Runtime\Reduction;
@@ -148,6 +149,49 @@ final class CudaMapTest extends TestCase
             } catch (BufferException) {
             }
         }
+    }
+
+    public function testPooledBuffersAreReusedSafely(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $backend = new CudaBackend(type: $type);
+            $runtime = new Runtime($backend);
+            $kernel = $runtime->compile('First\\add');
+            $x = $runtime->upload([1.0, 2.0, 3.0]);
+            for ($i = 0; $i < 5; ++$i) {
+                $out = $runtime->map($kernel, $x, (float) $i);
+                self::assertSame([1.0 + $i, 2.0 + $i, 3.0 + $i], $out->toArray());
+                $out->release();
+            }
+            $runtime->upload([7.0, 8.0, 9.0])->release();
+            self::assertSame([0.0, 0.0, 0.0], $runtime->allocate(3)->toArray());
+            self::assertSame([4.0, 5.0, 6.0], $runtime->upload([4.0, 5.0, 6.0])->toArray());
+            $kept = $runtime->map($kernel, $x, 1.0);
+            $backend->trim();
+            self::assertSame([2.0, 3.0, 4.0], $kept->toArray());
+            self::assertSame([1.0, 2.0, 3.0], $x->toArray());
+        }
+    }
+
+    // The driver reports the intended out-of-memory failure as an API error,
+    // so the Compute Sanitizer run excludes this group.
+    #[Group('memory-pressure')]
+    public function testPoolYieldsMemoryUnderPressure(): void
+    {
+        $backend = new CudaBackend();
+        $runtime = new Runtime($backend);
+        $total = $backend->getDeviceInfo()->memoryBytes ?? 0;
+        // One fifth of the device fits under the pool limit of one quarter.
+        $block = intdiv($total, 5 * 8 * 1024 * 1024) * 1024 * 1024 * 8;
+        $runtime->allocate(intdiv($block, 8))->release();
+        // More than the driver has left, but less than it has after the
+        // pooled block is freed. The allocation must trim and retry.
+        $free = (new NativeBridge(0))->freeMemory();
+        $large = intdiv($free + intdiv($block, 2), 8);
+        $buffer = $runtime->allocate($large);
+        self::assertSame($large, $buffer->count());
+        $buffer->release();
+        $backend->trim();
     }
 
     public function testCompactRejectsInvalidInputs(): void

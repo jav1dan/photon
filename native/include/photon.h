@@ -38,7 +38,11 @@ int photon_context_create_on(int ordinal, photon_context **out);
 int photon_context_create_typed(int ordinal, unsigned width,
                                 photon_context **out);
 int photon_context_destroy(photon_context *ctx);
+/* Device bytes available to this context, including its buffer pool. */
 int photon_free_memory(photon_context *ctx, photon_id *bytes);
+/* Freed buffers return to a per-context pool for reuse by buffers of the
+ * same size, up to a quarter of device memory. Trim frees the pool. */
+int photon_trim(photon_context *ctx);
 int photon_synchronize(photon_context *ctx);
 
 /* Trusted PHoton-generated source. Module loading copies the code. */

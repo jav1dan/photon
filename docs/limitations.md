@@ -14,6 +14,11 @@
   writable cache path are required for CUDA execution.
 - A context keeps loaded modules until teardown. Long-running processes
   compiling many distinct functions should plan for retained memory.
+- A CUDA context pools released device buffers for reuse by buffers of the
+  same byte size. It retains up to a quarter of device memory and 64
+  blocks, oldest evicted first. A failed allocation empties the pool and
+  retries. `freeMemory()` counts pooled bytes as free. Other processes do
+  not see them as free until `CudaBackend::trim()` or teardown.
 - Transfer and conversion costs can dominate small kernels. Benchmark
   representative sizes before choosing a backend. Keep intermediate
   results on the device where possible.

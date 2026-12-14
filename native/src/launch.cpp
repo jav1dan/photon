@@ -116,7 +116,7 @@ Invocation::Invocation(Context &context, const photon_id *ids, unsigned arity,
 photon_id Invocation::map(const char *source) const {
   require(source && *source, "Missing CUDA source");
   if (!count)
-    return context.buffers.store(std::make_unique<Buffer>(0, context.width));
+    return context.buffers.store(std::make_unique<Buffer>(0, context.width, &context.pool));
   Module module(context.compile(source), context.device, context.entry());
   return run(module);
 }
@@ -127,7 +127,7 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
   auto blocks = (count + module.threads - 1) / module.threads;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Grid too large");
-  auto result = std::make_unique<Buffer>(count, context.width);
+  auto result = std::make_unique<Buffer>(count, context.width, &context.pool);
   if (count) {
     const auto &api = driver();
     // The status word lives in the context workspace: a fresh small
@@ -177,7 +177,7 @@ photon_id reduce(Context &context, const Module &module, Buffer &input) {
     require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
             "Reduction grid too large");
     auto &result = passes.emplace_back(
-        std::make_unique<Buffer>(blocks, context.width));
+        std::make_unique<Buffer>(blocks, context.width, &context.pool));
     void *args[] = {&source, &result->ptr, &count};
     check(driver().launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                           module.threads, 1, 1, 0, nullptr, args, nullptr));
@@ -203,7 +203,7 @@ photon_id Invocation::compact(const Module &module) const {
           "Expected compaction module");
   require(inputs.size() == module.arity, "Kernel input count mismatch");
   if (!count)
-    return context.buffers.store(std::make_unique<Buffer>(0, context.width));
+    return context.buffers.store(std::make_unique<Buffer>(0, context.width, &context.pool));
   auto blocks = (count + compaction_tile - 1) / compaction_tile;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Compaction grid too large");
@@ -230,7 +230,7 @@ photon_id Invocation::compact(const Module &module) const {
     throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
   auto total = tail[0];
   require(total <= count, "Invalid compaction count");
-  auto result = std::make_unique<Buffer>(total, context.width);
+  auto result = std::make_unique<Buffer>(total, context.width, &context.pool);
   if (total) {
     auto args = inputs;
     args.insert(args.end(), {&offsets, &result->ptr, &length, &status});

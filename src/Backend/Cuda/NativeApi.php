@@ -27,6 +27,7 @@ interface NativeApi
     public function photon_context_create_on(int $ordinal, CData $out): int;
     public function photon_context_destroy(CData $context): int;
     public function photon_free_memory(CData $context, CData $bytes): int;
+    public function photon_trim(CData $context): int;
     public function photon_synchronize(CData $context): int;
     public function photon_device_count(CData $out): int;
     public function photon_nvrtc_version(CData $major, CData $minor): int;

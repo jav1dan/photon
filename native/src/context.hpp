@@ -1,18 +1,45 @@
 #pragma once
 #include "driver.hpp"
 #include "handles.hpp"
+#include <list>
 
 namespace photon {
 constexpr unsigned max_inputs = 509;
 
+// Device allocations freed by a context's buffers, kept for reuse by later
+// buffers of exactly the same size. cuMemAlloc and cuMemFree of large
+// buffers cost milliseconds, and repeated maps allocate the same sizes.
+// The pool retains at most `limit` bytes and 64 blocks, evicting the oldest
+// first. An out-of-memory allocation empties the pool and retries.
+class Pool final {
+  std::list<std::pair<size_t, CUdeviceptr>> blocks; // newest first
+  size_t retained = 0;
+
+public:
+  size_t limit = 0;
+  static constexpr size_t max_blocks = 64;
+
+  Pool() = default;
+  Pool(const Pool &) = delete;
+  ~Pool() { trim(); }
+  CUdeviceptr take(size_t bytes);
+  void give(CUdeviceptr ptr, size_t bytes) noexcept;
+  void trim() noexcept;
+  void disown() noexcept;
+  size_t bytes() const { return retained; }
+};
+
 class Buffer final {
+  Pool *pool;
+
+
 public:
   CUdeviceptr ptr = 0;
   const photon_id count;
   const unsigned width;
   bool initialized = false;
 
-  Buffer(photon_id n, unsigned width);
+  Buffer(photon_id n, unsigned width, Pool *pool = nullptr);
   Buffer(const Buffer &) = delete;
   ~Buffer();
   size_t bytes() const { return count * width; }
@@ -49,6 +76,8 @@ class Context final {
 public:
   photon_device device{};
   CUcontext handle = nullptr;
+  // Declared before the handle tables so buffers return to it first.
+  Pool pool;
   Handles<Buffer> buffers;
   Handles<Module> modules;
   Handles<std::string> programs;

@@ -118,6 +118,12 @@ final class NativeBridge
         return $this->id($out);
     }
 
+    /** Free the device blocks pooled for reuse by this context. */
+    public function trim(): void
+    {
+        $this->check($this->api->photon_trim($this->context));
+    }
+
     public function deviceCount(): int
     {
         $out = $this->api->new('int[1]');

@@ -111,7 +111,10 @@ $kernel->release();
 
 Use `uploadBinary()` and `toBinary()` for packed little-endian data.
 Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
-explains handle ownership and cleanup.
+explains handle ownership and cleanup. Unreleased: CUDA keeps released
+buffers in a per-context pool, so a loop of same-size maps skips
+`cuMemAlloc`. Call `CudaBackend::trim()` to return pooled memory to the
+driver. See [limitations](docs/limitations.md).
 
 ### Scalar broadcasting (unreleased)
 

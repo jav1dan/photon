@@ -70,6 +70,8 @@ void exercise(const std::string &source) {
   CHECK(photon_buffer_upload(ctx, inputs[0], bytes, 2) ==
         PHOTON_INVALID_ARGUMENT);
   CHECK(photon_buffer_free(other.get(), inputs[0]) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_trim(ctx) == PHOTON_OK);
+  CHECK(photon_trim(nullptr) == PHOTON_INVALID_HANDLE);
   CHECK(photon_buffer_free(ctx, module) == PHOTON_INVALID_HANDLE);
   upload(ctx, inputs[0], {3, 5, 8});
   upload(ctx, inputs[1], {4, 12, 15});
