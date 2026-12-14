@@ -20,10 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: composer install --no-interaction
-      - run: cmake -S native -B build && cmake --build build
+      - run: cmake -S native -B build -DCMAKE_BUILD_TYPE=Release -DPHOTON_BENCHMARKS=ON && cmake --build build
       - run: ctest --test-dir build -LE gpu --output-on-failure
       - name: Check the staged C API on the GPU
         run: >-
           compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1
           build/native_gpu_test tests/Fixtures/norm.cu
       - run: php -d ffi.enable=1 vendor/bin/phpunit --testsuite native,gpu --display-skipped --fail-on-skipped
+      - run: php -d ffi.enable=1 bin/photon benchmark --size=1000 --repeat=3

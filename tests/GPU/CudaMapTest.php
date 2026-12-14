@@ -17,6 +17,8 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
 
+require_once __DIR__ . '/../../benchmarks/kernels.php';
+
 final class CudaMapTest extends TestCase
 {
     private function runtime(): Runtime
@@ -28,6 +30,21 @@ final class CudaMapTest extends TestCase
                 self::markTestSkipped($error->getMessage());
             }
             throw $error;
+        }
+    }
+
+    public function testBenchmarkCompilationAndTiming(): void
+    {
+        $this->runtime();
+        self::assertGreaterThan(0, (new NativeBridge(0))->freeMemory());
+        $name = 'Photon\Benchmarks\norm';
+        $phases = (new \Photon\Benchmark\Compilation())->measure($name, 3)->summary();
+        foreach (['parse', 'analysis', 'ir', 'codegen', 'nvrtc', 'module', 'cold', 'warm', 'disk'] as $key) {
+            self::assertGreaterThan(0, $phases[$key]['median']);
+        }
+        $stats = (new \Photon\Benchmark\Execution())->measure($name, 10000, 3)->summary();
+        foreach (['upload', 'resident', 'download', 'total', 'kernel'] as $key) {
+            self::assertGreaterThanOrEqual(0, $stats[$key]['median']);
         }
     }
 
@@ -110,6 +127,8 @@ final class CudaMapTest extends TestCase
     /** @return iterable<string, array{string, list<list<float>>}> */
     public static function comparisons(): iterable
     {
+        yield 'boundaries' => ['Second\math', [[-1.0, 0.0, 1.0e-300, 700.0, 710.0]]];
+        yield 'products' => ['Photon\Benchmarks\multiply', [[-1.0e308, 1.0e-300, 0.0], [2.0, -1.0e-10, INF]]];
         yield 'norm' => ['Second\norm', [[3.0, -5.0, 1.0e-100, 1.0e100], [4.0, 12.0, 1.0e-100, 1.0e100]]];
         yield 'math' => ['Second\math', [[0.25, 1.0, 1.25, 2.5]]];
         yield 'guarded' => ['Second\guarded', [[3.0, 1.5, -4.0], [-0.0, 0.25, 2.0]]];

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\CLI;
 
 use Photon\Backend\Cuda\NativeBridge;
+use Photon\Benchmark\Suite;
 use Photon\Cache\KernelCache;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Compiler\Frontend;
@@ -17,6 +18,7 @@ final class Application
 {
     private const USAGE = <<<'HELP'
         photon doctor | devices | cache:clear
+        photon benchmark [--cpu] [--case=norm] [--size=1000] [--repeat=10]
         photon compile FILE FUNCTION [--arch=compute_86]
         photon inspect FILE FUNCTION --ast|--ir|--cuda|--ptx [--arch=compute_86 for PTX]
         HELP;
@@ -24,6 +26,9 @@ final class Application
     /** @param list<string> $args */
     public function run(array $args): string
     {
+        if (($args[0] ?? null) === 'benchmark') {
+            return (new Suite())->run(array_slice($args, 1));
+        }
         return match ($args) {
             [], ['--help'], ['help'] => self::USAGE,
             ['doctor'] => (new Doctor())->check(),

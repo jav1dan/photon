@@ -4,4 +4,4 @@ declare(strict_types=1);
 
 return (new PhpCsFixer\Config())
     ->setRules(['@PSR12' => true])
-    ->setFinder(PhpCsFixer\Finder::create()->in(['src', 'tests', 'examples']));
+    ->setFinder(PhpCsFixer\Finder::create()->in(['src', 'tests', 'examples', 'benchmarks']));
