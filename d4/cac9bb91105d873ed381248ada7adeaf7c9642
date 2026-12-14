@@ -1,0 +1,39 @@
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_170c7a3c8b901a 36-39
+native/src/context.cpp
+  s_b78d39dcf8f6bf::t_aa05e7de25a41a 7
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_085aa00b3f8bac 94-97
+native/src/driver.hpp
+  s_b78d39dcf8f6bf::t_51f7709bab0477 49
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_ddc3019cb59dfc 352
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_a60ba28201505f 60
+src/Memory/BufferLayout.php
+  s_b78d39dcf8f6bf::t_32711ac974a241 15,18,23,26
+src/Memory/FloatType.php
+  s_b78d39dcf8f6bf::t_db6f1bb9e1be2f 16-21
+src/Memory/IntegerType.php
+  s_b78d39dcf8f6bf::t_4f79bfc437f335 9-14,18-32,36-51,61,66-67,73-83
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_cbe26e0cb7f491 399-404,408
+tests/Unit/IntegerTypeTest.php
+  s_b78d39dcf8f6bf::t_c3a3748e95f2ab 33-58,68-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4cac9bb91105d873ed381248ada7adeaf7c9642",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
