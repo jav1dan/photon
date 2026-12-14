@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_a5530d44a9f7a6 5
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_4144f3a289facc 55-57
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_854c65f847d9e5 133-136,139,151
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5cc1add858c3ba815485fa1a06193665f86b99e8",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
