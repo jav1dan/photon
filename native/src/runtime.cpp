@@ -1,5 +1,7 @@
+#include "compiler.hpp"
 #include "launch.hpp"
 #include <cstdint>
+#include <nvrtc.h>
 
 namespace {
 using namespace photon;
@@ -95,6 +97,39 @@ int photon_context_destroy(photon_context *ctx) {
 
 int photon_synchronize(photon_context *ctx) {
   return active(ctx, [](Context &) { check(driver().sync()); });
+}
+
+int photon_nvrtc_version(int *major, int *minor) {
+  return guarded([&] {
+    require(major && minor, "Missing NVRTC version outputs");
+    auto status = nvrtcVersion(major, minor);
+    if (status != NVRTC_SUCCESS)
+      throw Error(PHOTON_COMPILATION_ERROR, nvrtcGetErrorString(status));
+  });
+}
+
+const char *photon_compile_target(const char *source, int major, int minor) {
+  static thread_local std::string text;
+  auto status = guarded([&] {
+    require(source && *source, "Missing CUDA source");
+    require(major > 0 && minor >= 0 && minor <= 9,
+            "Invalid compute capability");
+    text = compile_ptx(source, major, minor);
+  });
+  return status == PHOTON_OK ? text.c_str() : nullptr;
+}
+
+int photon_module_load_ptx(photon_context *token, const char *ptx,
+                           photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(ptx && *ptx, "Missing PTX");
+    std::string text(ptx);
+    require(text.find(".version ") != std::string::npos &&
+                text.find(".entry photon_map(") != std::string::npos,
+            "Expected PHoton PTX text");
+    *module = ctx.modules.store(std::make_unique<Module>(text, ctx.device));
+  });
 }
 
 int photon_compile(photon_context *token, const char *source, photon_id *code) {

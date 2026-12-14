@@ -96,6 +96,17 @@ void exercise(const std::string &source) {
         PHOTON_INVALID_HANDLE);
   CHECK(photon_module_unload(ctx, module) == PHOTON_INVALID_HANDLE);
 
+  photon_device device{};
+  CHECK(photon_device_info(0, &device) == PHOTON_OK);
+  const auto *ptx =
+      photon_compile_target(source.c_str(), device.major, device.minor);
+  CHECK(ptx);
+  CHECK(photon_module_load_ptx(ctx, ptx, &module) == PHOTON_OK);
+  CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) == PHOTON_OK);
+  CHECK(photon_buffer_download(ctx, result, bytes, 3) == PHOTON_OK);
+  CHECK(output == expected);
+  CHECK(photon_module_unload(ctx, module) == PHOTON_OK);
+
   // Leave a program, a module and buffers for deterministic teardown.
   CHECK(photon_compile(ctx, source.c_str(), &code) == PHOTON_OK);
   CHECK(photon_module_load(ctx, code, &module) == PHOTON_OK);

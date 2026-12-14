@@ -37,6 +37,11 @@ int photon_context_destroy(photon_context *ctx);
 int photon_synchronize(photon_context *ctx);
 
 /* Trusted PHoton-generated source. Module loading copies the code. */
+int photon_nvrtc_version(int *major, int *minor);
+/* Thread-local text, valid until the next target compilation. NULL on error. */
+const char *photon_compile_target(const char *source, int major, int minor);
+int photon_module_load_ptx(photon_context *ctx, const char *ptx,
+                           photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);
 int photon_compiled_code_free(photon_context *ctx, photon_id code);
 int photon_module_load(photon_context *ctx, photon_id code, photon_id *module);

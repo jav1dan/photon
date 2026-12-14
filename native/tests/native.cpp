@@ -8,6 +8,13 @@
 namespace {
 void test_abi() {
   CHECK(photon_abi_version() == 2);
+  int major, minor;
+  CHECK(photon_nvrtc_version(&major, &minor) == PHOTON_OK);
+  CHECK(major > 0 && minor >= 0);
+  CHECK(!photon_compile_target(nullptr, 8, 6));
+  CHECK(!photon_compile_target("invalid CUDA", 8, 6));
+  CHECK(std::string(photon_last_error()).find("kernel.cu") !=
+        std::string::npos);
   CHECK(photon_context_create(nullptr) == PHOTON_INVALID_ARGUMENT);
   CHECK(*photon_last_error());
   CHECK(photon_device_count(nullptr) == PHOTON_INVALID_ARGUMENT);
@@ -70,7 +77,9 @@ int main(int argc, char **argv) try {
     test_nvrtc_log();
   } else {
     std::string source(std::istreambuf_iterator<char>(std::cin), {});
-    auto ptx = compile_ptx(source.c_str(), 8, 6);
+    auto data = photon_compile_target(source.c_str(), 8, 6);
+    CHECK(data);
+    std::string ptx(data);
     CHECK(ptx.find(".entry photon_map") != std::string::npos);
     CHECK(argc < 3 || ptx.find(argv[2]) != std::string::npos);
     std::cout << ptx.c_str();
