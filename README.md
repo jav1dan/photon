@@ -43,10 +43,10 @@ source without running it.
 ## Quick start
 
 Use Linux x86-64, PHP CLI 8.4.1+ with FFI enabled, Composer 2, CMake 3.19+,
-a C++17 compiler, and a CUDA Toolkit with NVRTC and the CUDA Driver library.
-Execution requires a supported NVIDIA GPU and compatible driver.
-Run from the project root. Milestone 4 requires ABI 2. Rebuild the
-native library before running examples if you used an earlier version.
+a C++17 compiler and CUDA Toolkit 12.4+ with NVRTC. Execution requires a
+supported NVIDIA GPU and compatible driver. Run from the project root.
+Milestone 5 extends ABI 2. Rebuild the native library before using the
+updated FFI header, even if your previous library reports ABI 2.
 
 ```sh
 composer install
@@ -87,11 +87,15 @@ php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --display-skipped --fail-
 ```
 
 The first three checks need no CUDA installation. CTest checks ABI errors,
-NVRTC diagnostics and the generated PTX for compute capability 8.6 without
-launching a kernel. The pipeline prints that PTX for inspection. Only the
-last command tests hardware execution. The manual CUDA workflow runs on a
-trusted NVIDIA runner from the default branch. Provision the runner with
-the dependencies above.
+NVRTC diagnostics and generated PTX for compute capability 8.6. The pipeline
+prints that PTX for inspection. CTest also runs a native GPU test, marked
+skipped if the device or driver is absent. Use `ctest --test-dir build -LE gpu`
+to run only offline tests. The last command checks GPU execution from PHP.
+
+The [native runtime guide](docs/005-native-runtime.md) covers the C ABI,
+module reuse, ownership and sanitizer commands. The manual CUDA workflow
+requires a trusted NVIDIA runner with Compute Sanitizer and runs from the
+default branch.
 
 ## Hardware verification
 
@@ -109,7 +113,8 @@ division by zero, a descending loop, and buffer lifetime and ownership.
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
-Device 0 only. At most 509 input buffers. No CPU fallback, cache or benchmarks.
+The PHP backend selects device 0. At most 509 input buffers are supported.
+No CPU fallback, cache or benchmarks.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
 The package name is provisional. MIT licensed.
