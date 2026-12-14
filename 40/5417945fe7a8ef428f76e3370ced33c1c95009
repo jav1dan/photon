@@ -1,0 +1,23 @@
+docs/benchmark-methodology.md
+  s_ee185ceeab580e::t_f8d28ba4eea034 1-91
+README.md
+  s_ee185ceeab580e::t_f8d28ba4eea034 75,133-167,209-213,218
+docs/008-benchmarks.md
+  s_ee185ceeab580e::t_f8d28ba4eea034 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "405417945fe7a8ef428f76e3370ced33c1c95009",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
