@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Kernels can call expm1, log1p, asin, acos, atan, atan2, sinh, cosh, tanh,
+  asinh, acosh, atanh, round, fmod, fdiv, hypot, deg2rad, rad2deg, pi, min,
+  max, is_nan, is_finite and is_infinite. On the RTX 3060, rounding, fmod,
+  fdiv, the angle conversions, min, max and the predicates match PHP bit for
+  bit. The other functions stay within a few units in the last place.
+
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 
 PHoton 0.2.0 adds single precision, scalar arguments, integer storage,

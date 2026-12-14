@@ -53,6 +53,13 @@ final class KernelCacheTest extends TestCase
         self::assertNotSame($sum->hash, $compaction->hash);
     }
 
+    public function testMinMaxKeysTrackThePhpVersion(): void
+    {
+        self::assertArrayNotHasKey('minmax', $this->key('pi()')->metadata);
+        self::assertSame(PHP_VERSION_ID >= 80500 ? 'php85' : 'php84', $this->key('min($x, 1.0)')->metadata['minmax']);
+        self::assertNotSame($this->key('min($x, 1.0)')->hash, $this->key('max($x, 1.0)')->hash);
+    }
+
     public function testCacheFlagsFollowNvrtcSupport(): void
     {
         $base = '--gpu-architecture=compute_86 --fmad=false';

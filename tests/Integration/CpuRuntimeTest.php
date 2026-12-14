@@ -34,6 +34,18 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([0.0, 1.0, 0.0], $this->runtime->map('Predicate\above', $x, 2.0)->toArray());
     }
 
+    public function testMathFunctionsRunAsPhp(): void
+    {
+        $x = $this->runtime->upload([-2.5, -0.0, 1.0, NAN]);
+        self::assertSame([-3.0, -0.0, 1.0], array_slice($this->runtime->map('Second\nearest', $x)->toArray(), 0, 3));
+        self::assertSame([-2.5, -0.0, 1.0], array_slice($this->runtime->map('Second\largest', $x, -INF)->toArray(), 0, 3));
+        $sevens = $this->runtime->upload([7.0, 7.0]);
+        self::assertSame([3.0, 7.0], $this->runtime->map('Second\remainder', $sevens, $this->runtime->upload([4.0, 8.0]))->toArray());
+        self::assertSame([0.0, 0.0, 0.0, 1.0], $this->runtime->map('Predicate\special', $x)->toArray());
+        $values = $this->runtime->upload([-2.5, INF, NAN]);
+        self::assertSame([-2.5], $this->runtime->filter('Predicate\finite', $values)->toArray());
+    }
+
     public function testFilterKeepsMatchingValuesInOrder(): void
     {
         $x = $this->runtime->upload([3.0, -1.0, 7.5, 0.0, 2.0, 9.0]);

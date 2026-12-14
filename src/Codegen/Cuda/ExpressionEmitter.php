@@ -46,9 +46,31 @@ final readonly class ExpressionEmitter
 
     private function call(IR\FunctionCall $expr): string
     {
-        $name = match ($expr->name) {
-            'abs' => 'fabs',
-            'sqrt', 'sin', 'cos', 'tan', 'exp', 'log', 'log10', 'pow', 'floor', 'ceil' => $expr->name,
+        $arguments = array_map($this->emit(...), $expr->arguments);
+        $suffix = $this->symbols->type === FloatType::Float32 ? 'f' : '';
+        $pi = $this->literal(M_PI);
+        return match ($expr->name) {
+            'abs' => "fabs$suffix({$arguments[0]})",
+            'sqrt', 'exp', 'expm1', 'log', 'log10', 'log1p', 'pow', 'sin', 'cos', 'tan',
+            'asin', 'acos', 'atan', 'atan2', 'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh',
+            'floor', 'ceil', 'round', 'fmod', 'hypot'
+                => $expr->name . $suffix . '(' . implode(', ', $arguments) . ')',
+            // Overloaded for both precisions.
+            'is_nan' => "isnan({$arguments[0]})",
+            'is_finite' => "isfinite({$arguments[0]})",
+            'is_infinite' => "isinf({$arguments[0]})",
+            // IEEE division without the division-by-zero status of '/'.
+            'fdiv' => "({$arguments[0]} / {$arguments[1]})",
+            'pi' => $pi,
+            // Same operations and order as PHP's implementation.
+            'deg2rad' => "(({$arguments[0]} / {$this->literal(180.0)}) * $pi)",
+            'rad2deg' => "(({$arguments[0]} / $pi) * {$this->literal(180.0)})",
+            'min', 'max' => array_reduce(
+                array_slice($arguments, 1),
+                fn (string $result, string $next): string
+                    => $this->symbols->extremum($expr->name, count($arguments)) . "($result, $next)",
+                $arguments[0],
+            ),
             default => throw new CompilationException(
                 'PHT4001',
                 $expr->position->file,
@@ -56,10 +78,6 @@ final readonly class ExpressionEmitter
                 'Unsupported CUDA math function',
             ),
         };
-        if ($this->symbols->type === FloatType::Float32) {
-            $name .= 'f';
-        }
-        return $name . '(' . implode(', ', array_map($this->emit(...), $expr->arguments)) . ')';
     }
 
     private function literal(float|int|bool $value): string

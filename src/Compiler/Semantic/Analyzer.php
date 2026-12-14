@@ -16,11 +16,6 @@ use Photon\Exception\UnsupportedSyntaxException;
 
 final class Analyzer
 {
-    private const ARITY = [
-        'abs' => 1, 'sqrt' => 1, 'sin' => 1, 'cos' => 1, 'tan' => 1,
-        'exp' => 1, 'log' => 1, 'log10' => 1, 'pow' => 2, 'floor' => 1, 'ceil' => 1,
-    ];
-
     public function validate(KernelSource $source): void
     {
         $function = $source->function;
@@ -62,11 +57,12 @@ final class Analyzer
         $qualified = $name->getAttribute('namespacedName');
         $local = $qualified instanceof Name ? strtolower((string) $qualified) : '';
         if (($local !== '' && (isset($source->declarations[$local]) || function_exists($local)))
-            || !isset(self::ARITY[$global]) || isset($source->declarations[$global])
+            || !isset(MathFunctions::ARITY[$global]) || isset($source->declarations[$global])
             || !function_exists($global) || !(new \ReflectionFunction($global))->isInternal()) {
             throw new SemanticException('PHT1010', $source->file, $line, "Unsupported function $name");
         }
-        if (count($call->args) !== self::ARITY[$global]) {
+        [$minimum, $maximum] = MathFunctions::ARITY[$global];
+        if (count($call->args) < $minimum || ($maximum !== null && count($call->args) > $maximum)) {
             throw new SemanticException('PHT1011', $source->file, $line, "Wrong argument count for $name");
         }
         foreach ($call->getArgs() as $arg) {

@@ -27,9 +27,19 @@ as `\sqrt($x)` for standalone analysis.
 - Float64 arithmetic with `+`, `-`, `*`, `/`, unary minus and the corresponding
   compound assignments. Integer literals and counters may participate in
   float arithmetic. Integer-only arithmetic and integer locals are rejected.
-- Unary numeric functions abs, sqrt, sin, cos, tan, exp, log, log10, floor
-  and ceil, plus binary pow. Only positional arguments to internal PHP
-  functions are accepted. abs and pow require at least one float operand.
+- Math functions with float results:
+  - powers and logarithms: abs, sqrt, exp, expm1, log, log10, log1p, pow;
+  - trigonometry: sin, cos, tan, asin, acos, atan, atan2, deg2rad, rad2deg, pi;
+  - hyperbolic functions: sinh, cosh, tanh, asinh, acosh, atanh;
+  - rounding and division: floor, ceil, round, fmod, fdiv, hypot;
+  - min and max with two or more operands.
+- The bool functions is_nan, is_finite and is_infinite.
+- Calls take positional arguments to internal PHP functions only. round takes
+  no precision argument, and log takes no base. abs and pow need at least one
+  float operand, because PHP returns an int otherwise. Every operand of min
+  and max must be a float, because PHP returns the selected operand.
+- fdiv returns IEEE infinities and NaN and never raises a division error.
+  round rounds halves away from zero, as PHP does.
 - Boolean literals, same-type equality and numeric ordering, boolean
   `&&`, `||`, `!`, and if/elseif/else. Use float literals for float
   comparisons. The AST retains both operands in source order.

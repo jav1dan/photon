@@ -9,6 +9,7 @@ use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
+use Photon\Compiler\IR\FunctionCall;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Position;
 
@@ -26,7 +27,7 @@ final readonly class KernelKey
         string $layout = '',
         bool $filter = false,
     ) {
-        $this->metadata = [
+        $metadata = [
             'compiler' => '0.2.0',
             'ir' => '1',
             // Map, reduction and compaction sources come from separate generators.
@@ -47,7 +48,26 @@ final readonly class KernelKey
                 . (version_compare($nvrtc, '12.9', '>=') ? ' --no-cache' : ''),
             'function' => hash('sha256', serialize(self::normalize($kernel))),
         ];
+        // CUDA follows the min and max semantics of the compiling PHP version.
+        if ($kernel instanceof KernelFunction && self::callsMinMax($kernel)) {
+            $metadata['minmax'] = PHP_VERSION_ID >= 80500 ? 'php85' : 'php84';
+        }
+        $this->metadata = $metadata;
         $this->hash = hash('sha256', json_encode($this->metadata, JSON_THROW_ON_ERROR));
+    }
+
+    private static function callsMinMax(mixed $value): bool
+    {
+        if ($value instanceof FunctionCall && in_array($value->name, ['min', 'max'], true)) {
+            return true;
+        }
+        $children = is_object($value) ? get_object_vars($value) : (is_array($value) ? $value : []);
+        foreach ($children as $child) {
+            if (self::callsMinMax($child)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Preserve node kinds, enum cases, signature and operand order. Only

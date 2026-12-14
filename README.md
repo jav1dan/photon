@@ -225,7 +225,7 @@ Integer backends reject kernel compilation and mapping. See the
 - Use trusted, unchanged source files in a single-threaded CLI process.
   Mark a named function with `#[Kernel]` and use required `float` parameters
   and one final `float` or `bool` return.
-- Kernels support arithmetic, [eleven math functions](docs/002-frontend.md#checked-subset),
+- Kernels support arithmetic, [35 math functions](docs/002-frontend.md#checked-subset),
   local variables, branches and non-nested `for` loops of up to 10,000 iterations.
 - Each map produces one result per index. CUDA supports up to 509 inputs.
   Cross-index reads inside a map are outside the [supported subset](docs/limitations.md).
@@ -354,7 +354,7 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 ## Roadmap and contributing
 
 v0.2.0 delivered Float32, signed integer storage, scalar broadcasting,
-reductions and filters. More math functions remain on the roadmap. See
+reductions and filters. Unreleased work adds 24 math functions. See
 the [changelog](CHANGELOG.md) for each release.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·

@@ -15,12 +15,52 @@ final class Symbols
     private array $names = [];
     /** @var list<string> */
     private array $declarations = [];
+    /** @var array<string, true> */
+    private array $helpers = [];
 
     public readonly string $scalar;
 
-    public function __construct(public readonly FloatType $type = FloatType::Float64)
-    {
+    /**
+     * @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows.
+     */
+    public function __construct(
+        public readonly FloatType $type = FloatType::Float64,
+        public readonly int $php = PHP_VERSION_ID,
+    ) {
         $this->scalar = $type === FloatType::Float32 ? 'float' : 'double';
+    }
+
+    /**
+     * Return the device helper for min() or max() with this many operands,
+     * emitted once before the kernel.
+     *
+     * Both keep the running result a unless comparing the next operand b
+     * selects it. They differ from PHP's two-argument calls in PHP 8.4,
+     * which compiles those to frameless calls that compare a with b. The
+     * rules differ only for NaN and signed zeros. CUDA follows the PHP
+     * version that compiles the kernel, so CUDA and the CPU backend agree.
+     */
+    public function extremum(string $name, int $operands): string
+    {
+        $helper = $this->php < 80500 && $operands === 2 ? "{$name}2" : $name;
+        $this->helpers[$helper] = true;
+        return "photon_$helper";
+    }
+
+    public function helpers(): string
+    {
+        $bodies = [
+            'min' => 'b < a ? b : a',
+            'max' => 'b > a ? b : a',
+            'min2' => 'a < b ? a : b',
+            'max2' => 'a >= b ? a : b',
+        ];
+        $code = '';
+        foreach (array_keys($this->helpers) as $name) {
+            $code .= "\nstatic __device__ __forceinline__ {$this->scalar} photon_$name({$this->scalar} a, {$this->scalar} b)\n"
+                . "{\n    return {$bodies[$name]};\n}\n";
+        }
+        return $code;
     }
 
     public function bind(IR\Parameter $parameter, int $index, bool $broadcast = false): void

@@ -94,6 +94,10 @@ final readonly class ExpressionLowerer
         foreach ($expr->getArgs() as $arg) {
             $arguments[] = $this->promote($this->lower($arg->value));
         }
-        return new IR\FunctionCall($this->position($expr), $name, $arguments);
+        $type = $expr->getAttribute('photon.type');
+        if (!$type instanceof ScalarType) {
+            throw new \LogicException('Expected a typed math call');
+        }
+        return new IR\FunctionCall($this->position($expr), $name, $arguments, $type);
     }
 }

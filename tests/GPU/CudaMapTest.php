@@ -512,6 +512,83 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    /** @return iterable<string, array{string, int, bool}> */
+    public static function mathFunctions(): iterable
+    {
+        yield 'inverse' => ['Second\inverse', 2, false];
+        yield 'hyperbolic' => ['Second\hyperbolic', 1, false];
+        yield 'exponents' => ['Second\exponents', 1, false];
+        yield 'length' => ['Second\length', 2, false];
+        yield 'nearest' => ['Second\nearest', 1, true];
+        yield 'remainder' => ['Second\remainder', 2, true];
+        yield 'ratio' => ['Second\ratio', 2, true];
+        yield 'angles' => ['Second\angles', 1, true];
+        yield 'smallest' => ['Second\smallest', 3, true];
+        yield 'largest' => ['Second\largest', 2, true];
+        yield 'integers' => ['Second\integers', 1, true];
+        yield 'special' => ['Predicate\special', 1, true];
+        yield 'finite' => ['Predicate\finite', 1, true];
+    }
+
+    /**
+     * Exact functions must match PHP bit for bit, signed zeros included. NaN
+     * payloads may differ.
+     */
+    #[DataProvider('mathFunctions')]
+    public function testMathFunctionsMatchPhp(string $function, int $arity, bool $exact): void
+    {
+        $values = [-2.5, -1.5, -1.0, -0.5, -0.0, 0.0, 0.25, 0.49999999999999994, 0.5, 1.0, 1.5, 2.5, 3.0,
+            -7.0, 4503599627370497.0, 1.0e-310, 1.0e300, NAN, INF, -INF];
+        $columns = [];
+        foreach (range(0, $arity - 1) as $shift) {
+            $column = [];
+            foreach ($values as $i => $_) {
+                foreach ($values as $j => $__) {
+                    $column[] = $values[$shift === 0 ? $i : ($shift === 1 ? $j : ($i + $j) % count($values))];
+                }
+            }
+            $columns[] = $column;
+        }
+        $gpu = $this->runtime();
+        $cpu = new Runtime(new CpuBackend());
+        $expected = $cpu->map($function, ...array_map($cpu->upload(...), $columns))->toArray();
+        $actual = $gpu->map($function, ...array_map($gpu->upload(...), $columns))->toArray();
+        self::assertCount(count($expected), $actual);
+        foreach ($expected as $i => $value) {
+            $inputs = implode(', ', array_map(fn (array $column): string => var_export($column[$i], true), $columns));
+            if (is_nan($value)) {
+                self::assertNan($actual[$i], "$function($inputs)");
+            } elseif ($exact || is_infinite($value) || $value === 0.0) {
+                self::assertSame(bin2hex(pack('E', $value)), bin2hex(pack('E', $actual[$i])), "$function($inputs)");
+            } else {
+                // Terms near pi may cancel, so allow a few units in the last place of pi.
+                self::assertEqualsWithDelta($value, $actual[$i], 2.0e-15 + 4.0e-16 * abs($value), "$function($inputs)");
+            }
+        }
+    }
+
+    public function testSinglePrecisionMathFunctions(): void
+    {
+        $runtime = $this->runtime(FloatType::Float32);
+        $x = $runtime->upload([-2.5, -0.0, 0.5, NAN, INF]);
+        self::assertSame([-3.0, -0.0, 1.0], array_slice($runtime->map('Second\nearest', $x)->toArray(), 0, 3));
+        self::assertSame([0.0, 0.0, 0.0, 1.0, 1.0], $runtime->map('Predicate\special', $x)->toArray());
+        // PHP 8.5 keeps the first operand for NaN and signed zeros; PHP 8.4 differs.
+        $largest = $runtime->map('Second\largest', $x, 0.0)->toArray();
+        $expected = array_map(fn (float $v): float => max($v, 0.0), [-2.5, -0.0, 0.5, NAN, INF]);
+        self::assertCount(count($expected), $largest);
+        foreach ($expected as $i => $value) {
+            if (is_nan($value)) {
+                self::assertNan($largest[$i]);
+            } else {
+                self::assertSame(bin2hex(pack('g', $value)), bin2hex(pack('g', $largest[$i])));
+            }
+        }
+        self::assertSame([-2.5, 0.5], $runtime->filter('Predicate\finite', $runtime->upload([-2.5, NAN, 0.5]))->toArray());
+        $inverse = $runtime->map('Second\inverse', $runtime->upload([0.5]), 1.0)->toArray()[0];
+        self::assertEqualsWithDelta(asin(0.5) + acos(0.5) + atan(0.5) + atan2(0.5, 1.0), $inverse, 1.0e-6);
+    }
+
     public function testForeignContextRejected(): void
     {
         $runtime = $this->runtime();

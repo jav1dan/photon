@@ -8,6 +8,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp as Op;
 use PhpParser\Node\Scalar;
+use Photon\Compiler\Semantic\MathFunctions;
 use Photon\Exception\SemanticException;
 use Photon\Exception\TypeMismatchException;
 use Photon\Exception\UnsupportedSyntaxException;
@@ -85,18 +86,24 @@ final readonly class ExpressionAnalyzer
     /** @param array<string, ScalarType> $scope */
     private function call(Expr\FuncCall $call, array $scope): ScalarType
     {
-        $float = false;
+        $name = $call->getAttribute('photon.builtin');
+        $any = false;
+        $all = true;
         foreach ($call->getArgs() as $arg) {
             $type = $this->infer($arg->value, $scope);
             if ($type === ScalarType::Boolean) {
                 throw new TypeMismatchException('PHT2003', $this->file, $arg->getStartLine(), 'Expected numeric argument');
             }
-            $float = $float || $type === ScalarType::Float64;
+            $any = $any || $type === ScalarType::Float64;
+            $all = $all && $type === ScalarType::Float64;
         }
-        if (!$float && in_array($call->getAttribute('photon.builtin'), ['abs', 'pow'], true)) {
+        if (!$any && in_array($name, MathFunctions::FLOAT_OPERAND, true)) {
             throw new TypeMismatchException('PHT2003', $this->file, $call->getStartLine(), 'Expected a float operand');
         }
-        return ScalarType::Float64;
+        if (!$all && in_array($name, MathFunctions::FLOAT_OPERANDS, true)) {
+            throw new TypeMismatchException('PHT2003', $this->file, $call->getStartLine(), 'Expected float operands');
+        }
+        return in_array($name, MathFunctions::PREDICATES, true) ? ScalarType::Boolean : ScalarType::Float64;
     }
 
     private function binary(Expr\BinaryOp $op, ScalarType $left, ScalarType $right): ScalarType

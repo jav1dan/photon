@@ -11,6 +11,11 @@ use Photon\Exception\CompilationException;
 
 final class Generator
 {
+    /** @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows. */
+    public function __construct(private readonly int $php = PHP_VERSION_ID)
+    {
+    }
+
     public function generate(
         KernelFunction $kernel,
         FloatType $type = FloatType::Float64,
@@ -104,7 +109,7 @@ final class Generator
                 throw new \InvalidArgumentException('Invalid CUDA argument layout');
             }
         }
-        $symbols = new Symbols($type);
+        $symbols = new Symbols($type, $this->php);
         $scalar = $symbols->scalar;
         $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
         $inputs = [];
@@ -126,7 +131,7 @@ final class Generator
         }
 
         CUDA;
-        return [$inputs, $symbols->declarations(), $body, $helpers];
+        return [$inputs, $symbols->declarations(), $body, $helpers . $symbols->helpers()];
     }
 
     private static function entry(string $base, string $layout): string

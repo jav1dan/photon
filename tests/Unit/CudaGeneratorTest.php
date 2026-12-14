@@ -76,6 +76,18 @@ final class CudaGeneratorTest extends TestCase
         yield ['Second\math', 'pow(v0, static_cast<double>(2LL))'];
         yield ['Second\iterate', 'out[i] = (v3 + (v2 * static_cast<double>(v4)));'];
         yield ['Second\divide', 'out[i] = photon_div(v0, v1, status);'];
+        yield ['Second\inverse', 'out[i] = (((asin(v0) + acos(v0)) + atan(v0)) + atan2(v0, v1));'];
+        yield ['Second\hyperbolic', 'acosh((fabs(v0) + __longlong_as_double(0x3ff0000000000000ULL)))'];
+        yield ['Second\exponents', 'out[i] = (expm1(v0) + log1p(v0));'];
+        yield ['Second\nearest', 'out[i] = round(v0);'];
+        yield ['Second\remainder', 'out[i] = fmod(v0, v1);'];
+        yield ['Second\ratio', 'out[i] = (v0 / v1);'];
+        yield ['Second\length', 'out[i] = hypot(v0, v1);'];
+        yield ['Second\angles', '(v0 / __longlong_as_double(0x4066800000000000ULL)) * __longlong_as_double(0x400921fb54442d18ULL)'];
+        yield ['Second\smallest', 'out[i] = photon_min(photon_min(v0, v1), v2);'];
+        yield ['Second\integers', 'fmod(static_cast<double>(7LL), static_cast<double>(4LL))'];
+        yield ['Predicate\special', 'out[i] = (isnan(v0) || isinf(v0));'];
+        yield ['Predicate\finite', 'out[i] = isfinite(v0);'];
     }
 
     #[DataProvider('expressions')]
@@ -83,6 +95,37 @@ final class CudaGeneratorTest extends TestCase
     {
         $cuda = (new Generator())->generate((new Compiler())->compile($name));
         self::assertStringContainsString($expected, $cuda);
+    }
+
+    public function testSinglePrecisionMath(): void
+    {
+        $generator = new Generator();
+        $compiler = new Compiler();
+        $inverse = $generator->generate($compiler->compile('Second\inverse'), FloatType::Float32);
+        self::assertStringContainsString('(((asinf(v0) + acosf(v0)) + atanf(v0)) + atan2f(v0, v1))', $inverse);
+        $largest = (new Generator(80500))->generate($compiler->compile('Second\largest'), FloatType::Float32);
+        self::assertStringContainsString('float photon_max(float a, float b)', $largest);
+        $special = $generator->generate($compiler->compile('Predicate\special'), FloatType::Float32);
+        self::assertStringContainsString('(isnan(v0) || isinf(v0))', $special);
+    }
+
+    public function testMinMaxFollowTheCompilingPhpVersion(): void
+    {
+        $compiler = new Compiler();
+        $modern = (new Generator(80500))->generate($compiler->compile('Second\smallest'));
+        self::assertStringContainsString('return b < a ? b : a;', $modern);
+        self::assertStringContainsString('out[i] = photon_max(v0, v1);', (new Generator(80500))->generate($compiler->compile('Second\largest')));
+        self::assertSame(1, substr_count($modern, 'photon_min(double a'));
+        $legacy = (new Generator(80400))->generate($compiler->compile('Second\largest'));
+        self::assertStringContainsString("photon_max2(double a, double b)\n{\n    return a >= b ? a : b;", $legacy);
+        self::assertStringContainsString('out[i] = photon_max2(v0, v1);', $legacy);
+        self::assertStringNotContainsString('photon_min', $legacy);
+        // PHP 8.4 compiles only two-argument calls to frameless functions.
+        $variadic = (new Generator(80400))->generate($compiler->compile('Second\smallest'));
+        self::assertStringContainsString('out[i] = photon_min(photon_min(v0, v1), v2);', $variadic);
+        self::assertStringNotContainsString('photon_min2', $variadic);
+        $filter = (new Generator(80400))->filter($compiler->compile('Predicate\above'));
+        self::assertStringNotContainsString('photon_max', $filter);
     }
 
     public function testZeroIterationsPreserveCounter(): void

@@ -15,7 +15,8 @@ final readonly class FunctionCall extends Expression
         Position $position,
         public string $name,
         public array $arguments,
+        ScalarType $type = ScalarType::Float64,
     ) {
-        parent::__construct($position, ScalarType::Float64);
+        parent::__construct($position, $type);
     }
 }

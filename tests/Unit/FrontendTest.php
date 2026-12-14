@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use PhpParser\Node\Expr\Assign;
 use PhpParser\Node\Expr\FuncCall;
+use PhpParser\Node\Stmt\Expression;
 use PhpParser\Node\Stmt\For_;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
@@ -79,6 +81,24 @@ final class FrontendTest extends TestCase
         self::assertSame(ScalarType::Float64, $return->expr?->getAttribute('photon.type'));
     }
 
+    public function testExtendedMathSignatures(): void
+    {
+        $source = $this->analyze(<<<'PHP'
+        $a = asin($x) + acos($x) + atan($x) + atan2($x, 1) + sinh($x) + cosh($x) + tanh($x);
+        $b = asinh($x) + acosh($x) + atanh($x) + expm1($x) + log1p($x) + round(2) + fmod(7, $x);
+        $c = fdiv($x, 0) + hypot(3, 4) + deg2rad($x) + rad2deg($x) + pi() + min($x, 1.0, $a) + max($x, $b);
+        $special = is_nan($c) || is_infinite($c) || !is_finite(1);
+        return $a + $b + $c;
+        PHP);
+        $special = $source->function->stmts[3];
+        self::assertInstanceOf(Expression::class, $special);
+        self::assertInstanceOf(Assign::class, $special->expr);
+        self::assertSame(ScalarType::Boolean, $special->expr->expr->getAttribute('photon.type'));
+        $return = $source->function->stmts[4];
+        self::assertInstanceOf(Return_::class, $return);
+        self::assertSame(ScalarType::Float64, $return->expr?->getAttribute('photon.type'));
+    }
+
     public function testBoundedLoops(): void
     {
         $kernel = $this->analyze(<<<'PHP'
@@ -125,6 +145,14 @@ final class FrontendTest extends TestCase
         yield 'boolean argument' => ['return sqrt(false);', '2003'];
         yield 'integer pow' => ['return pow(2, 3);', '2003'];
         yield 'log base' => ['return log($x, 2);', '1011'];
+        yield 'round precision' => ['return round($x, 2);', '1011'];
+        yield 'single min' => ['return min($x);', '1011'];
+        yield 'pi argument' => ['return pi($x);', '1011'];
+        yield 'integer min' => ['return min(1, 2) + $x;', '2003'];
+        yield 'mixed max' => ['return max($x, 1);', '2003'];
+        yield 'predicate value' => ['return is_nan($x);', '2003'];
+        yield 'predicate argument' => ['return sqrt(is_nan($x));', '2003'];
+        yield 'unlisted math' => ['return intdiv($x, 2);', '1010'];
         yield 'pow arity' => ['return pow($x);', '1011'];
         yield 'named argument' => ['return sqrt(num: $x);', '1011'];
         yield 'dynamic call' => ['return $x($x);', '1010'];

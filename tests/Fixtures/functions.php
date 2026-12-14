@@ -110,6 +110,73 @@ function math(float $x): float
     return $a + exp($x) + log($x) + log10($x) + pow($x, 2) + floor($x) + ceil($x);
 }
 
+#[\Photon\Attributes\Kernel]
+function inverse(float $x, float $y): float
+{
+    return asin($x) + acos($x) + atan($x) + atan2($x, $y);
+}
+
+#[\Photon\Attributes\Kernel]
+function hyperbolic(float $x): float
+{
+    $a = sinh($x) + cosh($x) + tanh($x);
+    return $a + asinh($x) + acosh(abs($x) + 1.0) + atanh($x * 0.5);
+}
+
+#[\Photon\Attributes\Kernel]
+function exponents(float $x): float
+{
+    return expm1($x) + log1p($x);
+}
+
+#[\Photon\Attributes\Kernel]
+function nearest(float $x): float
+{
+    return round($x);
+}
+
+#[\Photon\Attributes\Kernel]
+function remainder(float $x, float $y): float
+{
+    return fmod($x, $y);
+}
+
+#[\Photon\Attributes\Kernel]
+function ratio(float $x, float $y): float
+{
+    return fdiv($x, $y);
+}
+
+#[\Photon\Attributes\Kernel]
+function length(float $x, float $y): float
+{
+    return hypot($x, $y);
+}
+
+#[\Photon\Attributes\Kernel]
+function angles(float $x): float
+{
+    return rad2deg(deg2rad($x)) + pi() * $x;
+}
+
+#[\Photon\Attributes\Kernel]
+function smallest(float $x, float $y, float $z): float
+{
+    return min($x, $y, $z);
+}
+
+#[\Photon\Attributes\Kernel]
+function largest(float $x, float $y): float
+{
+    return max($x, $y);
+}
+
+#[\Photon\Attributes\Kernel]
+function integers(float $x): float
+{
+    return round(2) + fmod(7, 4) + hypot(3, 4) + atan2(0, 1) + $x;
+}
+
 namespace Predicate;
 
 #[\Photon\Attributes\Kernel]
@@ -148,4 +215,16 @@ function integer(float $x): int
 function ratioAbove(float $x, float $y): bool
 {
     return $x / $y > 1.0;
+}
+
+#[\Photon\Attributes\Kernel]
+function special(float $x): bool
+{
+    return is_nan($x) || is_infinite($x);
+}
+
+#[\Photon\Attributes\Kernel]
+function finite(float $x): bool
+{
+    return is_finite($x);
 }
