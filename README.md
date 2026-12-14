@@ -239,4 +239,17 @@ CUDA selects device 0 by default and supports at most 509 input buffers.
 There is no automatic CPU fallback.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
-The package name is provisional. MIT licensed.
+The proposed Composer name is `jav1dan/photon`. MIT licensed.
+
+## Project guides
+
+Start with [installation](docs/installation.md), [supported PHP](docs/supported-php.md)
+and [limitations](docs/limitations.md). For development see the
+[architecture](docs/architecture.md), [contributing guide](CONTRIBUTING.md)
+and [changelog](CHANGELOG.md).
+
+## Roadmap
+
+The v0.1.0 release candidate focuses on Float64 maps on Linux with CUDA.
+Remaining release checks include fresh Linux installation, host leak
+detection and Composer registry verification.
