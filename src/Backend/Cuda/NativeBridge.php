@@ -149,7 +149,7 @@ final class NativeBridge
         );
     }
 
-    public function compile(KernelFunction $kernel, ?string $target = null): Program
+    public function compile(KernelFunction $kernel, ?string $target = null, string $layout = ''): Program
     {
         if ($this->type instanceof IntegerType) {
             throw new BufferException('Integer buffers cannot run floating-point kernels');
@@ -161,10 +161,10 @@ final class NativeBridge
         if (!preg_match('/^compute_([1-9][0-9]?)([0-9])$/D', $target, $parts)) {
             throw new PhotonException('Expected an architecture such as compute_86');
         }
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts): Program {
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout);
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout): Program {
             $this->timings?->begin();
-            $source = $this->generator->generate($kernel, $this->type);
+            $source = $this->generator->generate($kernel, $this->type, $layout);
             $this->timings?->end('codegen');
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
             $this->timings?->end('nvrtc');
@@ -176,26 +176,31 @@ final class NativeBridge
         });
     }
 
-    public function load(KernelDefinition $kernel): int
+    public function load(KernelDefinition $kernel, string $layout = ''): int
     {
-        $program = $this->compile($kernel->ir);
+        $program = $this->compile($kernel->ir, layout: $layout);
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
             $this->timings?->begin();
-            $this->check($this->api->photon_module_load_ptx($this->context, $program->ptx, $module));
+            $this->check($this->api->photon_module_load_layout($this->context, $program->ptx, $layout, $module));
             $this->timings?->end('module');
             $this->modules[$key] = $this->id($module);
         }
         return $this->modules[$key];
     }
 
-    /** @param list<int> $handles */
+    /** @param list<int|float> $handles */
     public function launch(int $module, array $handles, ?float &$milliseconds = null): int
     {
         $arity = count($handles);
         $ids = $this->api->new("photon_id[$arity]");
-        FFI::memcpy($ids, pack('Q*', ...$handles), FFI::sizeof($ids));
+        $bytes = '';
+        foreach ($handles as $handle) {
+            $bytes .= is_int($handle) ? pack('Q', $handle)
+                : pack($this->type === FloatType::Float32 ? 'gxxxx' : 'e', $handle);
+        }
+        FFI::memcpy($ids, $bytes, FFI::sizeof($ids));
         $out = $this->api->new('photon_id[1]');
         if ($milliseconds === null) {
             $this->check($this->api->photon_kernel_launch($this->context, $module, $ids, $arity, $out));

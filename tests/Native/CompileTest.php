@@ -22,6 +22,31 @@ final class CompileTest extends TestCase
         $bridge->compile($ir, 'compute_86');
     }
 
+    public function testBroadcastPtxAndCacheKeys(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        $ir = (new Compiler())->compileFile(__DIR__ . '/../Fixtures/functions.php', 'First\subtract');
+        try {
+            foreach (FloatType::cases() as $type) {
+                $bridge = new NativeBridge(cache: $cache, type: $type);
+                $entry = $type === FloatType::Float32 ? 'photon_map_f32' : 'photon_map';
+                $left = $bridge->compile($ir, 'compute_86', 'sb');
+                $right = $bridge->compile($ir, 'compute_86', 'bs');
+                self::assertStringContainsString(".entry {$entry}_sb(", $left->ptx);
+                self::assertStringContainsString(".entry {$entry}_bs(", $right->ptx);
+                self::assertStringNotContainsString('input0[i]', $left->cuda);
+                self::assertStringContainsString('input1[i]', $left->cuda);
+                self::assertNotSame($left->key->hash, $right->key->hash);
+                self::assertSame($left, $bridge->compile($ir, 'compute_86', 'sb'));
+            }
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
     public function testFloat32Specialization(): void
     {
         $dir = '/tmp/photon-' . bin2hex(random_bytes(10));

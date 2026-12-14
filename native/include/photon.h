@@ -45,6 +45,10 @@ int photon_synchronize(photon_context *ctx);
 int photon_nvrtc_version(int *major, int *minor);
 /* Thread-local text, valid until the next target compilation. NULL on error. */
 const char *photon_compile_target(const char *source, int major, int minor);
+/* Argument layout uses b for buffer IDs and s for scalar bits in an
+ * eight-byte slot (Float32 in the low word). Empty selects all buffers. */
+int photon_module_load_layout(photon_context *ctx, const char *ptx,
+                              const char *layout, photon_id *module);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);

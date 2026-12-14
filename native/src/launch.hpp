@@ -10,7 +10,8 @@ class Invocation final {
   photon_id count;
 
 public:
-  Invocation(Context &context, const photon_id *ids, unsigned arity);
+  Invocation(Context &context, const photon_id *ids, unsigned arity,
+             const std::string &layout = "");
   photon_id run(const Module &module, float *milliseconds = nullptr) const;
   photon_id map(const char *source) const;
 };

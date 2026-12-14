@@ -113,6 +113,28 @@ Use `uploadBinary()` and `toBinary()` for packed little-endian data.
 Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
 explains handle ownership and cleanup.
 
+### Scalar broadcasting (unreleased)
+
+Rebuild the native library before running [scale.php](examples/scale.php).
+A scalar can appear at any input position. Each thread receives the same
+value. At least one buffer must supply the length and all buffers must
+have equal lengths. An empty buffer produces an empty result.
+
+```php
+#[Kernel]
+function scale(float $x, float $factor): float
+{
+    return $x * $factor;
+}
+
+$x = $runtime->upload([1.0, 2.0, 3.0]);
+$result = $runtime->map('scale', $x, 2.5);
+print_r($result->toArray()); // [2.5, 5.0, 7.5]
+```
+
+Changing the factor reuses the same CUDA specialization. Moving a scalar
+to a different argument position selects a different specialization.
+
 ### Float32 on CUDA (unreleased)
 
 Rebuild the native library from the current checkout. With the same

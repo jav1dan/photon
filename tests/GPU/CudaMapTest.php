@@ -35,6 +35,31 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testBroadcastWithCompiledKernelAndBothPrecisions(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $x = $runtime->upload([1.0, 4.0]);
+            $subtract = $runtime->compile('First\subtract');
+            self::assertSame([-1.5, 1.5], $runtime->map($subtract, $x, 2.5)->toArray());
+            self::assertSame([3.0, 6.0], $runtime->map($subtract, $x, -2.0)->toArray());
+            self::assertSame([1.5, -1.5], $runtime->map($subtract, 2.5, $x)->toArray());
+            self::assertSame([0.0, 0.0], $runtime->map($subtract, $x, $x)->toArray());
+            self::assertSame([], $runtime->map($subtract, 1.0, $runtime->allocate(0))->toArray());
+            self::assertSame([3.0, 6.0], $runtime->map('Second\iterate', $x, 2.0, 1.0)->toArray());
+            $scaled = $runtime->map('Photon\Benchmarks\multiply', $x, 2.5);
+            self::assertSame([2.5, 10.0], $scaled->toArray());
+        }
+    }
+
+    public function testBroadcastDivisionError(): void
+    {
+        $runtime = $this->runtime();
+        $x = $runtime->upload([1.0]);
+        $this->expectException(KernelExecutionException::class);
+        $runtime->map('Second\divide', $x, -0.0);
+    }
+
     public function testIntegerTransfers(): void
     {
         foreach (IntegerType::cases() as $type) {

@@ -23,12 +23,18 @@ final class Symbols
         $this->scalar = $type === FloatType::Float32 ? 'float' : 'double';
     }
 
-    public function bind(IR\Parameter $parameter, int $index): void
+    public function bind(IR\Parameter $parameter, int $index, bool $broadcast = false): void
     {
         $key = $parameter->type->name . ':' . $parameter->name;
         $name = 'v' . count($this->names);
         $this->names[$key] = $name;
-        $this->declarations[] = "    {$this->scalar} $name = input{$index}[i];";
+        $value = "input{$index}[i]";
+        if ($broadcast) {
+            $value = $this->type === FloatType::Float32
+                ? "__uint_as_float(static_cast<unsigned int>(input$index))"
+                : "__longlong_as_double(input$index)";
+        }
+        $this->declarations[] = "    {$this->scalar} $name = $value;";
     }
 
     public function variable(IR\Variable $variable): string

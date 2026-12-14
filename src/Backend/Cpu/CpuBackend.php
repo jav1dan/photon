@@ -67,14 +67,14 @@ final class CpuBackend implements Backend
         return $this->resources->kernel($kernel->arity, $call);
     }
 
-    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer ...$inputs): Buffer
+    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
     {
         return $this->resources->execute($this, $kernel, $inputs, $this->run(...));
     }
 
     /**
      * @param \Closure(float...): float $call
-     * @param list<string> $columns
+     * @param list<string|float> $columns
      */
     private function run(\Closure $call, array $columns, int $length): Buffer
     {
@@ -83,6 +83,10 @@ final class CpuBackend implements Backend
             for ($i = 0; $i < $length; ++$i) {
                 $args = [];
                 foreach ($columns as $column) {
+                    if (is_float($column)) {
+                        $args[] = $column;
+                        continue;
+                    }
                     /** @var array{1: float} $value */
                     $value = unpack('e', $column, $i * 8);
                     $args[] = $value[1];

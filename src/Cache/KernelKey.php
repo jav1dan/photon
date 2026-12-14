@@ -19,12 +19,14 @@ final readonly class KernelKey
         string $target,
         string $nvrtc,
         FloatType $type = FloatType::Float64,
+        string $layout = '',
     ) {
         $this->metadata = [
             'compiler' => '0.1.0',
             'ir' => '1',
             'generator' => '2',
             'precision' => $type->name,
+            'layout' => $layout,
             'backend' => 'cuda',
             'abi' => '2',
             'target' => $target,

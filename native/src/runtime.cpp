@@ -135,16 +135,32 @@ const char *photon_compile_target(const char *source, int major, int minor) {
 
 int photon_module_load_ptx(photon_context *token, const char *ptx,
                            photon_id *module) {
+  return photon_module_load_layout(token, ptx, "", module);
+}
+
+int photon_module_load_layout(photon_context *token, const char *ptx,
+                              const char *layout, photon_id *module) {
   return active(token, [&](Context &ctx) {
     output(module);
     require(ptx && *ptx, "Missing PTX");
+    require(layout, "Missing argument layout");
+    std::string kinds(layout);
+    require(kinds.empty() ||
+                (kinds.size() <= max_inputs &&
+                 kinds.find_first_not_of("bs") == std::string::npos &&
+                 kinds.find('b') != std::string::npos &&
+                 kinds.find('s') != std::string::npos),
+            "Invalid argument layout");
+    std::string entry(ctx.entry());
+    if (!kinds.empty())
+      entry += "_" + kinds;
     std::string text(ptx);
     require(text.find(".version ") != std::string::npos &&
-                text.find(std::string(".entry ") + ctx.entry() + "(") !=
+                text.find(std::string(".entry ") + entry + "(") !=
                     std::string::npos,
             "Expected PHoton PTX text");
     *module = ctx.modules.store(
-        std::make_unique<Module>(text, ctx.device, ctx.entry()));
+        std::make_unique<Module>(text, ctx.device, entry.c_str(), kinds));
   });
 }
 
@@ -244,7 +260,8 @@ int photon_kernel_launch(photon_context *token, photon_id module,
                          photon_id *out) {
   return active(token, [&](Context &ctx) {
     output(out);
-    *out = Invocation(ctx, inputs, arity).run(ctx.modules.get(module));
+    auto &kernel = ctx.modules.get(module);
+    *out = Invocation(ctx, inputs, arity, kernel.layout).run(kernel);
   });
 }
 
@@ -255,8 +272,9 @@ int photon_kernel_profile(photon_context *token, photon_id module,
     output(out);
     require(milliseconds, "Missing timing output");
     *milliseconds = 0;
-    *out = Invocation(ctx, inputs, arity)
-               .run(ctx.modules.get(module), milliseconds);
+    auto &kernel = ctx.modules.get(module);
+    *out =
+        Invocation(ctx, inputs, arity, kernel.layout).run(kernel, milliseconds);
   });
 }
 

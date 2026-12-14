@@ -55,3 +55,22 @@ compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1 \
 The GPU tests exercise the unchanged addition case, one and three inputs,
 a partial final block, an input-dependent branch, signed zero, error
 recovery, math functions and a descending loop with a post-loop counter read.
+
+## Scalar broadcasting
+
+The frontend still validates one scalar function. CUDA specializes its
+input layout when mapping. The empty layout preserves the original
+all-buffer entry point. Mixed layouts append an underscore and one
+`b` (buffer) or `s` (scalar) per parameter. The cache key includes this
+layout and precision, excluding runtime values. Explicit compilation
+loads the all-buffer module. The first map for each mixed layout loads
+its own module, which subsequent calls can reuse.
+
+The additive ABI 2 function `photon_module_load_layout` binds the layout to
+the matching entry point and checks arity. Rebuild libphoton before use.
+Each parameter retains an eight-byte slot. PHP packs scalar IEEE bits
+directly into the launch array, zero-padding the high word for Float32.
+The native launcher resolves only buffer slots to device pointers and
+passes scalar slots by value. The kernel reinterprets these bits at the
+selected precision. This avoids a repeated host vector and a device
+allocation per scalar. The first buffer determines the grid size.

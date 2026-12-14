@@ -20,6 +20,28 @@ final class CpuRuntimeTest extends TestCase
         $this->runtime = new Runtime(new CpuBackend());
     }
 
+    public function testBroadcastKeepsInputOrder(): void
+    {
+        $x = $this->runtime->upload([1.0, 4.0]);
+        $kernel = $this->runtime->compile('First\subtract');
+        self::assertSame([1.5, -1.5], $this->runtime->map($kernel, 2.5, $x)->toArray());
+        self::assertSame([-1.5, 1.5], $this->runtime->map($kernel, $x, 2.5)->toArray());
+        self::assertSame([], $this->runtime->map($kernel, 2.5, $this->runtime->allocate(0))->toArray());
+        self::assertSame([3.0, 6.0], $this->runtime->map('Second\iterate', $x, 2.0, 1.0)->toArray());
+    }
+
+    public function testScalarOnlyMapHasNoLength(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->map('First\add', 1.0, 2.0);
+    }
+
+    public function testBroadcastStillChecksEveryBufferLength(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->map('Second\iterate', 1.0, $this->runtime->allocate(0), $this->runtime->allocate(1));
+    }
+
     public function testExplicitDevice(): void
     {
         self::assertTrue(CpuBackend::isAvailable());

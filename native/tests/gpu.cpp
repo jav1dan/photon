@@ -29,6 +29,12 @@ void exercise(const std::string &source) {
   auto other = create();
   auto ctx = owner.get();
   photon_id code = 0, module = 0, result = 0;
+  for (const char *layout : {"ss", "bb", "bx"}) {
+    CHECK(photon_module_load_layout(ctx, ".version 8.0\n.entry photon_map(",
+                                    layout,
+                                    &module) == PHOTON_INVALID_ARGUMENT);
+    CHECK(!module);
+  }
   CHECK(photon_compile(ctx, "invalid CUDA", &code) == PHOTON_COMPILATION_ERROR);
   CHECK(!code && std::string(photon_last_error()).find("kernel.cu") !=
                      std::string::npos);

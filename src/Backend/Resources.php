@@ -79,8 +79,8 @@ final class Resources
     }
 
     /**
-     * @param array<Buffer> $inputs
-     * @param \Closure(K, list<B>, int): Buffer $launch
+     * @param array<Buffer|float> $inputs
+     * @param \Closure(K, list<B|float>, int): Buffer $launch
      */
     public function execute(
         Backend $owner,
@@ -94,13 +94,21 @@ final class Resources
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }
-        $length = reset($inputs)->count();
+        $length = null;
         $data = [];
         foreach ($inputs as $input) {
+            if (is_float($input)) {
+                $data[] = $input;
+                continue;
+            }
+            $length ??= $input->count();
             if ($input->count() !== $length) {
                 throw new BufferException('Input lengths differ');
             }
             $data[] = $this->buffers[$input] ?? throw new BufferException('Incompatible input buffers');
+        }
+        if ($length === null) {
+            throw new BufferException('At least one input buffer is required');
         }
         if ($kernel instanceof CompiledKernel) {
             $compiled = $this->resolve($kernel);

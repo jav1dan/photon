@@ -17,7 +17,7 @@ use Photon\Runtime\KernelDefinition;
 
 final class CudaBackend implements Backend
 {
-    /** @var Resources<int, int> */
+    /** @var Resources<int, \Closure(string): int> */
     private readonly Resources $resources;
     private readonly NativeBridge $bridge;
 
@@ -71,30 +71,43 @@ final class CudaBackend implements Backend
 
     public function compile(KernelDefinition $kernel): CompiledKernel
     {
-        return $this->resources->kernel($kernel->arity, $this->bridge->load($kernel));
+        $bridge = $this->bridge;
+        $modules = ['' => $bridge->load($kernel)];
+        $resolve = static function (string $layout) use ($bridge, $kernel, &$modules): int {
+            return $modules[$layout] ??= $bridge->load($kernel, $layout);
+        };
+        return $this->resources->kernel($kernel->arity, $resolve);
     }
 
-    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer ...$inputs): Buffer
+    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
     {
         return $this->resources->execute($this, $kernel, $inputs, $this->run(...));
     }
 
-    /** @param list<int> $handles */
-    private function run(int $module, array $handles, int $length): Buffer
+    /**
+     * @param \Closure(string): int $resolve
+     * @param list<int|float> $handles
+     */
+    private function run(\Closure $resolve, array $handles, int $length, ?float &$time = null): Buffer
     {
-        return $this->buffer($this->bridge->launch($module, $handles), $length);
+        $layout = '';
+        foreach ($handles as $handle) {
+            $layout .= is_float($handle) ? 's' : 'b';
+        }
+        $module = $resolve(str_contains($layout, 's') ? $layout : '');
+        return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
     }
 
     /** @internal Run an extra launch and discard the output after timing it. */
-    public function profileMilliseconds(CompiledKernel $kernel, Buffer ...$inputs): float
+    public function profileMilliseconds(CompiledKernel $kernel, Buffer|float ...$inputs): float
     {
         $time = 0.0;
         $this->resources->execute(
             $this,
             $kernel,
             $inputs,
-            function (int $module, array $handles, int $length) use (&$time): Buffer {
-                return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
+            function (\Closure $resolve, array $handles, int $length) use (&$time): Buffer {
+                return $this->run($resolve, $handles, $length, $time);
             },
         )->release();
         return $time ?? throw new \LogicException('Missing CUDA event measurement');

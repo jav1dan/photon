@@ -43,12 +43,14 @@ unsigned input_count(CUfunction kernel) {
 } // namespace
 
 Module::Module(const std::string &ptx, const photon_device &device,
-               const char *entry) {
+               const char *entry, const std::string &layout)
+    : layout(layout) {
   const auto &api = driver();
   check(api.load(&handle, ptx.data(), 0, nullptr, nullptr));
   try {
     check(api.function(&kernel, handle, entry));
     arity = input_count(kernel);
+    require(layout.empty() || layout.size() == arity, "Kernel layout mismatch");
     int limit;
     check(api.function_attribute(
         &limit, CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, kernel));
@@ -71,17 +73,29 @@ Module::~Module() {
     driver().unload(handle);
 }
 
-Invocation::Invocation(Context &context, const photon_id *ids, unsigned arity)
-    : context(context) {
+Invocation::Invocation(Context &context, const photon_id *ids, unsigned arity,
+                       const std::string &layout)
+    : context(context), count(0) {
   require(ids && arity && arity <= max_inputs, "Invalid CUDA input count");
-  count = context.buffers.get(ids[0]).count;
+  require(layout.empty() || layout.size() == arity, "Argument layout mismatch");
+  bool found = false;
   inputs.reserve(arity);
   for (unsigned i = 0; i < arity; ++i) {
+    if (!layout.empty() && layout[i] == 's') {
+      // cuLaunchKernel reads each argument synchronously through a void*.
+      inputs.push_back(const_cast<photon_id *>(&ids[i]));
+      continue;
+    }
     auto &input = context.buffers.get(ids[i]);
+    if (!found) {
+      count = input.count;
+      found = true;
+    }
     require(input.initialized, "Uninitialized input buffer");
     require(input.count == count, "Input lengths differ");
     inputs.push_back(&input.ptr);
   }
+  require(found, "Missing input buffer");
 }
 
 photon_id Invocation::map(const char *source) const {

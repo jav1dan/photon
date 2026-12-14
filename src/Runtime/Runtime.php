@@ -40,7 +40,7 @@ final readonly class Runtime
         return $this->backend->compile(new KernelDefinition($function, $this->compiler));
     }
 
-    public function map(string|CompiledKernel $function, Buffer ...$inputs): Buffer
+    public function map(string|CompiledKernel $function, Buffer|float ...$inputs): Buffer
     {
         $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
         return $this->backend->execute($kernel, ...array_values($inputs));
