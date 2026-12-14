@@ -2,10 +2,14 @@
 
 declare(strict_types=1);
 
+use Photon\Backend\Cpu\CpuBackend;
 use Photon\Backend\Cuda\CudaBackend;
 use Photon\Exception\BackendUnavailableException;
+use Photon\Exception\BufferException;
+use Photon\Exception\KernelExecutionException;
 use Photon\Exception\PhotonException;
 use Photon\Runtime\Runtime;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
@@ -21,6 +25,95 @@ final class CudaMapTest extends TestCase
                 self::markTestSkipped($error->getMessage());
             }
             throw $error;
+        }
+    }
+
+    public function testDeviceAndBinaryTransfers(): void
+    {
+        $runtime = $this->runtime();
+        $info = $runtime->getDeviceInfo();
+        self::assertSame('cuda', $info->backend);
+        self::assertSame(0, $info->ordinal);
+        self::assertNotSame('', $info->name);
+        self::assertNotNull($info->computeCapability);
+        self::assertGreaterThan(0, $info->memoryBytes);
+        $bytes = pack('e*', -0.0, INF, -INF, NAN, 1.0e-300);
+        $buffer = $runtime->uploadBinary($bytes);
+        $runtime->synchronize();
+        self::assertSame($bytes, $buffer->toBinary());
+        self::assertSame([0.0, 0.0, 0.0], $runtime->allocate(3)->toArray());
+    }
+
+    public function testCompiledModuleReuseAndRelease(): void
+    {
+        $runtime = $this->runtime();
+        $kernel = $runtime->compile('First\subtract');
+        $x = $runtime->uploadBinary(pack('e*', 2.5, -4.0));
+        $y = $runtime->upload([1.5, 2.0]);
+        $first = $runtime->map($kernel, $x, $y);
+        $second = $runtime->map($kernel, $first, $y);
+        $kernel->release();
+        $kernel->release();
+        self::assertSame([1.0, -6.0], $first->toArray());
+        self::assertSame([-0.5, -8.0], $second->toArray());
+        $this->expectException(KernelExecutionException::class);
+        $runtime->map($kernel, $x, $y);
+    }
+
+    public function testCompiledKernelRejectsOtherContext(): void
+    {
+        $runtime = $this->runtime();
+        $other = $this->runtime();
+        $kernel = $runtime->compile('First\single');
+        $this->expectException(KernelExecutionException::class);
+        $other->map($kernel, $other->allocate(1));
+    }
+
+    public function testMixedBackendsRejected(): void
+    {
+        $gpu = $this->runtime();
+        $cpu = new Runtime(new CpuBackend());
+        $this->expectException(BufferException::class);
+        $gpu->map('First\add', $gpu->allocate(1), $cpu->allocate(1));
+    }
+
+    public function testDeviceBufferOutlivesRuntime(): void
+    {
+        $buffer = $this->runtime()->upload([12.5]);
+        self::assertSame([12.5], $buffer->toArray());
+        $buffer->release();
+        $this->expectException(BufferException::class);
+        $buffer->toBinary();
+    }
+
+    /** @return iterable<string, array{string, list<list<float>>}> */
+    public static function comparisons(): iterable
+    {
+        yield 'norm' => ['Second\norm', [[3.0, -5.0, 1.0e-100, 1.0e100], [4.0, 12.0, 1.0e-100, 1.0e100]]];
+        yield 'math' => ['Second\math', [[0.25, 1.0, 1.25, 2.5]]];
+        yield 'guarded' => ['Second\guarded', [[3.0, 1.5, -4.0], [-0.0, 0.25, 2.0]]];
+        yield 'loop' => ['Second\iterate', [[1.25, -2.0], [2.0, 3.5], [-1.0, 0.25]]];
+        yield 'non-finite' => ['First\single', [[NAN, INF, -INF]]];
+    }
+
+    /** @param list<list<float>> $columns */
+    #[DataProvider('comparisons')]
+    public function testExplicitCpuAndGpuAgree(string $function, array $columns): void
+    {
+        $gpu = $this->runtime();
+        $cpu = new Runtime(new CpuBackend());
+        $expected = $cpu->map($function, ...array_map($cpu->upload(...), $columns))->toArray();
+        $actual = $gpu->map($function, ...array_map($gpu->upload(...), $columns))->toArray();
+        self::assertCount(count($expected), $actual);
+        foreach ($expected as $i => $value) {
+            if (is_nan($value)) {
+                self::assertNan($actual[$i]);
+            } elseif (is_infinite($value)) {
+                self::assertSame($value, $actual[$i]);
+            } else {
+                self::assertTrue(is_finite($actual[$i]));
+                self::assertEqualsWithDelta($value, $actual[$i], 1e-9 + 1e-9 * abs($value));
+            }
         }
     }
 
@@ -96,7 +189,7 @@ final class CudaMapTest extends TestCase
         try {
             $runtime->map('Second\divide', $x, $y);
             self::fail('Expected a device division error');
-        } catch (PhotonException $error) {
+        } catch (KernelExecutionException $error) {
             self::assertStringContainsString('Division by zero', $error->getMessage());
         }
         self::assertSame([0.5, 0.0], $runtime->map('Second\divide', $y, $x)->toArray());

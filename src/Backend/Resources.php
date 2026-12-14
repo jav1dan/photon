@@ -1,0 +1,113 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Photon\Backend;
+
+use Photon\Backend\Contracts\Backend;
+use Photon\Exception\BufferException;
+use Photon\Exception\KernelExecutionException;
+use Photon\Memory\Buffer;
+use Photon\Runtime\CompiledKernel;
+use Photon\Runtime\KernelDefinition;
+
+/**
+ * Non-owning indexes scoped to one backend. Handles retain their release
+ * callbacks until released, while weak keys allow automatic reclamation.
+ *
+ * @internal
+ * @template B of int|string
+ * @template K of int|\Closure
+ */
+final class Resources
+{
+    /** @var \WeakMap<Buffer, B> */
+    private readonly \WeakMap $buffers;
+    /** @var \WeakMap<CompiledKernel, K> */
+    private readonly \WeakMap $kernels;
+
+    public function __construct()
+    {
+        $this->buffers = new \WeakMap();
+        $this->kernels = new \WeakMap();
+    }
+
+    /**
+     * @param B $data
+     * @param \Closure(B, int): string $read
+     * @param (\Closure(B): void)|null $free
+     */
+    public function buffer(int $length, int|string $data, \Closure $read, ?\Closure $free = null): Buffer
+    {
+        $buffer = new Buffer(
+            $length,
+            fn (Buffer $key): string => $read($this->buffers[$key], $length),
+            function (Buffer $key) use ($free): void {
+                if ($free !== null) {
+                    $free($this->buffers[$key]);
+                }
+                unset($this->buffers[$key]);
+            },
+        );
+        $this->buffers[$buffer] = $data;
+        return $buffer;
+    }
+
+    /**
+     * @param K $data
+     * @param (\Closure(K): void)|null $free
+     */
+    public function kernel(int $arity, int|\Closure $data, ?\Closure $free = null): CompiledKernel
+    {
+        $kernel = new CompiledKernel($arity, function (CompiledKernel $key) use ($free): void {
+            if ($free !== null) {
+                $free($this->kernels[$key]);
+            }
+            unset($this->kernels[$key]);
+        });
+        $this->kernels[$kernel] = $data;
+        return $kernel;
+    }
+
+    /** @return K */
+    private function resolve(CompiledKernel $kernel): int|\Closure
+    {
+        return $this->kernels[$kernel] ?? throw new KernelExecutionException('Foreign or released kernel');
+    }
+
+    /**
+     * @param array<Buffer> $inputs
+     * @param \Closure(K, list<B>, int): Buffer $launch
+     */
+    public function execute(
+        Backend $owner,
+        KernelDefinition|CompiledKernel $kernel,
+        array $inputs,
+        \Closure $launch,
+    ): Buffer {
+        if (!$inputs || count($inputs) !== $kernel->arity) {
+            throw new BufferException("Expected $kernel->arity input buffers");
+        }
+        $length = reset($inputs)->count();
+        $data = [];
+        foreach ($inputs as $input) {
+            if ($input->count() !== $length) {
+                throw new BufferException('Input lengths differ');
+            }
+            $data[] = $this->buffers[$input] ?? throw new BufferException('Incompatible input buffers');
+        }
+        if ($kernel instanceof CompiledKernel) {
+            $compiled = $this->resolve($kernel);
+            return $length === 0 ? $owner->allocate(0) : $launch($compiled, $data, $length);
+        }
+        if ($length === 0) {
+            return $owner->allocate(0);
+        }
+        $temporary = $owner->compile($kernel);
+        try {
+            return $launch($this->resolve($temporary), $data, $length);
+        } finally {
+            $temporary->release();
+        }
+    }
+}

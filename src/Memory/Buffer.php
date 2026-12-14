@@ -4,21 +4,20 @@ declare(strict_types=1);
 
 namespace Photon\Memory;
 
+use Photon\Exception\BufferException;
 use Photon\Exception\PhotonException;
 
 final class Buffer
 {
-    private bool $released = false;
-
     /**
      * @internal
-     * @param \Closure(): list<float> $download
-     * @param \Closure(): void $free
+     * @param \Closure(self): string $download
+     * @param \Closure(self): void $free
      */
     public function __construct(
         private readonly int $length,
-        private readonly \Closure $download,
-        private readonly \Closure $free,
+        private ?\Closure $download,
+        private ?\Closure $free,
     ) {
         Float64::bytes($length);
     }
@@ -29,8 +28,8 @@ final class Buffer
 
     public function count(): int
     {
-        if ($this->released) {
-            throw new PhotonException('Buffer already released');
+        if ($this->download === null) {
+            throw new BufferException('Buffer already released');
         }
         return $this->length;
     }
@@ -40,18 +39,26 @@ final class Buffer
         return Float64::bytes($this->count());
     }
 
+    public function toBinary(): string
+    {
+        if ($this->download === null) {
+            throw new BufferException('Buffer already released');
+        }
+        return ($this->download)($this);
+    }
+
     /** @return list<float> */
     public function toArray(): array
     {
-        $this->count();
-        return ($this->download)();
+        return Float64::decode($this->toBinary());
     }
 
     public function release(): void
     {
-        if (!$this->released) {
-            ($this->free)();
-            $this->released = true;
+        if ($this->free !== null) {
+            ($this->free)($this);
+            $this->free = null;
+            $this->download = null;
         }
     }
 

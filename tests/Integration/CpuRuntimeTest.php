@@ -1,0 +1,154 @@
+<?php
+
+declare(strict_types=1);
+
+use Photon\Backend\Cpu\CpuBackend;
+use Photon\Exception\BufferException;
+use Photon\Exception\CompilationException;
+use Photon\Exception\KernelExecutionException;
+use Photon\Runtime\Runtime;
+use PHPUnit\Framework\TestCase;
+
+require_once __DIR__ . '/../Fixtures/functions.php';
+
+final class CpuRuntimeTest extends TestCase
+{
+    private Runtime $runtime;
+
+    protected function setUp(): void
+    {
+        $this->runtime = new Runtime(new CpuBackend());
+    }
+
+    public function testExplicitDevice(): void
+    {
+        self::assertTrue(CpuBackend::isAvailable());
+        self::assertFalse(CpuBackend::isAvailable(1));
+        self::assertSame('cpu', $this->runtime->getDeviceInfo()->backend);
+        self::assertNull($this->runtime->getDeviceInfo()->computeCapability);
+        $this->runtime->synchronize();
+    }
+
+    public function testBinaryRoundTripAndAllocation(): void
+    {
+        $bytes = pack('e*', -0.0, INF, -INF, NAN, 1.0e-300);
+        $buffer = $this->runtime->uploadBinary($bytes);
+        self::assertSame(5, $buffer->count());
+        self::assertSame(40, $buffer->sizeInBytes());
+        self::assertSame($bytes, $buffer->toBinary());
+        self::assertSame([0.0, 0.0], $this->runtime->allocate(2)->toArray());
+        self::assertSame('', $this->runtime->allocate(0)->toBinary());
+    }
+
+    public function testRejectsTruncatedBinary(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->uploadBinary("1234567");
+    }
+
+    public function testNegativeLength(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->allocate(-1);
+    }
+
+    public function testCompileThenReuseAndChain(): void
+    {
+        $kernel = $this->runtime->compile('Second\norm');
+        $x = $this->runtime->uploadBinary(pack('e*', 3.0, 5.0, 8.0));
+        $y = $this->runtime->upload([4.0, 12.0, 15.0]);
+        $norm = $this->runtime->map($kernel, $x, $y);
+        self::assertSame([5.0, 13.0, 17.0], $norm->toArray());
+        self::assertSame($norm->toBinary(), $this->runtime->map($kernel, $y, $x)->toBinary());
+        self::assertSame([10.0, 26.0, 34.0], $this->runtime->map('First\single', $norm)->toArray());
+        self::assertSame([3.0, 5.0, 8.0], $x->toArray());
+        $kernel->release();
+        $kernel->release();
+        $this->expectException(KernelExecutionException::class);
+        $this->runtime->map($kernel, $x, $y);
+    }
+
+    public function testEmptyInputsStillValidateOwnership(): void
+    {
+        $empty = $this->runtime->uploadBinary('');
+        self::assertSame([], $this->runtime->map('First\add', $empty, $empty)->toArray());
+        self::assertSame([], $this->runtime->map($this->runtime->compile('First\single'), $empty)->toArray());
+        $other = new Runtime(new CpuBackend());
+        $this->expectException(BufferException::class);
+        $this->runtime->map('First\add', $empty, $other->allocate(0));
+    }
+
+    public function testForeignKernelEvenWithEmptyInputs(): void
+    {
+        $other = new Runtime(new CpuBackend());
+        $kernel = $other->compile('First\single');
+        $this->expectException(KernelExecutionException::class);
+        $this->runtime->map($kernel, $this->runtime->allocate(0));
+    }
+
+    public function testReleasedBuffer(): void
+    {
+        $buffer = $this->runtime->allocate(1);
+        $buffer->release();
+        $buffer->release();
+        $this->expectException(BufferException::class);
+        $this->runtime->map('First\single', $buffer);
+    }
+
+    public function testMissingInput(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->map('First\single');
+    }
+
+    public function testMismatchedLengths(): void
+    {
+        $this->expectException(BufferException::class);
+        $this->runtime->map('First\add', $this->runtime->allocate(0), $this->runtime->allocate(1));
+    }
+
+    public function testNoSideEffectsBeforeValidation(): void
+    {
+        $this->expectOutputString('');
+        $this->expectException(CompilationException::class);
+        $this->runtime->map('First\extra', $this->runtime->allocate(1), $this->runtime->allocate(1));
+    }
+
+    public function testInvalidEmptyKernelIsRejected(): void
+    {
+        $this->expectException(CompilationException::class);
+        $this->runtime->map('First\plain', $this->runtime->allocate(0), $this->runtime->allocate(0));
+    }
+
+    public function testThreeInputsAndShortCircuit(): void
+    {
+        $x = $this->runtime->upload([1.0, 5.0]);
+        $y = $this->runtime->upload([3.0, -2.0]);
+        $z = $this->runtime->upload([4.0, 1.0]);
+        self::assertSame([-1.0, -1.0], $this->runtime->map('Second\iterate', $x, $y, $z)->toArray());
+        $zero = $this->runtime->allocate(2);
+        self::assertSame([0.0, 0.0], $this->runtime->map('Second\guarded', $x, $zero)->toArray());
+    }
+
+    public function testDivisionFailureDoesNotPublishPartialResults(): void
+    {
+        $x = $this->runtime->upload([2.0, 3.0]);
+        $y = $this->runtime->upload([1.0, -0.0]);
+        try {
+            $this->runtime->map('Second\divide', $x, $y);
+            self::fail('Expected division by zero');
+        } catch (KernelExecutionException $error) {
+            self::assertInstanceOf(DivisionByZeroError::class, $error->getPrevious());
+        }
+        self::assertSame([0.5, 0.0], $this->runtime->map('Second\divide', $y, $x)->toArray());
+    }
+
+    public function testBufferOutlivesRuntime(): void
+    {
+        $buffer = (new Runtime(new CpuBackend()))->upload([42.0]);
+        self::assertSame([42.0], $buffer->toArray());
+        $buffer->release();
+        $this->expectException(BufferException::class);
+        $buffer->toBinary();
+    }
+}

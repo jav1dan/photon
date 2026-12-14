@@ -4,13 +4,27 @@ declare(strict_types=1);
 
 namespace Photon\Backend\Contracts;
 
-use Photon\Compiler\IR\KernelFunction;
 use Photon\Memory\Buffer;
+use Photon\Runtime\CompiledKernel;
+use Photon\Runtime\DeviceInfo;
+use Photon\Runtime\KernelDefinition;
 
 interface Backend
 {
+    public static function isAvailable(int $device = 0): bool;
+
+    public function getDeviceInfo(): DeviceInfo;
+
     /** @param list<float> $values */
     public function upload(array $values): Buffer;
 
-    public function execute(KernelFunction $kernel, Buffer ...$inputs): Buffer;
+    public function uploadBinary(string $bytes): Buffer;
+
+    public function allocate(int $length): Buffer;
+
+    public function compile(KernelDefinition $kernel): CompiledKernel;
+
+    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer ...$inputs): Buffer;
+
+    public function synchronize(): void;
 }

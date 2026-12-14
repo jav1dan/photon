@@ -6,7 +6,6 @@ namespace Photon\Runtime;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
-use Photon\Exception\PhotonException;
 use Photon\Memory\Buffer;
 
 final readonly class Runtime
@@ -15,25 +14,40 @@ final readonly class Runtime
     {
     }
 
+    public function getDeviceInfo(): DeviceInfo
+    {
+        return $this->backend->getDeviceInfo();
+    }
+
     /** @param list<float> $values */
     public function upload(array $values): Buffer
     {
         return $this->backend->upload($values);
     }
 
-    public function map(string $function, Buffer ...$inputs): Buffer
+    public function uploadBinary(string $bytes): Buffer
     {
-        $kernel = $this->compiler->compile($function);
-        $arity = count($kernel->parameters);
-        if (count($inputs) !== $arity) {
-            throw new PhotonException("Expected $arity input buffers");
-        }
-        $inputs = array_values($inputs);
-        foreach ($inputs as $input) {
-            if ($input->count() !== $inputs[0]->count()) {
-                throw new PhotonException('Input lengths differ');
-            }
-        }
-        return $this->backend->execute($kernel, ...$inputs);
+        return $this->backend->uploadBinary($bytes);
+    }
+
+    public function allocate(int $length): Buffer
+    {
+        return $this->backend->allocate($length);
+    }
+
+    public function compile(string $function): CompiledKernel
+    {
+        return $this->backend->compile(new KernelDefinition($function, $this->compiler));
+    }
+
+    public function map(string|CompiledKernel $function, Buffer ...$inputs): Buffer
+    {
+        $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
+        return $this->backend->execute($kernel, ...array_values($inputs));
+    }
+
+    public function synchronize(): void
+    {
+        $this->backend->synchronize();
     }
 }

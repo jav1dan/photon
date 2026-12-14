@@ -11,7 +11,7 @@
     },
     "autoload": {"psr-4": {"Photon\\": "src/"}},
     "scripts": {
-        "test": "phpunit --testsuite unit",
+        "test": "phpunit --testsuite unit,cpu",
         "analyse": "phpstan analyse",
         "style": "php-cs-fixer fix --dry-run --diff"
     },
