@@ -247,10 +247,11 @@ in running processes intact.
 ## Benchmarks
 
 For **one million coordinate pairs**, the median time for `norm` was
-**6.788 ms with PHoton** and **62.208 ms with plain PHP**. At 1,000 pairs,
-plain PHP was faster. Transfer costs matter most for small, simple maps.
+**3.832 ms with PHoton** and **61.509 ms with plain PHP**. PHoton was faster
+for every workload from 1,000 elements. Transfer costs still dominate
+small, simple maps.
 
-The next two tables come from the same 20-repetition sweep on an Intel Core
+These tables come from one 20-repetition sweep on an Intel Core
 i7-13700 and GeForce RTX 3060 (12 GB, compute 8.6), Linux x86-64, PHP
 8.5.13 and NVRTC 13.5. GPU totals include both transfers and exclude
 compilation. PHP includes binary unpacking and packing. C++ uses
@@ -259,45 +260,45 @@ preallocated double vectors.
 ### Speedup over plain PHP
 
 Each value divides median PHP time by median PHoton time. Values below
-1× favor PHP. The highest ratio in this sweep, **58.18×**, was for 32 iterative
+1× favor PHP. The highest ratio in this sweep, **65.89×**, was for 32 iterative
 square-root updates on 100,000 elements.
 
 | Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
 |---|---:|---:|---:|---:|---:|
-| add | 0.58× | 4.55× | 15.65× | 7.92× | 7.67× |
-| multiply | 0.61× | 4.82× | 17.30× | 6.31× | 8.46× |
-| norm | 0.62× | 5.27× | 17.71× | 9.16× | 9.06× |
-| polynomial | 1.29× | 5.39× | 17.85× | 8.36× | 10.02× |
-| trig | 0.80× | 5.99× | 17.85× | 10.36× | 9.58× |
-| iterate | 4.25× | 27.43× | 58.18× | 42.32× | 41.01× |
+| add | 3.04× | 10.25× | 17.33× | 12.89× | 8.33× |
+| multiply | 1.90× | 11.17× | 17.28× | 14.70× | 8.83× |
+| norm | 1.99× | 11.68× | 20.46× | 16.05× | 9.51× |
+| polynomial | 2.09× | 13.02× | 19.82× | 14.06× | 9.26× |
+| trig | 2.20× | 12.73× | 20.53× | 16.18× | 10.60× |
+| iterate | 8.13× | 44.99× | 65.89× | 56.78× | 44.29× |
 
 ### Median time for one million elements (ms)
 
 | Workload | PHP | PHP JIT | C++ | OpenMP (4) | Handwritten CUDA | PHoton |
 |---|---:|---:|---:|---:|---:|---:|
-| add | 53.119 | 41.715 | 1.237 | 0.547 | 1.723 | 6.705 |
-| multiply | 59.193 | 48.674 | 1.335 | 1.157 | 2.265 | 9.385 |
-| norm | 62.208 | 44.694 | 1.435 | 0.885 | 1.840 | 6.788 |
-| polynomial | 63.552 | 46.601 | 1.480 | 0.607 | 2.040 | 7.598 |
-| trig | 73.190 | 58.513 | 8.128 | 4.131 | 2.392 | 7.064 |
-| iterate | 445.622 | 340.807 | 87.315 | 22.560 | 5.665 | 10.530 |
+| add | 51.020 | 40.299 | 1.177 | 0.509 | 1.560 | 3.957 |
+| multiply | 54.257 | 42.586 | 1.158 | 0.451 | 1.496 | 3.692 |
+| norm | 61.509 | 44.288 | 1.366 | 0.874 | 1.598 | 3.832 |
+| polynomial | 59.409 | 44.082 | 1.407 | 0.626 | 1.613 | 4.225 |
+| trig | 68.606 | 54.723 | 7.787 | 2.194 | 2.000 | 4.239 |
+| iterate | 421.929 | 321.893 | 82.163 | 20.901 | 5.283 | 7.431 |
 
 ### Float32 and Float64 on the RTX 3060 (unreleased)
 
-A separate run with reusable download buffers measured one million elements
-per workload over 20 repetitions. Median times include upload and download.
+The same sweep ran with `--compare-precision` and measured one million
+elements per workload. Median times include upload and download.
 Float32 transfers 12 MB per workload and Float64 transfers 24 MB. The PHP
 baseline uses double precision. Use Float32 only where its rounding and
 range are acceptable.
 
 | Workload | Float64 (ms) | Float32 (ms) | Float32 vs Float64 | Float32 vs PHP |
 |---|---:|---:|---:|---:|
-| add | 4.183 | 2.076 | 2.01× | 24.90× |
-| multiply | 4.278 | 2.076 | 2.06× | 25.96× |
-| norm | 4.302 | 1.995 | 2.16× | 29.75× |
-| polynomial | 4.204 | 2.094 | 2.01× | 28.27× |
-| trig | 4.616 | 2.091 | 2.21× | 33.14× |
-| iterate | 8.381 | 2.155 | 3.89× | 196.72× |
+| add | 3.957 | 1.808 | 2.19× | 28.21× |
+| multiply | 3.692 | 1.861 | 1.98× | 29.16× |
+| norm | 3.832 | 1.795 | 2.14× | 34.27× |
+| polynomial | 4.225 | 1.812 | 2.33× | 32.79× |
+| trig | 4.239 | 1.769 | 2.40× | 38.78× |
+| iterate | 7.431 | 1.826 | 4.07× | 231.01× |
 
 ### Reproduce the sweep
 
