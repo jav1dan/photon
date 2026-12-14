@@ -168,7 +168,7 @@ For **one million coordinate pairs**, the median time for `norm` was
 **6.788 ms with PHoton** and **62.208 ms with plain PHP**. At 1,000 pairs,
 plain PHP was faster. Transfer costs matter most for small, simple maps.
 
-The tables below come from the same 20-repetition sweep on an Intel Core
+The next two tables come from the same 20-repetition sweep on an Intel Core
 i7-13700 and GeForce RTX 3060 (12 GB, compute 8.6), Linux x86-64, PHP
 8.5.13 and NVRTC 13.5. GPU totals include both transfers and exclude
 compilation. PHP includes binary unpacking and packing. C++ uses
@@ -177,7 +177,7 @@ preallocated double vectors.
 ### Speedup over plain PHP
 
 Each value divides median PHP time by median PHoton time. Values below
-1× favor PHP. The highest measured ratio, **58.18×**, was for 32 iterative
+1× favor PHP. The highest ratio in this sweep, **58.18×**, was for 32 iterative
 square-root updates on 100,000 elements.
 
 | Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
@@ -199,6 +199,23 @@ square-root updates on 100,000 elements.
 | polynomial | 63.552 | 46.601 | 1.480 | 0.607 | 2.040 | 7.598 |
 | trig | 73.190 | 58.513 | 8.128 | 4.131 | 2.392 | 7.064 |
 | iterate | 445.622 | 340.807 | 87.315 | 22.560 | 5.665 | 10.530 |
+
+### Float32 and Float64 on the RTX 3060 (unreleased)
+
+A separate run with reusable download buffers measured one million elements
+per workload over 20 repetitions. Median times include upload and download.
+Float32 transfers 12 MB per workload and Float64 transfers 24 MB. The PHP
+baseline uses double precision. Use Float32 only where its rounding and
+range are acceptable.
+
+| Workload | Float64 (ms) | Float32 (ms) | Float32 vs Float64 | Float32 vs PHP |
+|---|---:|---:|---:|---:|
+| add | 4.183 | 2.076 | 2.01× | 24.90× |
+| multiply | 4.278 | 2.076 | 2.06× | 25.96× |
+| norm | 4.302 | 1.995 | 2.16× | 29.75× |
+| polynomial | 4.204 | 2.094 | 2.01× | 28.27× |
+| trig | 4.616 | 2.091 | 2.21× | 33.14× |
+| iterate | 8.381 | 2.155 | 3.89× | 196.72× |
 
 ### Reproduce the sweep
 
