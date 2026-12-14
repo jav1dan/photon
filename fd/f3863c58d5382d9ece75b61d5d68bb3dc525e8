@@ -1,0 +1,19 @@
+docs/006-php-runtime.md
+  s_ee185ceeab580e::t_ee9cca679ef64d 77-81
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fdf3863c58d5382d9ece75b61d5d68bb3dc525e8",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
