@@ -1,0 +1,27 @@
+composer.json
+  s_ee185ceeab580e::t_02502c5063b872 2
+tests/install.sh
+  s_ee185ceeab580e::t_0ac8c75a5429f6 1-31
+benchmarks/php.php
+  s_ee185ceeab580e::t_ec4a4f066f0dcf 7-10
+src/Cache/KernelKey.php
+  s_ee185ceeab580e::t_ec4a4f066f0dcf 19
+composer.lock
+  s_ee185ceeab580e::t_5f1a1f52d5ab8c 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "c8cd5047f2bed722ea43181091a014a05a981895",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
