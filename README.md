@@ -1,157 +1,166 @@
 # PHoton
 
-PHoton compiles a small PHP kernel to CUDA C++ and uses NVRTC to produce PTX.
-The [CUDA generator](docs/004-cuda.md) accepts a named, file-backed
-function with a single `#[Kernel]` attribute, one or more plain `float`
-parameters and a final float return. Map applies it element by element to
-equal-length buffers. It supports arithmetic, eleven math functions, local
-variables, branches and bounded loops.
+[![CI](https://github.com/jav1dan/photon/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jav1dan/photon/actions/workflows/ci.yml)
+[MIT license](LICENSE) · [Installation](docs/installation.md) · [Supported PHP](docs/supported-php.md) · [Benchmarks](#benchmarks)
 
-## PHP frontend
+PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
+NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
+it to every index of one or more equal-length Float64 buffers.
 
-The [frontend](docs/002-frontend.md) also checks arithmetic, math calls,
-local variables, branches and bounded loops. It runs without FFI or CUDA.
-For example, after installing Composer dependencies, inspect a declaration
-without executing its file.
+**v0.1.0 release candidate.** Install from source while Packagist publication
+is pending. The CUDA backend targets Linux x86-64. You can inspect generated
+code and run the explicit CPU backend without a GPU.
 
-```php
-require 'vendor/autoload.php';
+## Quick start
 
-$frontend = new Photon\Compiler\Frontend();
-$source = $frontend->analyzeFile('tests/Fixtures/functions.php', 'Second\norm');
-echo $source->function->namespacedName;
-```
+### Inspect a kernel without CUDA
 
-## Typed intermediate representation
-
-Compile the same declaration into an immutable [IR tree](docs/003-ir.md)
-and print it without a CUDA installation.
-
-```php
-require 'vendor/autoload.php';
-
-$compiler = new Photon\Compiler\Lowering\Compiler();
-$kernel = $compiler->compileFile('tests/Fixtures/functions.php', 'Second\norm');
-echo (new Photon\Compiler\IR\Printer())->print($kernel);
-```
-
-Use `$compiler->compile($name)` for an already loaded function. Both paths
-validate the source first. Pass the result to
-`(new Photon\Codegen\Cuda\Generator())->generate($kernel)` to inspect CUDA
-source without running it.
-
-## PHP runtime
-
-Choose a backend explicitly. The [CPU example](examples/cpu.php) runs the
-validated PHP function without FFI, a CUDA toolkit or GPU. Use PHP CLI
-8.4.1+ and Composer 2.
+Start with PHP CLI 8.4.1+ and Composer 2.
 
 ```sh
+git clone https://github.com/jav1dan/photon.git
+cd photon
 composer install
 php examples/cpu.php
+bin/photon inspect examples/norm.php calculate --cuda
 ```
 
-With a loaded kernel such as `calculate` below, reuse it across calls.
+The [CPU example](examples/cpu.php) prints two arrays containing 5, 13 and 17.
+The inspector reads the PHP file without executing it. You can also request
+`--ast` or `--ir` to see how the compiler represents the function.
 
-```php
-$runtime = new Photon\Runtime\Runtime(new Photon\Backend\Cuda\CudaBackend(device: 0));
-$kernel = $runtime->compile('calculate');
-$x = $runtime->uploadBinary(pack('e*', 3.0, 5.0, 8.0));
-$y = $runtime->upload([4.0, 12.0, 15.0]);
-$result = $runtime->map($kernel, $x, $y);
-print_r($result->toArray());
-$kernel->release();
-```
+### Run on an NVIDIA GPU
 
-For a single call use `$runtime->map('calculate', $x, $y)`. See the
-[PHP runtime guide](docs/006-php-runtime.md) for ownership, binary transfers
-and error handling.
-
-## CUDA quick start
-
-Use Linux x86-64, PHP CLI 8.4.1+ with FFI and POSIX enabled, Composer 2, CMake 3.19+,
-a C++17 compiler and CUDA Toolkit 12.4+ with NVRTC. Execution requires a
-supported NVIDIA GPU and compatible driver. Run from the project root.
-Milestone 8 adds CUDA event timing and free memory queries to ABI 2. Rebuild the native
-library before using the updated FFI header, even if your previous library
-reports ABI 2.
+Install a compatible NVIDIA driver, CUDA Toolkit 12.4+ with NVRTC, CMake
+3.19+, a C++17 compiler and the PHP FFI and POSIX extensions. Run these
+commands from the checkout.
 
 ```sh
-composer install
-cmake -S native -B build
-cmake --build build
+cmake -S native -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+php -d ffi.enable=1 bin/photon doctor
 php -d ffi.enable=1 examples/norm.php
 ```
 
-If CMake cannot find CUDA, pass `-DCUDAToolkit_ROOT=/opt/cuda` or your
-toolkit path when configuring. Enable the FFI extension in PHP first if
-`php -m` does not list it.
+If CMake cannot locate the toolkit, add `-DCUDAToolkit_ROOT=/opt/cuda` or
+your installation path to the configure command. If FFI is installed as an
+unloaded module, add `-d extension=ffi` before `-d ffi.enable=1`.
 
-[The norm example](examples/norm.php) compiles this function.
+`doctor` checks the native library, NVRTC and driver, then runs an addition
+on device 0 and verifies the result. The norm example should return
+`[5.0, 13.0, 17.0]`. See [installation](docs/installation.md) for using
+PHoton as a dependency in another application.
+
+## From PHP to CUDA
+
+[examples/norm.php](examples/norm.php) calculates the length of each pair
+of coordinates. Keep the function in a file so the compiler can read it.
 
 ```php
+<?php
+
+declare(strict_types=1);
+
+use Photon\Attributes\Kernel;
+use Photon\Backend\Cuda\CudaBackend;
+use Photon\Runtime\Runtime;
+
+require __DIR__ . '/../vendor/autoload.php';
+
 #[Kernel]
 function calculate(float $x, float $y): float
 {
     return sqrt($x * $x + $y * $y);
 }
+
+$runtime = new Runtime(new CudaBackend());
+$x = $runtime->upload([3.0, 5.0, 8.0]);
+$y = $runtime->upload([4.0, 12.0, 15.0]);
+print_r($runtime->map('calculate', $x, $y)->toArray());
 ```
 
-After a bounds check and two input loads, the [generated CUDA](tests/Fixtures/norm.cu)
-writes `out[i] = sqrt(((v0 * v0) + (v1 * v1)));`. The expected output for
-the three pairs in the example is `[5.0, 13.0, 17.0]`.
-Call `toArray()` or `toBinary()` to copy results back to PHP. Buffers can feed another map
-on the same backend or be freed with `release()`.
+The compiler parses the function, checks types and control flow, then
+lowers it to [typed IR](docs/ir.md). The [generated CUDA](tests/Fixtures/norm.cu)
+assigns one index to each thread and guards the last partial block.
+
+```cpp
+    unsigned long long i = (unsigned long long)blockIdx.x * blockDim.x + threadIdx.x;
+    if (i >= n) return;
+    double v0 = input0[i];
+    double v1 = input1[i];
+    out[i] = sqrt(((v0 * v0) + (v1 * v1)));
+```
+
+NVRTC compiles the CUDA source to PTX. The driver loads the module into
+the selected context. PHoton reports CUDA errors to the caller and never
+switches to CPU execution automatically.
+
+### Reuse kernels and buffers
+
+For repeated calls, compile once and pass the resulting handle to `map()`.
+An output buffer can feed another kernel on the same backend. In this
+example only the final result returns to PHP.
+
+```php
+$kernel = $runtime->compile('calculate');
+$xy = $runtime->map($kernel, $x, $y);
+$z = $runtime->upload([12.0, 0.0, 0.0]);
+$xyz = $runtime->map($kernel, $xy, $z);
+print_r($xyz->toArray()); // [13.0, 13.0, 17.0]
+$kernel->release();
+```
+
+Use `uploadBinary()` and `toBinary()` for packed little-endian doubles.
+Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
+explains handle ownership and cleanup.
+
+### Language and execution limits
+
+- Use trusted, unchanged source files in a single-threaded CLI process.
+  Mark a named function with `#[Kernel]` and use required `float` parameters
+  and one final `float` return.
+- Kernels support arithmetic, [eleven math functions](docs/002-frontend.md#checked-subset),
+  local variables, branches and non-nested `for` loops of up to 10,000 iterations.
+- Each map produces one result per index. CUDA supports up to 509 inputs.
+  Cross-index reads and reductions are outside the [supported subset](docs/limitations.md).
 
 ## CLI and cache
 
-Use `bin/photon` in this checkout or `vendor/bin/photon` when installed as a
-Composer dependency. Inspection parses the file without executing it.
-AST, IR and CUDA source inspection work without FFI.
+Use `bin/photon` in the checkout or `vendor/bin/photon` in a consuming project.
 
 ```sh
-bin/photon inspect examples/norm.php calculate --ast
-bin/photon inspect examples/norm.php calculate --ir
-bin/photon inspect examples/norm.php calculate --cuda
 php -d ffi.enable=1 bin/photon devices
-php -d ffi.enable=1 bin/photon doctor
 php -d ffi.enable=1 bin/photon compile examples/norm.php calculate
 php -d ffi.enable=1 bin/photon inspect examples/norm.php calculate --ptx --arch=compute_86
 bin/photon cache:clear
 ```
 
-`doctor` runs a CUDA addition on device 0 and exits with an error if it
-cannot verify the result. Both `compile` and PTX inspection default to the
-architecture of device 0. Pass `--arch=compute_86` to compile with NVRTC
-without a device. Compilation alone never launches a kernel.
+Compilation defaults to the architecture of device 0. Pass an explicit
+target such as `--arch=compute_86` to compile or inspect PTX with NVRTC
+without a GPU. Neither command launches the kernel.
 
-The [compilation cache](docs/007-cache-cli.md) defaults to `~/.cache/photon`.
-Set `PHOTON_CACHE_DIR` to an absolute private directory to override it.
-Only use trusted paths without symlinks. Clearing the disk cache leaves
-modules in running processes intact.
+PHoton caches CUDA and PTX in `~/.cache/photon`. To override it, set
+`PHOTON_CACHE_DIR` to a trusted absolute directory without symlinks.
+Clearing the [disk cache](docs/007-cache-cli.md) leaves loaded modules
+in running processes intact.
 
 ## Benchmarks
 
-Build the optional OpenMP reference executable before running the complete
-test suite or benchmarks. Enable PHP FFI as in the quick start.
+For **one million coordinate pairs**, the median time for `norm` was
+**6.788 ms with PHoton** and **62.208 ms with plain PHP**. At 1,000 pairs,
+plain PHP was faster. Transfer costs matter most for small, simple maps.
 
-```sh
-cmake -S native -B build -DPHOTON_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j4
-XDEBUG_MODE=off php -d ffi.enable=1 -d memory_limit=1G bin/photon benchmark --case=norm --size=100000 --repeat=20
-```
+The tables below come from the same 20-repetition sweep on an Intel Core
+i7-13700 and GeForce RTX 3060 (12 GB, compute 8.6), Linux x86-64, PHP
+8.5.13 and NVRTC 13.5. GPU totals include both transfers and exclude
+compilation. PHP includes binary unpacking and packing. C++ uses
+preallocated double vectors.
 
-The [methodology](docs/benchmark-methodology.md) describes the six modes,
-CUDA Events, memory requirements and timing boundaries. See also
-[ADR 008](docs/008-benchmarks.md).
+### Speedup over plain PHP
 
-### RTX 3060 measurements
-
-On the Core i7-13700 and GeForce RTX 3060 (compute 8.6, NVRTC 13.5,
-PHP 8.5.13), the following ratios compare median PHP time with median
-PHoton time over 20 repetitions. Both start and end with binary Float64
-buffers. PHoton includes transfers and excludes compilation. Values below
-1× favor PHP. See the [measurement protocol](docs/benchmark-methodology.md).
+Each value divides median PHP time by median PHoton time. Values below
+1× favor PHP. The highest measured ratio, **58.18×**, was for 32 iterative
+square-root updates on 100,000 elements.
 
 | Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
 |---|---:|---:|---:|---:|---:|
@@ -162,94 +171,61 @@ buffers. PHoton includes transfers and excludes compilation. Values below
 | trig | 0.80× | 5.99× | 17.85× | 10.36× | 9.58× |
 | iterate | 4.25× | 27.43× | 58.18× | 42.32× | 41.01× |
 
-All six workloads beat plain PHP at 10,000 elements in this run. The
-sampled sizes do not establish an exact crossover. The separate 100M
-memory-intensive run is outside this sweep.
+### Median time for one million elements (ms)
 
-### CPU measurements
+| Workload | PHP | PHP JIT | C++ | OpenMP (4) | Handwritten CUDA | PHoton |
+|---|---:|---:|---:|---:|---:|---:|
+| add | 53.119 | 41.715 | 1.237 | 0.547 | 1.723 | 6.705 |
+| multiply | 59.193 | 48.674 | 1.335 | 1.157 | 2.265 | 9.385 |
+| norm | 62.208 | 44.694 | 1.435 | 0.885 | 1.840 | 6.788 |
+| polynomial | 63.552 | 46.601 | 1.480 | 0.607 | 2.040 | 7.598 |
+| trig | 73.190 | 58.513 | 8.128 | 4.131 | 2.392 | 7.064 |
+| iterate | 445.622 | 340.807 | 87.315 | 22.560 | 5.665 | 10.530 |
 
-Measured on 2026-12-14 on an Intel Core i7-13700 under Linux x86-64
-with PHP 8.5.13 and GCC 16.2.1. Each cell gives median / p95 milliseconds
-for 100,000 elements. PHP includes binary conversions. C++ uses native
-double vectors. This run has no GPU measurements.
+### Reproduce the sweep
+
+Enable OpenMP and the optional benchmark executable. PHP JIT requires
+OPcache with JIT support.
 
 ```sh
-OMP_NUM_THREADS=4 php -d memory_limit=1G bin/photon benchmark --cpu --size=100000 --repeat=20
+cmake -S native -B build -DCMAKE_BUILD_TYPE=Release -DPHOTON_BENCHMARKS=ON
+cmake --build build -j4
+OMP_NUM_THREADS=4 XDEBUG_MODE=off php -d ffi.enable=1 -d memory_limit=1G \
+    bin/photon benchmark --repeat=20 > benchmark.json
 ```
 
-| Workload | PHP | PHP JIT | C++ | OpenMP (4) |
-|---|---:|---:|---:|---:|
-| Add | 5.750 / 6.231 | 3.935 / 4.425 | 0.120 / 0.129 | 0.056 / 0.082 |
-| Multiply | 6.451 / 6.631 | 3.922 / 4.284 | 0.113 / 0.113 | 0.052 / 0.058 |
-| Norm | 6.327 / 6.409 | 4.143 / 4.398 | 0.134 / 0.138 | 0.095 / 0.099 |
-| Polynomial | 6.270 / 6.338 | 4.386 / 4.883 | 0.141 / 0.155 | 0.064 / 0.082 |
-| Trig | 7.620 / 7.733 | 5.299 / 5.452 | 0.798 / 0.822 | 0.414 / 0.459 |
-| Iterate | 44.692 / 46.240 | 34.158 / 34.959 | 8.607 / 8.796 | 3.248 / 3.894 |
+For a short run, replace `--repeat=20` with `--case=norm --size=10000 --repeat=3`.
+Use `--cpu` for the four CPU baselines. The CLI writes JSON when the run
+finishes. See the [measurement protocol](docs/benchmark-methodology.md)
+for p95, CUDA Events, cold and warm compilation, and the optional 100M run.
 
 ## Verification
 
+[GitHub Actions](https://github.com/jav1dan/photon/actions/runs/49251310225)
+verified Composer installation, CPU tests, static analysis and coding
+standards on Ubuntu with PHP 8.4 and 8.5. GPU checks run separately on a
+trusted NVIDIA runner. The [RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
+passed 18 CTest cases and 143 PHPUnit tests with 560 assertions.
+
 ```sh
+# PHP checks without CUDA
 composer test
 composer analyse
 composer style
+
+# Full checks after building with PHOTON_BENCHMARKS=ON
 ctest --test-dir build --output-on-failure
-php tests/emit.php norm | build/native_test --ptx
-php -d ffi.enable=1 vendor/bin/phpunit --testsuite native,gpu --display-skipped --fail-on-skipped
+php -d ffi.enable=1 vendor/bin/phpunit --display-skipped --fail-on-skipped
 ```
 
-The first three checks need no CUDA installation. CTest checks ABI errors,
-NVRTC diagnostics and generated PTX for compute capability 8.6. The pipeline
-prints that PTX for inspection. CTest also runs a native GPU test, marked
-skipped if the device or driver is absent. Use `ctest --test-dir build -LE gpu`
-to run only offline tests. The last command checks offline NVRTC compilation and GPU execution from PHP.
+For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
+[native verification](docs/native-runtime.md) for sanitizer commands.
 
-The [native runtime guide](docs/005-native-runtime.md) covers the C ABI,
-module reuse, ownership and sanitizer commands. The manual CUDA workflow
-requires a trusted NVIDIA runner with Compute Sanitizer and runs from the
-default branch.
+## Roadmap and contributing
 
-## Hardware verification
+The next release step is publishing v0.1.0 on GitHub and confirming the
+Composer package name `jav1dan/photon` on Packagist. See the
+[changelog](CHANGELOG.md) for the release scope.
 
-On 2026-12-14, the ABI 2 build at commit `ef940c2` ran on a GeForce
-RTX 3060 (12 GB) with NVIDIA driver 620.85.02, CUDA UMD 13.5 and PHP
-8.5.13. The norm example returned `[5, 13, 17]`.
-
-All 93 PHPUnit tests passed with 308 assertions and no skips. Xdebug
-reported 96.51% PHP line coverage (636 of 659 lines). A separate Compute
-Sanitizer memcheck run passed all 10 GPU tests with 16 assertions, zero
-reported errors and zero leaked bytes. Those tests cover one to three
-inputs, math functions, short-circuit division guards, recovery after
-division by zero, a descending loop, and buffer lifetime and ownership.
-
-The Milestone 5 build at `f2f65df` passed all 10 CTest cases on the same
-RTX 3060 (compute capability 8.6), including `native_gpu`. Compute Sanitizer
-reported zero errors and zero leaked bytes for that native test. It exercised
-module reuse after PTX release, context isolation and resource cleanup.
-All 93 PHPUnit tests passed again with 308 assertions and 96.51% line coverage.
-
-The Milestone 7 build at `20e8152` passed all 10 CTest cases and all
-130 PHPUnit tests (429 assertions) on the RTX 3060 with 94.66% line
-coverage. Compute Sanitizer reported zero errors and zero leaked bytes
-across 22 GPU tests. The CLI doctor verified a CUDA launch.
-
-## Limits
-
-Use trusted, unchanged PHP source files in a single-threaded CLI process.
-CUDA selects device 0 by default and supports at most 509 input buffers.
-There is no automatic CPU fallback.
-
-See [ADR 001](docs/001-addition.md) for the compiler and resource model.
-The proposed Composer name is `jav1dan/photon`. MIT licensed.
-
-## Project guides
-
-Start with [installation](docs/installation.md), [supported PHP](docs/supported-php.md)
-and [limitations](docs/limitations.md). For development see the
-[architecture](docs/architecture.md), [contributing guide](CONTRIBUTING.md)
-and [changelog](CHANGELOG.md).
-
-## Roadmap
-
-The v0.1.0 release candidate focuses on Float64 maps on Linux with CUDA.
-Remaining release checks include fresh Linux installation, host leak
-detection and Composer registry verification.
+[Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·
+[Backend development](docs/backend-development.md) · [Contributing](CONTRIBUTING.md)
