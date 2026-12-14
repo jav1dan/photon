@@ -1,0 +1,26 @@
+docs/005-native-runtime.md
+  s_ee185ceeab580e::t_63554b9a24b066 10-12
+README.md
+  s_ee185ceeab580e::t_63554b9a24b066 43-70,103,150-151
+  s_ee185ceeab580e::t_3e17bc01fc23c5 75-77
+docs/006-php-runtime.md
+  s_ee185ceeab580e::t_63554b9a24b066 1-62
+examples/cpu.php
+  s_ee185ceeab580e::t_6dafc801468dd7 1-24
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "49c85fa5e084513d00e6542ce24954a2404a1bcd",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
