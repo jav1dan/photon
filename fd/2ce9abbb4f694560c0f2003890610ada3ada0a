@@ -1,0 +1,25 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_ae9aa07d88d37f 42-43
+README.md
+  s_b78d39dcf8f6bf::t_a779cafd4e31cf 274-279
+docs/011-integers.md
+  s_b78d39dcf8f6bf::t_d3e0e5c2804ed0 84-86
+examples/crypto.php
+  s_b78d39dcf8f6bf::t_0099908b5c8546 1-86
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd2ce9abbb4f694560c0f2003890610ada3ada0a",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
