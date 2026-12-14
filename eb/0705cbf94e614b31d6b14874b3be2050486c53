@@ -1,0 +1,65 @@
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_eaeac1bd6289c3 5,8-9,12,31-119,192
+src/Memory/Float64.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 7,15,25,29,35,38,40-46
+src/Exception/BufferException.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-9
+tests/Integration/CpuRuntimeTest.php
+  s_ee185ceeab580e::t_d49e82beedd6d8 1-154
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_b32d3db5588cd3 75-81
+  s_ee185ceeab580e::t_add9bf86900f7e 8,13-15,19-23,25-26,33,35-39,43,45,50,53,55,58,60,63,65,68,70-74,82-86
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_add9bf86900f7e 1-30,34-75,86-186
+  s_ee185ceeab580e::t_b32d3db5588cd3 31-33
+  s_ee185ceeab580e::t_0f6f09b47e127d 76-85
+src/Exception/KernelExecutionException.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-9
+src/Runtime/DeviceInfo.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-18
+src/Backend/Cpu/CpuBackend.php
+  s_ee185ceeab580e::t_b32d3db5588cd3 67,72-80
+  s_ee185ceeab580e::t_61db44f94c2c2d 1-66,68-71,81-102
+src/Exception/DeviceException.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-9
+src/Backend/Resources.php
+  s_ee185ceeab580e::t_b32d3db5588cd3 7,38,40,46-48,58,60,63-65,73,80,82-87,98-110
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-6,8-37,39,41-45,49-57,59,61-62,66-72,74-79,81,88-97,111-113
+src/Runtime/Runtime.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 17-21,28-51
+tests/Unit/ResourceTest.php
+  s_ee185ceeab580e::t_d49e82beedd6d8 1-38
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_b32d3db5588cd3 14-21
+  s_ee185ceeab580e::t_add9bf86900f7e 9-11,25-26,28-32,34-37
+src/Memory/Buffer.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 7,14-15,19-20,31-32,42-49,53,58-61
+src/Backend/Contracts/Backend.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 8-10,14-17,21-29
+phpunit.xml
+  s_ee185ceeab580e::t_d49e82beedd6d8 4
+composer.json
+  s_ee185ceeab580e::t_d49e82beedd6d8 14
+src/Exception/MemoryException.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-9
+src/Runtime/CompiledKernel.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-41
+src/Runtime/KernelDefinition.php
+  s_ee185ceeab580e::t_c8bb0b560aa488 1-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "eb0705cbf94e614b31d6b14874b3be2050486c53",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
