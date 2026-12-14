@@ -1,0 +1,35 @@
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_8bc51629c6104c 41,43-45
+native/src/context.cpp
+  s_b78d39dcf8f6bf::t_afad102460ca1f 9,33,49,57,67-68,71-75,79-128,145-147,153-155
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_a3de8eff397c58 4,9-31,33-35,42,79-80
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_75bea463652266 119,130,180,206,233
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_32e26d47ab5d4d 104,108-109,113-116,309,317,352
+native/tests/gpu.cpp
+  s_b78d39dcf8f6bf::t_1b288d642762bc 73-74
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_0e9116ccf5cd43 175-184
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_1175fa908024c3 30
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_e0e27f3f1df8c7 121-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4f820671c5e0d3b9f56f1e89a508cff87e2a46ec",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
