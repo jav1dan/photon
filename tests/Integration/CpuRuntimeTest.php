@@ -28,6 +28,12 @@ final class CpuRuntimeTest extends TestCase
         $this->runtime->reduce(Reduction::Sum, $input);
     }
 
+    public function testPredicateMapsProduceOnesAndZeros(): void
+    {
+        $x = $this->runtime->upload([1.0, 3.0, 2.0]);
+        self::assertSame([0.0, 1.0, 0.0], $this->runtime->map('Predicate\\above', $x, 2.0)->toArray());
+    }
+
     public function testBroadcastKeepsInputOrder(): void
     {
         $x = $this->runtime->upload([1.0, 4.0]);

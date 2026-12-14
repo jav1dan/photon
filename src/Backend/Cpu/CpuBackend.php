@@ -15,7 +15,7 @@ use Photon\Runtime\KernelDefinition;
 
 final class CpuBackend implements Backend
 {
-    /** @var Resources<string, \Closure(float...): float> */
+    /** @var Resources<string, \Closure(float...): (float|bool)> */
     private readonly Resources $resources;
 
     public function __construct()
@@ -62,7 +62,7 @@ final class CpuBackend implements Backend
         if (!is_callable($function)) {
             throw new KernelExecutionException("Unavailable function $function");
         }
-        /** @var \Closure(float...): float $call */
+        /** @var \Closure(float...): (float|bool) $call */
         $call = \Closure::fromCallable($function);
         return $this->resources->kernel($kernel->arity, $call);
     }
@@ -73,7 +73,7 @@ final class CpuBackend implements Backend
     }
 
     /**
-     * @param \Closure(float...): float $call
+     * @param \Closure(float...): (float|bool) $call
      * @param list<string|float> $columns
      */
     private function run(\Closure $call, array $columns, int $length): Buffer
@@ -91,7 +91,8 @@ final class CpuBackend implements Backend
                     $value = unpack('e', $column, $i * 8);
                     $args[] = $value[1];
                 }
-                $result .= pack('e', $call(...$args));
+                // Predicates store true and false as 1.0 and 0.0, like CUDA.
+                $result .= pack('e', (float) $call(...$args));
             }
         } catch (\ArithmeticError | \ValueError $error) {
             throw new KernelExecutionException($error->getMessage(), 0, $error);

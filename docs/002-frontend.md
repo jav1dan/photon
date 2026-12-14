@@ -22,7 +22,8 @@ as `\sqrt($x)` for standalone analysis.
 ## Checked subset
 
 - One argument-free Kernel attribute, one or more distinct required float
-  parameters passed by value, a float return type and one final return.
+  parameters passed by value, a float or bool return type and one final
+  return whose expression has the same type.
 - Float64 arithmetic with `+`, `-`, `*`, `/`, unary minus and the corresponding
   compound assignments. Integer literals and counters may participate in
   float arithmetic. Integer-only arithmetic and integer locals are rejected.

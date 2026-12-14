@@ -109,3 +109,37 @@ function math(float $x): float
     $a = abs($x) + sqrt($x) + sin($x) + cos($x) + tan($x);
     return $a + exp($x) + log($x) + log10($x) + pow($x, 2) + floor($x) + ceil($x);
 }
+
+namespace Predicate;
+
+#[\Photon\Attributes\Kernel]
+function above(float $x, float $limit): bool
+{
+    return $x > $limit;
+}
+
+#[\Photon\Attributes\Kernel]
+function inside(float $x, float $low, float $high): bool
+{
+    $inside = $x >= $low && $x <= $high;
+    return $inside;
+}
+
+#[\Photon\Attributes\Kernel]
+function always(float $x): bool
+{
+    return true;
+}
+
+#[\Photon\Attributes\Kernel]
+function mismatch(float $x): bool
+{
+    // @phpstan-ignore return.type (rejected by the type checker)
+    return $x;
+}
+
+#[\Photon\Attributes\Kernel]
+function integer(float $x): int
+{
+    return 1;
+}

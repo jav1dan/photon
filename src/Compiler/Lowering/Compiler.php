@@ -10,6 +10,7 @@ use Photon\Compiler\IR\Parameter;
 use Photon\Compiler\IR\Position;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Compiler\TypeSystem\ScalarType;
+use Photon\Compiler\TypeSystem\TypeAnalyzer;
 use PhpParser\Node\Expr\Variable;
 
 final readonly class Compiler
@@ -47,7 +48,7 @@ final readonly class Compiler
             new Position($source->file, $function->getStartLine()),
             (string) $function->namespacedName,
             $parameters,
-            ScalarType::Float64,
+            TypeAnalyzer::returnType($function->returnType) ?? throw new \LogicException('Expected a validated return type'),
             $statements->block($function->stmts),
         );
     }

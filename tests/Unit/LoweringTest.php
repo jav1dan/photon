@@ -103,6 +103,29 @@ final class LoweringTest extends TestCase
         self::assertStringContainsString('out[i] = (v0 + v1);', $cuda);
     }
 
+    public function testPredicatesReturnBool(): void
+    {
+        $compiler = new Compiler();
+        $kernel = $compiler->compile('Predicate\above');
+        self::assertSame(ScalarType::Boolean, $kernel->returnType);
+        self::assertSame(ScalarType::Float64, $compiler->compile('First\add')->returnType);
+        self::assertStringContainsString('out[i] = (v0 > v1);', (new Generator())->generate($kernel));
+    }
+
+    public function testPredicateMustReturnBoolExpression(): void
+    {
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionMessage('PHT2003');
+        (new Compiler())->compile('Predicate\mismatch');
+    }
+
+    public function testIntegerReturnTypeIsRejected(): void
+    {
+        $this->expectException(CompilationException::class);
+        $this->expectExceptionMessage('Expected float or bool return type');
+        (new Compiler())->compile('Predicate\integer');
+    }
+
     public function testInvalidSourceCannotBypassAnalysis(): void
     {
         $this->expectException(CompilationException::class);

@@ -190,7 +190,7 @@ Integer backends reject kernel compilation and mapping. See the
 
 - Use trusted, unchanged source files in a single-threaded CLI process.
   Mark a named function with `#[Kernel]` and use required `float` parameters
-  and one final `float` return.
+  and one final `float` or `bool` return.
 - Kernels support arithmetic, [eleven math functions](docs/002-frontend.md#checked-subset),
   local variables, branches and non-nested `for` loops of up to 10,000 iterations.
 - Each map produces one result per index. CUDA supports up to 509 inputs.
