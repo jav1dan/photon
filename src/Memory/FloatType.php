@@ -8,21 +8,14 @@ use Photon\Exception\BufferException;
 
 enum FloatType: int
 {
+    use BufferLayout;
+
     case Float32 = 4;
     case Float64 = 8;
 
     private function format(): string
     {
         return $this === self::Float32 ? 'g*' : 'e*';
-    }
-
-    /** @return int<0, max> */
-    public function bytes(int $length): int
-    {
-        if ($length < 0 || $length > intdiv(PHP_INT_MAX, $this->value)) {
-            throw new BufferException("Invalid {$this->name} buffer length");
-        }
-        return $length * $this->value;
     }
 
     /** @param array<array-key, mixed> $values */
@@ -38,14 +31,6 @@ enum FloatType: int
             }
         }
         return pack($this->format(), ...$values);
-    }
-
-    public function length(string $bytes): int
-    {
-        if (strlen($bytes) % $this->value !== 0) {
-            throw new BufferException("Invalid {$this->name} byte count");
-        }
-        return intdiv(strlen($bytes), $this->value);
     }
 
     /** @return list<float> */

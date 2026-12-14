@@ -14,6 +14,7 @@ use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Runtime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
@@ -22,7 +23,7 @@ require_once __DIR__ . '/../../benchmarks/kernels.php';
 
 final class CudaMapTest extends TestCase
 {
-    private function runtime(FloatType $type = FloatType::Float64): Runtime
+    private function runtime(FloatType|IntegerType $type = FloatType::Float64): Runtime
     {
         try {
             return new Runtime(new CudaBackend(type: $type));
@@ -32,6 +33,33 @@ final class CudaMapTest extends TestCase
             }
             throw $error;
         }
+    }
+
+    public function testIntegerTransfers(): void
+    {
+        foreach (IntegerType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $values = $type === IntegerType::Int32
+                ? [-2147483648, 0, 2147483647]
+                : [PHP_INT_MIN, 9007199254740993, PHP_INT_MAX];
+            $buffer = $runtime->upload($values);
+            self::assertSame($type, $buffer->type);
+            self::assertSame(3, $buffer->count());
+            self::assertSame(3 * $type->value, $buffer->sizeInBytes());
+            self::assertSame($values, $buffer->toArray());
+            self::assertSame($values, $runtime->uploadBinary($buffer->toBinary())->toArray());
+            self::assertSame([0, 0, 0], $runtime->allocate(3)->toArray());
+            self::assertSame([], $runtime->uploadBinary('')->toArray());
+            $buffer->release();
+        }
+    }
+
+    public function testEmptyIntegerMapsCannotBypassTypeChecks(): void
+    {
+        $runtime = $this->runtime(IntegerType::Int32);
+        $empty = $runtime->allocate(0);
+        $this->expectException(BufferException::class);
+        $runtime->map('Second\add', $empty, $empty);
     }
 
     public function testFloat32RoundsIntermediateResults(): void

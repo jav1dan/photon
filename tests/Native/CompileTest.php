@@ -8,10 +8,20 @@ use Photon\CLI\Application;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Compiler\Timings;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
+use Photon\Exception\BufferException;
 use PHPUnit\Framework\TestCase;
 
 final class CompileTest extends TestCase
 {
+    public function testIntegerStorageRejectsFloatKernelsBeforeCompilation(): void
+    {
+        $bridge = new NativeBridge(type: IntegerType::Int64);
+        $ir = (new Compiler())->compileFile(__DIR__ . '/../Fixtures/functions.php', 'Second\norm');
+        $this->expectException(BufferException::class);
+        $bridge->compile($ir, 'compute_86');
+    }
+
     public function testFloat32Specialization(): void
     {
         $dir = '/tmp/photon-' . bin2hex(random_bytes(10));

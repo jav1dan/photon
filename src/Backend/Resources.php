@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Backend;
 
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Backend\Contracts\Backend;
 use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
@@ -27,7 +28,7 @@ final class Resources
     /** @var \WeakMap<CompiledKernel, K> */
     private readonly \WeakMap $kernels;
 
-    public function __construct(private readonly FloatType $type = FloatType::Float64)
+    public function __construct(private readonly FloatType|IntegerType $type = FloatType::Float64)
     {
         $this->buffers = new \WeakMap();
         $this->kernels = new \WeakMap();
@@ -87,6 +88,9 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Integer buffers cannot run floating-point kernels');
+        }
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }

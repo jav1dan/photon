@@ -19,7 +19,7 @@ final readonly class Runtime
         return $this->backend->getDeviceInfo();
     }
 
-    /** @param list<float> $values */
+    /** @param list<float>|list<int> $values */
     public function upload(array $values): Buffer
     {
         return $this->backend->upload($values);

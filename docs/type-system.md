@@ -31,3 +31,19 @@ select 8. Rebuild older libraries to expose the new symbol. Precision is
 part of the cache key. The loader requests `photon_map_f32` for four-byte
 contexts and `photon_map` otherwise because CUDA pointer sizes alone
 cannot distinguish the two layouts.
+
+## Signed integer storage
+
+A CUDA backend configured with `IntegerType::Int32` or `IntegerType::Int64`
+owns buffers of that type. Array uploads require lists of PHP integers.
+Int32 rejects values outside −2147483648 through 2147483647 before packing.
+Int64 uses the full signed range of the supported 64-bit PHP runtime.
+
+Binary transfers use little-endian two's complement, four or eight bytes per
+element. The caller supplies the type through the backend. Raw data carries
+no type metadata. Incomplete elements are rejected before transfer.
+
+The existing native transfer API uses element width and copies bytes
+unchanged. Signed decoding happens at the PHP boundary. The compiler still
+accepts only floating-point kernel signatures. Integer contexts reject
+compilation before cache lookup and execution before the empty-map shortcut.

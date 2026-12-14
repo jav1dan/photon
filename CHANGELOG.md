@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Support signed Int32 and Int64 CUDA storage and transfers.
+- Compare Float32 and Float64 execution with `benchmark --compare-precision`.
+
 - Add opt-in Float32 buffers and arithmetic for CUDA. Rebuild libphoton.
 
 - Reuse up to 8 MiB of host memory per CUDA context for binary downloads.

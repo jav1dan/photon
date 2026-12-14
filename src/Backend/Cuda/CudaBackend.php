@@ -10,6 +10,7 @@ use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Memory\Buffer;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
@@ -23,7 +24,7 @@ final class CudaBackend implements Backend
     public function __construct(
         Generator $generator = new Generator(),
         int $device = 0,
-        private readonly FloatType $type = FloatType::Float64,
+        private readonly FloatType|IntegerType $type = FloatType::Float64,
     ) {
         $this->bridge = new NativeBridge($device, $generator, type: $type);
         $this->resources = new Resources($type);

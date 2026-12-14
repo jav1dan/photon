@@ -18,7 +18,7 @@ final class Buffer
         private readonly int $length,
         private ?\Closure $download,
         private ?\Closure $free,
-        public readonly FloatType $type = FloatType::Float64,
+        public readonly FloatType|IntegerType $type = FloatType::Float64,
     ) {
         $this->type->bytes($length);
     }
@@ -48,7 +48,7 @@ final class Buffer
         return ($this->download)($this);
     }
 
-    /** @return list<float> */
+    /** @return list<float|int> */
     public function toArray(): array
     {
         return $this->type->decode($this->toBinary());

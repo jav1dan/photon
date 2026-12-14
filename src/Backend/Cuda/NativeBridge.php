@@ -20,6 +20,7 @@ use Photon\Exception\KernelExecutionException;
 use Photon\Exception\MemoryException;
 use Photon\Exception\PhotonException;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
@@ -46,7 +47,7 @@ final class NativeBridge
         private readonly Generator $generator = new Generator(),
         private readonly KernelCache $cache = new KernelCache(),
         private readonly ?Timings $timings = null,
-        private readonly FloatType $type = FloatType::Float64,
+        private readonly FloatType|IntegerType $type = FloatType::Float64,
     ) {
         if ($device !== null && ($device < 0 || $device > 2147483647)) {
             throw new BackendUnavailableException('Invalid CUDA device ordinal');
@@ -150,6 +151,9 @@ final class NativeBridge
 
     public function compile(KernelFunction $kernel, ?string $target = null): Program
     {
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Integer buffers cannot run floating-point kernels');
+        }
         if ($target === null) {
             $this->architecture ??= 'compute_' . str_replace('.', '', (string) $this->info()->computeCapability);
             $target = $this->architecture;

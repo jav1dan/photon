@@ -15,7 +15,7 @@ interface Backend
 
     public function getDeviceInfo(): DeviceInfo;
 
-    /** @param list<float> $values */
+    /** @param list<float>|list<int> $values */
     public function upload(array $values): Buffer;
 
     public function uploadBinary(string $bytes): Buffer;

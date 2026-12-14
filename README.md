@@ -132,6 +132,23 @@ single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
 the same backend. CLI inspection and default benchmarks use Float64.
 
+### Signed integer buffers (unreleased)
+
+Use a dedicated CUDA backend to store and transfer signed integers.
+
+```php
+$ints = new Runtime(new CudaBackend(type: \Photon\Memory\IntegerType::Int32));
+$buffer = $ints->upload([-2147483648, 0, 2147483647]);
+echo $buffer->sizeInBytes(); // 12
+$copy = $ints->uploadBinary($buffer->toBinary());
+print_r($copy->toArray());
+```
+
+Select `IntegerType::Int64` for the full 64-bit PHP integer range.
+Both formats support zero allocation, upload, download and release.
+Integer backends reject kernel compilation and mapping. See the
+[storage contract](docs/type-system.md#signed-integer-storage).
+
 ### Language and execution limits
 
 - Use trusted, unchanged source files in a single-threaded CLI process.
