@@ -54,3 +54,9 @@ onward and record it in KernelKey. Older versions retain the original flags.
 PHoton continues to cache generated CUDA and PTX. The driver's separate
 PTX-to-device-code cache remains under driver control. Cold compilation
 timings collected before this change may include NVRTC cache hits.
+
+After the change at `f337ca3`, the RTX 3060 host recorded nine passes
+in the sanitizer build, including all eight PHP-to-PTX cases. The CTest
+log contains no leak diagnostics and does not record ASAN_OPTIONS.
+The regular build passed 18 CTest cases including native_gpu, and PHPUnit
+passed all 143 tests with 560 assertions.
