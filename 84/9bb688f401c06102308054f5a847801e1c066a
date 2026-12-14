@@ -1,0 +1,69 @@
+docs/004-cuda.md
+  s_ee185ceeab580e::t_66a788dfe5ff48 58-76
+examples/scale.php
+  s_ee185ceeab580e::t_66a788dfe5ff48 1-19
+tests/Integration/CpuRuntimeTest.php
+  s_ee185ceeab580e::t_2e9d431ee1d30c 23-44
+src/Codegen/Cuda/Generator.php
+  s_ee185ceeab580e::t_89012da60a9a39 13-17,30-39,44-46
+README.md
+  s_ee185ceeab580e::t_66a788dfe5ff48 116-137
+native/tests/gpu.cpp
+  s_ee185ceeab580e::t_66a788dfe5ff48 32-37
+native/include/photon.h
+  s_ee185ceeab580e::t_ea89d57a1e4b39 48-51
+src/Backend/Contracts/Backend.php
+  s_ee185ceeab580e::t_89012da60a9a39 27
+native/src/context.hpp
+  s_ee185ceeab580e::t_89012da60a9a39 33-34
+  s_ee185ceeab580e::t_ea89d57a1e4b39 30
+src/Codegen/Cuda/Symbols.php
+  s_ee185ceeab580e::t_89012da60a9a39 26,31-37
+src/Backend/Resources.php
+  s_ee185ceeab580e::t_89012da60a9a39 82-83,97,100-104,110-111
+  s_ee185ceeab580e::t_1c8f711ff7e702 112
+native/src/launch.hpp
+  s_ee185ceeab580e::t_ea89d57a1e4b39 13-14
+src/Runtime/Runtime.php
+  s_ee185ceeab580e::t_89012da60a9a39 43
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_2e9d431ee1d30c 38-62
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_2e9d431ee1d30c 25-49
+src/Backend/Cpu/CpuBackend.php
+  s_ee185ceeab580e::t_89012da60a9a39 70,77,86-89
+src/Cache/KernelKey.php
+  s_ee185ceeab580e::t_89012da60a9a39 22,29
+docs/backend-development.md
+  s_ee185ceeab580e::t_66a788dfe5ff48 6-7,12
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_89012da60a9a39 34
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_89012da60a9a39 152,164-165,167,179,181,186,193,198-203
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_ea89d57a1e4b39 138-142,146-147,154-156,159,163,263-264,275
+  s_ee185ceeab580e::t_89012da60a9a39 148-153,276-277
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_89012da60a9a39 20,74-79,82,87-91,93-98,102,109-110
+native/src/launch.cpp
+  s_ee185ceeab580e::t_ea89d57a1e4b39 53,78,80-81,84-88,90-93,98
+  s_ee185ceeab580e::t_89012da60a9a39 46-47,76-77
+CHANGELOG.md
+  s_ee185ceeab580e::t_66a788dfe5ff48 5-6
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "849bb688f401c06102308054f5a847801e1c066a",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
