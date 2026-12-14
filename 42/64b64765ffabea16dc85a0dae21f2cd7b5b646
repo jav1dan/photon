@@ -1,0 +1,38 @@
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_1ef914dbb1103b 12,44,140,142,144,159,161
+  s_ee185ceeab580e::t_4681a0307b9eca 168,174-182
+  s_ee185ceeab580e::t_4af27ce70505a8 87-93
+src/Compiler/Frontend.php
+  s_ee185ceeab580e::t_1ef914dbb1103b 19,25-30
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_0a599460cff6a9 28-30,32
+  s_ee185ceeab580e::t_7212357d51537a 5-6,8-9,14-27,31,33-40
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_4af27ce70505a8 96
+  s_ee185ceeab580e::t_4681a0307b9eca 84-95
+  s_ee185ceeab580e::t_7a5193dd03d6cf 97-98
+benchmarks/kernels.php
+  s_ee185ceeab580e::t_398c617cabfba5 1-47
+src/Compiler/Timings.php
+  s_ee185ceeab580e::t_0a599460cff6a9 11,13-20
+  s_ee185ceeab580e::t_1ef914dbb1103b 1-10,12,21-33
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_4af27ce70505a8 28
+  s_ee185ceeab580e::t_4681a0307b9eca 38
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "4264b64765ffabea16dc85a0dae21f2cd7b5b646",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
