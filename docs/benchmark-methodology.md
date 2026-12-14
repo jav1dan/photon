@@ -89,3 +89,26 @@ cannot establish a general crossover.
 The RTX 3060 has limited FP64 throughput. Workload arithmetic, host-side
 conversion and transfers all affect the end-to-end result. Report the
 measured device, size and timing boundary with any comparison.
+
+## RTX 3060 norm measurement
+
+One run on 2026-12-14 used an Intel Core i7-13700, RTX 3060 (compute 8.6),
+CUDA driver API 13050, NVRTC 13.5 and PHP 8.5.13 on Linux. Reproduce with
+the command above and add `--case=norm --size=1000000`. The table records
+20 repetitions on the Milestone 8 build before the FFI lifetime change.
+
+| Mode | Total median (ms) | Total p95 (ms) | Kernel median (ms) |
+|---|---:|---:|---:|
+| PHP | 64.464 | 67.921 | |
+| PHP JIT | 47.412 | 52.746 | |
+| C++ | 1.473 | 1.503 | |
+| OpenMP (4) | 0.922 | 0.982 | |
+| Handwritten CUDA | 1.953 | 2.101 | 0.130048 |
+| PHoton CUDA | 7.058 | 7.366 | 0.129744 |
+
+PHoton took 1.328 ms to upload, 0.285 ms for the resident map and
+5.427 ms to download at the median. The download interval includes
+allocating a host buffer and copying into a PHP string. Individual medians
+need not sum to the median total. The observed 9.13× speedup over PHP
+excludes compilation. Cold compilation took 8.334 ms at the median, disk
+reuse 0.784 ms and in-process reuse 0.570 ms. This run sampled only one size.
