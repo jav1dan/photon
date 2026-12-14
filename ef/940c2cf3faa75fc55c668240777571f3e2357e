@@ -1,0 +1,71 @@
+src/Codegen/Cuda/Symbols.php
+  s_ee185ceeab580e::t_df4b0e95dcbac8 1-46
+native/tests/ptx.cmake
+  s_ee185ceeab580e::t_c3a04e216abf55 2-3
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_496a7ad42fe771 42-43,82,84-87,89-90,93-95,97,101
+  s_ee185ceeab580e::t_c3a04e216abf55 91-92,96,98-99
+tests/Fixtures/guarded.cu
+  s_ee185ceeab580e::t_e21d3d1725bd94 1-32
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_496a7ad42fe771 20
+tests/Fixtures/functions.php
+  s_ee185ceeab580e::t_c3a04e216abf55 76-111
+src/Backend/Contracts/Backend.php
+  s_ee185ceeab580e::t_496a7ad42fe771 15
+src/Runtime/Runtime.php
+  s_ee185ceeab580e::t_496a7ad42fe771 26-29,31-35,37
+tests/Unit/CompilerTest.php
+  s_ee185ceeab580e::t_c3a04e216abf55 26,28,35,48,54-55
+tests/Unit/LoweringTest.php
+  s_ee185ceeab580e::t_c3a04e216abf55 97,101-103
+tests/emit.php
+  s_ee185ceeab580e::t_c3a04e216abf55 10-19
+tests/Fixtures/series.cu
+  s_ee185ceeab580e::t_e21d3d1725bd94 1-45
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_e21d3d1725bd94 13,47,51-65,74-104
+  s_ee185ceeab580e::t_3c72460b96d364 66-73
+src/Codegen/Cuda/StatementEmitter.php
+  s_ee185ceeab580e::t_df4b0e95dcbac8 1-55
+tests/Fixtures/norm.cu
+  s_ee185ceeab580e::t_e21d3d1725bd94 1-22
+tests/Unit/CudaGeneratorTest.php
+  s_ee185ceeab580e::t_e21d3d1725bd94 1-97
+README.md
+  s_ee185ceeab580e::t_3c72460b96d364 4-8,39-41,48-49,55,62,66,68,72-74,85,98,102-104,109
+examples/norm.php
+  s_ee185ceeab580e::t_c3a04e216abf55 1-20
+native/CMakeLists.txt
+  s_ee185ceeab580e::t_c3a04e216abf55 15-32
+src/Codegen/Cuda/Generator.php
+  s_ee185ceeab580e::t_3c72460b96d364 25-26
+  s_ee185ceeab580e::t_df4b0e95dcbac8 7,12,14-15,17-20,23-24,27-32,34-47,51-52,54
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_496a7ad42fe771 11,115,162-163,165-166,168-175,186-190,192,194-197
+native/tests/native.cpp
+  s_ee185ceeab580e::t_c3a04e216abf55 9,25
+  s_ee185ceeab580e::t_496a7ad42fe771 10-11
+docs/004-cuda.md
+  s_ee185ceeab580e::t_3c72460b96d364 1-57
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_ee185ceeab580e::t_df4b0e95dcbac8 1-72
+native/include/photon.h
+  s_ee185ceeab580e::t_496a7ad42fe771 12-14
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ef940c2cf3faa75fc55c668240777571f3e2357e",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
