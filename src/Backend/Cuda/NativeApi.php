@@ -26,10 +26,10 @@ interface NativeApi
     public function photon_context_create_on(int $ordinal, CData $out): int;
     public function photon_context_destroy(CData $context): int;
     public function photon_synchronize(CData $context): int;
-    public function photon_compile(CData $context, string $source, CData $out): int;
-    public function photon_compiled_code_free(CData $context, int $code): int;
-    public function photon_module_load(CData $context, int $code, CData $out): int;
-    public function photon_module_unload(CData $context, int $module): int;
+    public function photon_device_count(CData $out): int;
+    public function photon_nvrtc_version(CData $major, CData $minor): int;
+    public function photon_compile_target(string $source, int $major, int $minor): ?string;
+    public function photon_module_load_ptx(CData $context, string $ptx, CData $out): int;
     public function photon_upload(CData $context, string $bytes, int $length, CData $out): int;
     public function photon_buffer_zeros(CData $context, int $length, CData $out): int;
     public function photon_buffer_download(CData $context, int $id, CData $out, int $length): int;

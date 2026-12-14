@@ -6,6 +6,10 @@ namespace Photon\Backend\Cuda;
 
 use FFI;
 use FFI\CData;
+use Photon\Cache\KernelCache;
+use Photon\Cache\KernelKey;
+use Photon\Cache\Program;
+use Photon\Compiler\IR\KernelFunction;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\BufferException;
@@ -26,9 +30,18 @@ final class NativeBridge
     private readonly CData $context;
     private bool $closed = false;
 
-    public function __construct(private readonly int $device, private readonly Generator $generator)
-    {
-        if ($device < 0 || $device > 2147483647) {
+    /** @var array<string, int> */
+    private array $modules = [];
+    private ?string $version = null;
+    private ?string $architecture = null;
+
+    /** A null ordinal opens the toolkit without initializing a CUDA context. */
+    public function __construct(
+        private readonly ?int $device = null,
+        private readonly Generator $generator = new Generator(),
+        private readonly KernelCache $cache = new KernelCache(),
+    ) {
+        if ($device !== null && ($device < 0 || $device > 2147483647)) {
             throw new BackendUnavailableException('Invalid CUDA device ordinal');
         }
         if (!extension_loaded('ffi')) {
@@ -50,7 +63,7 @@ final class NativeBridge
         }
         $this->api = $api;
         $this->context = $api->new('photon_context *');
-        if ($api->photon_context_create_on($device, FFI::addr($this->context)) !== 0) {
+        if ($device !== null && $api->photon_context_create_on($device, FFI::addr($this->context)) !== 0) {
             throw new BackendUnavailableException($api->photon_last_error());
         }
     }
@@ -61,7 +74,7 @@ final class NativeBridge
 
     public function __destruct()
     {
-        if (!$this->closed) {
+        if (!$this->closed && $this->device !== null) {
             $this->closed = true;
             if ($this->api->photon_context_destroy($this->context) !== 0) {
                 error_log($this->api->photon_last_error());
@@ -69,47 +82,72 @@ final class NativeBridge
         }
     }
 
-    public function info(): DeviceInfo
+    public function deviceCount(): int
     {
+        $out = $this->api->new('int[1]');
+        $this->check($this->api->photon_device_count($out));
+        return $this->id($out);
+    }
+
+    public function nvrtcVersion(): string
+    {
+        if ($this->version === null) {
+            $major = $this->api->new('int[1]');
+            $minor = $this->api->new('int[1]');
+            $this->check($this->api->photon_nvrtc_version($major, $minor));
+            $this->version = $this->id($major) . '.' . $this->id($minor);
+        }
+        return $this->version;
+    }
+
+    public function info(?int $ordinal = null): DeviceInfo
+    {
+        $ordinal ??= $this->device ?? 0;
         $info = $this->api->new('photon_device');
-        $this->check($this->api->photon_device_info($this->device, FFI::addr($info)));
+        $this->check($this->api->photon_device_info($ordinal, FFI::addr($info)));
         /** @var object{name: CData, memory_bytes: int, major: int, minor: int, driver_version: int} $fields */
         $fields = $info;
         return new DeviceInfo(
             'cuda',
             FFI::string($fields->name),
-            $this->device,
+            $ordinal,
             $fields->memory_bytes,
             "$fields->major.$fields->minor",
             $fields->driver_version,
         );
     }
 
-    public function load(KernelDefinition $kernel): int
+    public function compile(KernelFunction $kernel, ?string $target = null): Program
     {
-        $source = $this->generator->generate($kernel->ir);
-        $code = $this->api->new('photon_id[1]');
-        $module = $this->api->new('photon_id[1]');
-        $status = $this->api->photon_compile($this->context, $source, $code);
-        if ($status === $this->api->PHOTON_COMPILATION_ERROR) {
-            $at = $kernel->ir->position;
-            throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
+        if ($target === null) {
+            $this->architecture ??= 'compute_' . str_replace('.', '', (string) $this->info()->computeCapability);
+            $target = $this->architecture;
         }
-        $this->check($status);
-        $id = $this->id($code);
-        try {
-            $this->check($this->api->photon_module_load($this->context, $id, $module));
-        } finally {
-            $this->check($this->api->photon_compiled_code_free($this->context, $id));
+        if (!preg_match('/^compute_([1-9][0-9]?)([0-9])$/D', $target, $parts)) {
+            throw new PhotonException('Expected an architecture such as compute_86');
         }
-        return $this->id($module);
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion());
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts): Program {
+            $source = $this->generator->generate($kernel);
+            $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
+            if ($ptx === null) {
+                $at = $kernel->position;
+                throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
+            }
+            return new Program($key, $source, $ptx);
+        });
     }
 
-    public function unload(int $module): void
+    public function load(KernelDefinition $kernel): int
     {
-        if (!$this->closed) {
-            $this->check($this->api->photon_module_unload($this->context, $module));
+        $program = $this->compile($kernel->ir);
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->check($this->api->photon_module_load_ptx($this->context, $program->ptx, $module));
+            $this->modules[$key] = $this->id($module);
         }
+        return $this->modules[$key];
     }
 
     /** @param list<int> $handles */

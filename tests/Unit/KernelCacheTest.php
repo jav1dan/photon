@@ -1,0 +1,92 @@
+<?php
+
+declare(strict_types=1);
+
+use Photon\Cache\KernelCache;
+use Photon\Cache\KernelKey;
+use Photon\Cache\Program;
+use Photon\Compiler\Lowering\Compiler;
+use Photon\Exception\CacheException;
+use PHPUnit\Framework\TestCase;
+
+final class KernelCacheTest extends TestCase
+{
+    private string $dir;
+    private KernelKey $key;
+
+    protected function setUp(): void
+    {
+        $this->dir = sys_get_temp_dir() . '/photon-' . bin2hex(random_bytes(10));
+        mkdir($this->dir, 0700);
+        $this->key = $this->key();
+    }
+
+    protected function tearDown(): void
+    {
+        foreach (new DirectoryIterator($this->dir) as $entry) {
+            if (!$entry->isDot()) {
+                unlink($entry->getPathname());
+            }
+        }
+        rmdir($this->dir);
+    }
+
+    private function key(string $body = '1.5', string $target = 'compute_86', string $version = '13.5'): KernelKey
+    {
+        $file = "$this->dir/kernel.php";
+        file_put_contents($file, "<?php #[\\Photon\\Attributes\\Kernel] function example(float \$x): float { return \$x + $body; }");
+        return new KernelKey((new Compiler())->compileFile($file, 'example'), $target, $version);
+    }
+
+    public function testKeyTracksCodeAndToolchainButIgnoresLocations(): void
+    {
+        self::assertSame($this->key->hash, $this->key("\n1.50")->hash);
+        self::assertNotSame($this->key->hash, $this->key('2.5')->hash);
+        self::assertNotSame($this->key->hash, $this->key(target: 'compute_89')->hash);
+        self::assertNotSame($this->key->hash, $this->key(version: '13.4')->hash);
+    }
+
+    public function testMemoryDiskRecoveryAndClear(): void
+    {
+        $cache = new KernelCache($this->dir);
+        $calls = 0;
+        $compile = function () use (&$calls): Program {
+            ++$calls;
+            return new Program($this->key, 'source', 'payload');
+        };
+        $program = $cache->remember($this->key, $compile);
+        self::assertSame($program, $cache->remember($this->key, $compile));
+        self::assertEquals($program, (new KernelCache($this->dir))->remember($this->key, $compile));
+        self::assertSame(1, $calls);
+        $file = "$this->dir/photon-{$this->key->hash}.json";
+        foreach (['{', 'payload', 'compute_86'] as $index => $bad) {
+            file_put_contents($file, str_replace($bad, 'broken', $program->encode()));
+            self::assertEquals($program, (new KernelCache($this->dir))->remember($this->key, $compile));
+            self::assertSame($index + 2, $calls);
+        }
+        self::assertSame(1, $cache->clear());
+        self::assertFileExists("$this->dir/kernel.php");
+        self::assertNotSame($program, $cache->remember($this->key, $compile));
+    }
+
+    public function testRejectsSharedWritableDirectory(): void
+    {
+        chmod($this->dir, 0777);
+        $this->expectException(CacheException::class);
+        (new KernelCache($this->dir))->clear();
+    }
+
+    public function testRejectsLinkBeforeCreatingChildren(): void
+    {
+        symlink($this->dir, "$this->dir/link");
+        $this->expectException(CacheException::class);
+        (new KernelCache("$this->dir/link/sub"))->clear();
+    }
+
+    public function testRejectsLinkedEntry(): void
+    {
+        symlink("$this->dir/kernel.php", "$this->dir/photon-{$this->key->hash}.json");
+        $this->expectException(CacheException::class);
+        (new KernelCache($this->dir))->remember($this->key, static fn () => throw new LogicException());
+    }
+}

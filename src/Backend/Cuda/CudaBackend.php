@@ -67,7 +67,7 @@ final class CudaBackend implements Backend
 
     public function compile(KernelDefinition $kernel): CompiledKernel
     {
-        return $this->resources->kernel($kernel->arity, $this->bridge->load($kernel), $this->bridge->unload(...));
+        return $this->resources->kernel($kernel->arity, $this->bridge->load($kernel));
     }
 
     public function execute(CompiledKernel|KernelDefinition $kernel, Buffer ...$inputs): Buffer
