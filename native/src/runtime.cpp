@@ -145,7 +145,8 @@ int photon_reduction_load(photon_context *token, const char *ptx,
                     std::string::npos,
             "Expected reduction PTX");
     *module = ctx.modules.store(
-        std::make_unique<Module>(text, ctx.device, entry, "", true));
+        std::make_unique<Module>(text, ctx.device, entry, "",
+                                 Module::Kind::Reduction));
   });
 }
 
@@ -154,6 +155,34 @@ int photon_reduce(photon_context *token, photon_id module, photon_id input,
   return active(token, [&](Context &ctx) {
     output(out);
     *out = reduce(ctx, ctx.modules.get(module), ctx.buffers.get(input));
+  });
+}
+
+int photon_compaction_load(photon_context *token, const char *ptx,
+                           photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(ptx && *ptx, "Missing compaction PTX");
+    std::string entry = ctx.width == 4 ? "photon_compact_f32" : "photon_compact";
+    std::string text(ptx);
+    for (auto name : {entry, entry + "_scan", entry + "_scatter"})
+      require(text.find(".entry " + name + "(") != std::string::npos,
+              "Expected compaction PTX");
+    require(text.find(".version ") != std::string::npos,
+            "Expected compaction PTX");
+    *module = ctx.modules.store(std::make_unique<Module>(
+        text, ctx.device, entry.c_str(), "", Module::Kind::Compaction));
+  });
+}
+
+int photon_compact(photon_context *token, photon_id module, photon_id values,
+                   photon_id mask, photon_id *out, photon_id *count) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    output(count);
+    *out = compact(ctx, ctx.modules.get(module), ctx.buffers.get(values),
+                   ctx.buffers.get(mask));
+    *count = ctx.buffers.get(*out).count;
   });
 }
 

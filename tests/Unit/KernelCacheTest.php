@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Photon\Cache\KernelCache;
 use Photon\Cache\KernelKey;
 use Photon\Cache\Program;
+use Photon\Codegen\Cuda\Builtin;
+use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Compiler\Lowering\Compiler;
@@ -46,6 +48,9 @@ final class KernelCacheTest extends TestCase
         $sum = new KernelKey(Reduction::Sum, 'compute_86', '13.5');
         self::assertSame('reduction-' . ReductionGenerator::VERSION, $sum->metadata['generator']);
         self::assertNotSame($sum->hash, (new KernelKey(Reduction::Max, 'compute_86', '13.5'))->hash);
+        $compaction = new KernelKey(Builtin::Compaction, 'compute_86', '13.5');
+        self::assertSame('compaction-' . CompactionGenerator::VERSION, $compaction->metadata['generator']);
+        self::assertNotSame($sum->hash, $compaction->hash);
     }
 
     public function testCacheFlagsFollowNvrtcSupport(): void

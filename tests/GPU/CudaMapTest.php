@@ -70,6 +70,77 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    /** @return list<float> */
+    private static function sample(int $length, int $seed): array
+    {
+        mt_srand($seed);
+        $values = [];
+        for ($i = 0; $i < $length; ++$i) {
+            $values[] = mt_rand(-1000, 1000) / 8.0;
+        }
+        return $values;
+    }
+
+    public function testFilterMatchesCpuReference(): void
+    {
+        $cpu = new Runtime(new CpuBackend());
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $kernel = $runtime->compile('Predicate\above');
+            foreach ([1, 255, 256, 2047, 2048, 2049, 100003, 600001] as $length) {
+                $values = self::sample($length, $length);
+                $input = $runtime->upload($values);
+                foreach ([-200.0, 0.0, 100.0, 200.0] as $limit) {
+                    $expected = $cpu->filter('Predicate\above', $cpu->upload($values), $limit)->toArray();
+                    $result = $runtime->filter($kernel, $input, $limit);
+                    self::assertSame($type, $result->type);
+                    self::assertSame($expected, $result->toArray(), "$type->name length $length limit $limit");
+                }
+                self::assertSame($values, $input->toArray());
+            }
+        }
+    }
+
+    public function testCompactWithMapMasksAndNan(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $x = $runtime->upload([1.0, 2.0, 3.0, 4.0, 5.0]);
+            $mask = $runtime->upload([1.0, 0.0, -0.0, NAN, -2.5]);
+            self::assertSame([1.0, 4.0, 5.0], $runtime->compact($x, $mask)->toArray());
+            $low = $runtime->upload([0.0, 2.5, 0.0, 9.0, 4.5]);
+            $flags = $runtime->map('Predicate\inside', $x, $low, 5.0);
+            self::assertSame([1.0, 0.0, 1.0, 0.0, 1.0], $flags->toArray());
+            self::assertSame([1.0, 3.0, 5.0], $runtime->compact($x, $flags)->toArray());
+            $kept = $runtime->filter('Predicate\above', $x, 2.0);
+            self::assertSame([12.0], $runtime->reduce(Reduction::Sum, $kept)->toArray());
+            self::assertSame([], $runtime->compact($runtime->allocate(0), $runtime->allocate(0))->toArray());
+            self::assertSame([], $runtime->compact($x, $runtime->allocate(5))->toArray());
+        }
+    }
+
+    public function testCompactRejectsInvalidInputs(): void
+    {
+        $runtime = $this->runtime();
+        $x = $runtime->upload([1.0, 2.0]);
+        foreach ([$runtime->upload([1.0]), $this->runtime()->upload([1.0, 1.0])] as $mask) {
+            try {
+                $runtime->compact($x, $mask);
+                self::fail('Invalid mask must fail');
+            } catch (BufferException) {
+            }
+        }
+        try {
+            $runtime->filter('First\add', $x, 1.0);
+            self::fail('Float kernels must not filter');
+        } catch (KernelExecutionException $error) {
+            self::assertStringContainsString('returns bool', $error->getMessage());
+        }
+        $integers = $this->runtime(IntegerType::Int32);
+        $this->expectException(BufferException::class);
+        $integers->compact($integers->allocate(1), $integers->allocate(1));
+    }
+
     public function testEmptyReduction(): void
     {
         $runtime = $this->runtime();

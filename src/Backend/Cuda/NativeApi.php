@@ -33,6 +33,8 @@ interface NativeApi
     public function photon_compile_target(string $source, int $major, int $minor): ?string;
     public function photon_reduction_load(CData $ctx, string $ptx, CData $out): int;
     public function photon_reduce(CData $ctx, int $module, int $input, CData $out): int;
+    public function photon_compaction_load(CData $ctx, string $ptx, CData $out): int;
+    public function photon_compact(CData $ctx, int $module, int $values, int $mask, CData $out, CData $count): int;
     public function photon_module_load_layout(CData $ctx, string $ptx, string $layout, CData $out): int;
     public function photon_module_load_ptx(CData $context, string $ptx, CData $out): int;
     public function photon_upload(CData $context, string $bytes, int $length, CData $out): int;

@@ -31,7 +31,39 @@ final class CpuRuntimeTest extends TestCase
     public function testPredicateMapsProduceOnesAndZeros(): void
     {
         $x = $this->runtime->upload([1.0, 3.0, 2.0]);
-        self::assertSame([0.0, 1.0, 0.0], $this->runtime->map('Predicate\\above', $x, 2.0)->toArray());
+        self::assertSame([0.0, 1.0, 0.0], $this->runtime->map('Predicate\above', $x, 2.0)->toArray());
+    }
+
+    public function testFilterKeepsMatchingValuesInOrder(): void
+    {
+        $x = $this->runtime->upload([3.0, -1.0, 7.5, 0.0, 2.0, 9.0]);
+        self::assertSame([3.0, 7.5, 9.0], $this->runtime->filter('Predicate\above', $x, 2.0)->toArray());
+        $kernel = $this->runtime->compile('Predicate\inside');
+        self::assertTrue($kernel->predicate);
+        self::assertSame([3.0, 0.0, 2.0], $this->runtime->filter($kernel, $x, 0.0, 3.0)->toArray());
+        $high = $this->runtime->upload([3.0, 3.0, 3.0, 3.0, 3.0, 10.0]);
+        self::assertSame([3.0, 0.0, 2.0, 9.0], $this->runtime->filter($kernel, $x, 0.0, $high)->toArray());
+        self::assertSame([], $this->runtime->filter('Predicate\above', $x, 100.0)->toArray());
+        self::assertSame([], $this->runtime->filter('Predicate\always', $this->runtime->allocate(0))->toArray());
+        self::assertSame([3.0, -1.0, 7.5, 0.0, 2.0, 9.0], $x->toArray());
+    }
+
+    public function testFilterRejectsFloatKernels(): void
+    {
+        $x = $this->runtime->upload([1.0]);
+        self::assertFalse($this->runtime->compile('First\add')->predicate);
+        $this->expectException(KernelExecutionException::class);
+        $this->expectExceptionMessage('returns bool');
+        $this->runtime->filter('First\add', $x, 1.0);
+    }
+
+    public function testCompactTreatsNonzeroAndNanAsKept(): void
+    {
+        $x = $this->runtime->upload([1.0, 2.0, 3.0, 4.0, 5.0]);
+        $mask = $this->runtime->upload([1.0, 0.0, -0.0, NAN, -2.5]);
+        self::assertSame([1.0, 4.0, 5.0], $this->runtime->compact($x, $mask)->toArray());
+        $this->expectException(BufferException::class);
+        $this->runtime->compact($x, $this->runtime->upload([1.0]));
     }
 
     public function testBroadcastKeepsInputOrder(): void

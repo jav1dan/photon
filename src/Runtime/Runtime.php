@@ -6,7 +6,9 @@ namespace Photon\Runtime;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
+use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
 
@@ -54,6 +56,39 @@ final readonly class Runtime
             throw new KernelExecutionException('Backend does not support reductions');
         }
         return $this->backend->reduce($operation, $input);
+    }
+
+    /** Keep values whose mask element is nonzero or NaN, in input order. */
+    public function compact(Buffer $values, Buffer $mask): Buffer
+    {
+        if (!$this->backend instanceof CompactionBackend) {
+            throw new KernelExecutionException('Backend does not support compaction');
+        }
+        return $this->backend->compact($values, $mask);
+    }
+
+    /**
+     * Keep the elements of $values for which a bool kernel returns true. The
+     * kernel receives each value first, followed by the remaining arguments.
+     */
+    public function filter(string|CompiledKernel $predicate, Buffer $values, Buffer|float ...$arguments): Buffer
+    {
+        $kernel = is_string($predicate) ? new KernelDefinition($predicate, $this->compiler) : $predicate;
+        $boolean = $kernel instanceof CompiledKernel
+            ? $kernel->predicate
+            : $kernel->ir->returnType === ScalarType::Boolean;
+        if (!$boolean) {
+            throw new KernelExecutionException('Filter requires a kernel that returns bool');
+        }
+        if (!$this->backend instanceof CompactionBackend) {
+            throw new KernelExecutionException('Backend does not support compaction');
+        }
+        $mask = $this->backend->execute($kernel, $values, ...array_values($arguments));
+        try {
+            return $this->backend->compact($values, $mask);
+        } finally {
+            $mask->release();
+        }
     }
 
     public function synchronize(): void

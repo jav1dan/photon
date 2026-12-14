@@ -26,13 +26,19 @@ class Module final {
   CUmodule handle = nullptr;
 
 public:
+  // Maps launch one generated entry. Reductions and compactions run fixed
+  // generated kernels that require 256-thread blocks.
+  enum class Kind { Map, Reduction, Compaction };
   CUfunction kernel = nullptr;
+  // Compaction only: block offset scan and stable scatter entries.
+  CUfunction scan = nullptr;
+  CUfunction scatter = nullptr;
   const std::string layout;
-  const bool reduction;
+  const Kind kind;
   unsigned arity = 0;
   unsigned threads = 0;
   Module(const std::string &ptx, const photon_device &device, const char *entry,
-         const std::string &layout = "", bool reduction = false);
+         const std::string &layout = "", Kind kind = Kind::Map);
   Module(const Module &) = delete;
   ~Module();
   void unload();
@@ -46,6 +52,10 @@ public:
   Handles<Buffer> buffers;
   Handles<Module> modules;
   Handles<std::string> programs;
+  // Grow-only device workspace for compaction offsets. Allocating a small
+  // buffer right after freeing a large one can cost a millisecond.
+  std::unique_ptr<Buffer> scratch;
+  CUdeviceptr workspace(photon_id count);
 
   const unsigned width;
   const char *entry() const {

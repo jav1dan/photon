@@ -28,6 +28,7 @@ void Context::close() {
     modules.clear();
     buffers.clear();
     programs.clear();
+    scratch.reset();
   }
   check(driver().destroy(handle));
   handle = nullptr;
@@ -41,8 +42,18 @@ Context::~Context() {
     // exclusively to it, so never issue individual frees on another context.
     modules.disown();
     buffers.disown();
+    if (scratch)
+      scratch->disown();
     driver().destroy(handle);
   }
+}
+
+CUdeviceptr Context::workspace(photon_id count) {
+  if (!scratch || scratch->count < count) {
+    scratch.reset();
+    scratch = std::make_unique<Buffer>(count, sizeof(photon_id));
+  }
+  return scratch->ptr;
 }
 
 std::string Context::compile(const char *source) const {

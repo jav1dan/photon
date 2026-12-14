@@ -60,14 +60,14 @@ final class Resources
      * @param K $data
      * @param (\Closure(K): void)|null $free
      */
-    public function kernel(int $arity, int|\Closure $data, ?\Closure $free = null): CompiledKernel
+    public function kernel(int $arity, int|\Closure $data, ?\Closure $free = null, bool $predicate = false): CompiledKernel
     {
         $kernel = new CompiledKernel($arity, function (CompiledKernel $key) use ($free): void {
             if ($free !== null) {
                 $free($this->kernels[$key]);
             }
             unset($this->kernels[$key]);
-        });
+        }, $predicate);
         $this->kernels[$kernel] = $data;
         return $kernel;
     }
@@ -77,6 +77,20 @@ final class Resources
     {
         $input->count();
         return $this->buffers[$input] ?? throw new BufferException('Incompatible input buffers');
+    }
+
+    /**
+     * Validate two equal-length inputs owned by this backend.
+     *
+     * @return array{B, B}
+     */
+    public function pair(Buffer $values, Buffer $mask): array
+    {
+        $data = [$this->data($values), $this->data($mask)];
+        if ($values->count() !== $mask->count()) {
+            throw new BufferException('Input lengths differ');
+        }
+        return $data;
     }
 
     /** @return K */

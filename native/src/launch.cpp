@@ -44,13 +44,13 @@ unsigned input_count(CUfunction kernel, unsigned trailing) {
 } // namespace
 
 Module::Module(const std::string &ptx, const photon_device &device,
-               const char *entry, const std::string &layout, bool reduction)
-    : layout(layout), reduction(reduction) {
+               const char *entry, const std::string &layout, Kind kind)
+    : layout(layout), kind(kind) {
   const auto &api = driver();
   check(api.load(&handle, ptx.data(), 0, nullptr, nullptr));
   try {
     check(api.function(&kernel, handle, entry));
-    arity = input_count(kernel, reduction ? 2 : 3);
+    arity = input_count(kernel, kind == Kind::Map ? 3 : 2);
     require(layout.empty() || layout.size() == arity, "Kernel layout mismatch");
     int limit;
     check(api.function_attribute(
@@ -58,8 +58,18 @@ Module::Module(const std::string &ptx, const photon_device &device,
     require(limit > 0 && device.max_threads_per_block > 0,
             "Invalid block size");
     threads = std::min({256, limit, device.max_threads_per_block});
-    if (reduction)
-      require(threads == 256 && arity == 1, "Invalid reduction configuration");
+    if (kind != Kind::Map)
+      require(threads == 256 && arity == 1, "Invalid fixed kernel configuration");
+    if (kind == Kind::Compaction) {
+      std::string name(entry);
+      check(api.function(&scan, handle, (name + "_scan").c_str()));
+      check(api.function(&scatter, handle, (name + "_scatter").c_str()));
+      for (auto function : {scan, scatter}) {
+        check(api.function_attribute(
+            &limit, CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, function));
+        require(limit >= 256, "Invalid compaction block size");
+      }
+    }
   } catch (...) {
     api.unload(handle);
     throw;
@@ -110,7 +120,7 @@ photon_id Invocation::map(const char *source) const {
 }
 
 photon_id Invocation::run(const Module &module, float *milliseconds) const {
-  require(!module.reduction, "Expected map module");
+  require(module.kind == Module::Kind::Map, "Expected map module");
   require(inputs.size() == module.arity, "Kernel input count mismatch");
   auto blocks = (count + module.threads - 1) / module.threads;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
@@ -149,7 +159,7 @@ constexpr photon_id reduction_blocks = 1024;
 constexpr photon_id single_block_items = 8;
 
 photon_id reduce(Context &context, const Module &module, Buffer &input) {
-  require(module.reduction, "Expected reduction module");
+  require(module.kind == Module::Kind::Reduction, "Expected reduction module");
   require(input.initialized && input.count,
           "Expected initialized nonempty input");
   std::vector<std::unique_ptr<Buffer>> passes;
@@ -173,5 +183,55 @@ photon_id reduce(Context &context, const Module &module, Buffer &input) {
   check(driver().sync());
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
+}
+
+// Stable stream compaction. Each block owns a tile of 2,048 elements. The
+// first kernel counts kept elements per tile and a single block turns the
+// counts into exclusive offsets plus a total. The host reads the total to
+// size the output exactly, then the scatter kernel writes kept elements in
+// input order.
+constexpr photon_id compaction_tile = 2048;
+
+photon_id compact(Context &context, const Module &module, Buffer &values,
+                  Buffer &mask) {
+  require(module.kind == Module::Kind::Compaction,
+          "Expected compaction module");
+  require(values.initialized && mask.initialized,
+          "Expected initialized inputs");
+  require(values.count == mask.count, "Input lengths differ");
+  auto count = values.count;
+  if (!count) {
+    auto empty = std::make_unique<Buffer>(0, context.width);
+    return context.buffers.store(std::move(empty));
+  }
+  auto blocks = (count + compaction_tile - 1) / compaction_tile;
+  require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
+          "Compaction grid too large");
+  auto offsets = context.workspace(blocks + 1);
+  const auto &api = driver();
+  {
+    void *args[] = {&mask.ptr, &offsets, &count};
+    check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
+                     module.threads, 1, 1, 0, nullptr, args, nullptr));
+  }
+  {
+    void *args[] = {&offsets, &blocks};
+    check(api.launch(module.scan, 1, 1, 1, module.threads, 1, 1, 0, nullptr,
+                     args, nullptr));
+  }
+  photon_id total = 0;
+  check(api.download(&total, offsets + blocks * sizeof(photon_id),
+                     sizeof(total)));
+  require(total <= count, "Invalid compaction count");
+  auto result = std::make_unique<Buffer>(total, context.width);
+  if (total) {
+    void *args[] = {&values.ptr, &mask.ptr, &offsets, &result->ptr,
+                    &count};
+    check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
+                     module.threads, 1, 1, 0, nullptr, args, nullptr));
+    check(api.sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
 }
 } // namespace photon

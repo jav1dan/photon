@@ -16,4 +16,6 @@ public:
   photon_id map(const char *source) const;
 };
 photon_id reduce(Context &context, const Module &module, Buffer &input);
+photon_id compact(Context &context, const Module &module, Buffer &values,
+                  Buffer &mask);
 } // namespace photon

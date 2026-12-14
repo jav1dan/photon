@@ -10,6 +10,7 @@ use Photon\Compiler\Timings;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Exception\BufferException;
+use Photon\Codegen\Cuda\Builtin;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
@@ -33,6 +34,26 @@ final class CompileTest extends TestCase
                 }
             }
             self::assertCount(6, array_unique($keys));
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
+    public function testCompactionCompilesThreeEntriesPerPrecision(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        try {
+            foreach (FloatType::cases() as $type) {
+                $program = (new NativeBridge(cache: $cache, type: $type))->compile(Builtin::Compaction, 'compute_86');
+                $entry = $type === FloatType::Float32 ? 'photon_compact_f32' : 'photon_compact';
+                foreach (['', '_scan', '_scatter'] as $suffix) {
+                    self::assertStringContainsString(".entry {$entry}{$suffix}(", $program->ptx);
+                }
+                self::assertStringContainsString('vote.sync.ballot', $program->ptx);
+            }
         } finally {
             $cache->clear();
             unlink("$dir/.photon.lock");

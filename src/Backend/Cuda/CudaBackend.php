@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
+use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Runtime\Reduction;
 use Photon\Exception\BufferException;
 use Photon\Backend\Resources;
@@ -18,7 +20,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, ReductionBackend
+final class CudaBackend implements Backend, ReductionBackend, CompactionBackend
 {
     /** @var Resources<int, \Closure(string): int> */
     private readonly Resources $resources;
@@ -79,7 +81,11 @@ final class CudaBackend implements Backend, ReductionBackend
         $resolve = static function (string $layout) use ($bridge, $kernel, &$modules): int {
             return $modules[$layout] ??= $bridge->load($kernel, $layout);
         };
-        return $this->resources->kernel($kernel->arity, $resolve);
+        return $this->resources->kernel(
+            $kernel->arity,
+            $resolve,
+            predicate: $kernel->ir->returnType === ScalarType::Boolean,
+        );
     }
 
     public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
@@ -129,6 +135,19 @@ final class CudaBackend implements Backend, ReductionBackend
             return $this->allocate(1);
         }
         return $this->buffer($this->bridge->reduce($operation, $id), 1);
+    }
+
+    public function compact(Buffer $values, Buffer $mask): Buffer
+    {
+        [$data, $flags] = $this->resources->pair($values, $mask);
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Compaction requires floating-point buffers');
+        }
+        if ($values->count() === 0) {
+            return $this->allocate(0);
+        }
+        [$id, $length] = $this->bridge->compact($data, $flags);
+        return $this->buffer($id, $length);
     }
 
     public function synchronize(): void

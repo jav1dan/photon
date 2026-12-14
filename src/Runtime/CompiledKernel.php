@@ -15,6 +15,8 @@ final class CompiledKernel
     public function __construct(
         public readonly int $arity,
         private ?\Closure $free,
+        /** True when the kernel returns bool and can drive filter(). */
+        public readonly bool $predicate = false,
     ) {
     }
 

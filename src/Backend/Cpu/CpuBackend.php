@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Photon\Backend\Cpu;
 
 use Photon\Backend\Contracts\Backend;
+use Photon\Backend\Contracts\CompactionBackend;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Backend\Resources;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
@@ -13,7 +15,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CpuBackend implements Backend
+final class CpuBackend implements Backend, CompactionBackend
 {
     /** @var Resources<string, \Closure(float...): (float|bool)> */
     private readonly Resources $resources;
@@ -64,7 +66,11 @@ final class CpuBackend implements Backend
         }
         /** @var \Closure(float...): (float|bool) $call */
         $call = \Closure::fromCallable($function);
-        return $this->resources->kernel($kernel->arity, $call);
+        return $this->resources->kernel(
+            $kernel->arity,
+            $call,
+            predicate: $kernel->ir->returnType === ScalarType::Boolean,
+        );
     }
 
     public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
@@ -96,6 +102,22 @@ final class CpuBackend implements Backend
             }
         } catch (\ArithmeticError | \ValueError $error) {
             throw new KernelExecutionException($error->getMessage(), 0, $error);
+        }
+        return $this->uploadBinary($result);
+    }
+
+    public function compact(Buffer $values, Buffer $mask): Buffer
+    {
+        [$data, $flags] = $this->resources->pair($values, $mask);
+        $result = '';
+        foreach (str_split($flags, 8) as $index => $flag) {
+            /** @var array{1: float} $value */
+            $value = unpack('e', $flag);
+            // Both zeros drop the element. NaN compares unequal to zero and
+            // keeps it, matching the CUDA bit test.
+            if ($value[1] != 0.0 || is_nan($value[1])) {
+                $result .= substr($data, $index * 8, 8);
+            }
         }
         return $this->uploadBinary($result);
     }

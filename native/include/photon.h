@@ -54,6 +54,12 @@ int photon_reduction_load(photon_context *ctx, const char *ptx,
                           photon_id *module);
 int photon_reduce(photon_context *ctx, photon_id module, photon_id input,
                   photon_id *out);
+/* Compaction keeps values whose mask element is nonzero, including NaN, in
+ * input order. Both inputs have equal lengths. The output may be empty. */
+int photon_compaction_load(photon_context *ctx, const char *ptx,
+                           photon_id *module);
+int photon_compact(photon_context *ctx, photon_id module, photon_id values,
+                   photon_id mask, photon_id *out, photon_id *count);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);

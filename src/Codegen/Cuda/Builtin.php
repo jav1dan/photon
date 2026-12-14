@@ -1,0 +1,11 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Photon\Codegen\Cuda;
+
+/** @internal Fixed CUDA programs that do not come from a PHP kernel. */
+enum Builtin
+{
+    case Compaction;
+}

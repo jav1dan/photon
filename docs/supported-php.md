@@ -2,8 +2,8 @@
 
 Declare a named function in a trusted local file with one argument-free
 `#[Photon\Attributes\Kernel]` marker, plain required float parameters,
-a float or bool return type and one final return. `map()` stores a bool
-result as 1.0 or 0.0.
+a float or bool return type and one final return. A bool kernel is a
+predicate for `filter()`. `map()` stores its result as 1.0 or 0.0.
 
 ```php
 #[\Photon\Attributes\Kernel]

@@ -169,6 +169,30 @@ echo $total->toArray()[0]; // 12
 An empty sum returns zero. Minimum and maximum require a nonempty input.
 See [reduction semantics](docs/009-reduce.md) for rounding and NaN behavior.
 
+### Filter and compaction (unreleased)
+
+Rebuild the native library and run [filter.php](examples/filter.php).
+A kernel that returns `bool` is a predicate. `filter()` passes each value
+first, followed by any scalars or equal-length buffers. It keeps the
+values for which the predicate returns true, in input order.
+
+```php
+#[Kernel]
+function between(float $x, float $low, float $high): bool
+{
+    return $x >= $low && $x <= $high;
+}
+
+$values = $runtime->upload([3.0, -2.0, 7.0, 4.0]);
+print_r($runtime->filter('between', $values, 0.0, 5.0)->toArray()); // [3.0, 4.0]
+```
+
+`map()` on a predicate returns 1.0 or 0.0 per index. `compact($values, $mask)`
+keeps values whose mask element is nonzero, and NaN counts as nonzero.
+Both run on CUDA in either precision and on the CPU backend. The result
+length is known only after the GPU counts the kept elements. See
+[compaction](docs/010-filter.md).
+
 ### Signed integer buffers (unreleased)
 
 Use a dedicated CUDA backend to store and transfer signed integers.
