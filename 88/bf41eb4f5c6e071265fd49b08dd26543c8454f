@@ -1,0 +1,35 @@
+README.md
+  s_b78d39dcf8f6bf::t_d89f3dd049fa0d 193
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_5dd8c9f715fe8c 25-26
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_2b074149bf11aa 5-6
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_0c5a247e81e1a9 18,65,76,94-95
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_8b0b9fe6d03e3f 13,51
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_ec7545eb8ebcae 27-28,36-46
+tests/Fixtures/functions.php
+  s_b78d39dcf8f6bf::t_048b4352c2b892 112-145
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_f830cded186b99 31-36
+tests/Unit/LoweringTest.php
+  s_b78d39dcf8f6bf::t_62ff7e363b62da 106-128
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "88bf41eb4f5c6e071265fd49b08dd26543c8454f",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
