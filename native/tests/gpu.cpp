@@ -95,6 +95,18 @@ void exercise(const std::string &source) {
   CHECK(photon_filter_load(ctx, "not ptx", "sb", &result) ==
         PHOTON_INVALID_ARGUMENT);
   CHECK(!result);
+  CHECK(photon_map_reduce(ctx, module, inputs, 2, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_map_reduce(ctx, module, nullptr, 2, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result);
+  CHECK(photon_map_reduce_load(ctx, "not ptx", "", &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_map_reduce_load(ctx, "not ptx", "ss", &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_map_reduce_load(ctx, nullptr, "", &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result);
   const Values expected{5, 13, 17};
   for (int i = 0; i < 2; ++i) {
     float milliseconds = -1;

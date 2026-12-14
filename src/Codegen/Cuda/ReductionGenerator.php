@@ -14,16 +14,63 @@ final class ReductionGenerator
 
     public function generate(Reduction $operation, FloatType $type): string
     {
+        $scalar = $type === FloatType::Float32 ? 'float' : 'double';
+        $entry = $type === FloatType::Float32 ? 'photon_reduce_f32' : 'photon_reduce';
+        return self::isnan($type) . self::kernel($operation, $type, $entry, "const $scalar* input", '', 'input[%s]');
+    }
+
+    /**
+     * Fused map-reduce kernels. The first pass evaluates the map for each
+     * index with $value, a sprintf format that receives the index variable,
+     * and may report a division by zero through the status word. The _fold
+     * entry reduces the partial results like the plain reduction.
+     */
+    public static function fused(
+        Reduction $operation,
+        FloatType $type,
+        string $entry,
+        string $inputs,
+        string $value,
+    ): string {
+        $scalar = $type === FloatType::Float32 ? 'float' : 'double';
+        return self::isnan($type)
+            . self::kernel($operation, $type, $entry, $inputs, ', int* status', $value)
+            . self::kernel($operation, $type, "{$entry}_fold", "const $scalar* input", '', 'input[%s]');
+    }
+
+    private static function isnan(FloatType $type): string
+    {
         $single = $type === FloatType::Float32;
         $scalar = $single ? 'float' : 'double';
-        $entry = $single ? 'photon_reduce_f32' : 'photon_reduce';
-        $suffix = $single ? 'f' : '';
         // Integer NaN tests keep the per-element loop off the FP64 units,
         // which run at a small fraction of FP32 speed on consumer GPUs.
         $cast = $single ? '__float_as_uint' : '__double_as_longlong';
         $magnitude = $single ? '0x7fffffffu' : '0x7fffffffffffffffull';
         $infinity = $single ? '0x7f800000u' : '0x7ff0000000000000ull';
+        return <<<CUDA
+        __device__ __forceinline__ bool photon_isnan($scalar x)
+        {
+            return ($cast(x) & $magnitude) > $infinity;
+        }
+
+
+        CUDA;
+    }
+
+    private static function kernel(
+        Reduction $operation,
+        FloatType $type,
+        string $entry,
+        string $inputs,
+        string $trailing,
+        string $load,
+    ): string {
+        $single = $type === FloatType::Float32;
+        $scalar = $single ? 'float' : 'double';
+        $suffix = $single ? 'f' : '';
         $quiet = $single ? '__uint_as_float(0x7fc00000u)' : '__longlong_as_double(0x7ff8000000000000ll)';
+        $first = sprintf($load, 'i');
+        $next = sprintf($load, 'j');
         $combine = match ($operation) {
             Reduction::Sum => 'a + b',
             Reduction::Min => "photon_isnan(a) || photon_isnan(b) ? a + b : fmin{$suffix}(a, b)",
@@ -40,13 +87,8 @@ final class ReductionGenerator
         };
 
         return <<<CUDA
-        __device__ __forceinline__ bool photon_isnan($scalar x)
-        {
-            return ($cast(x) & $magnitude) > $infinity;
-        }
-
         extern "C" __global__ void {$entry}(
-            const $scalar* input, $scalar* output, unsigned long long n)
+            $inputs, $scalar* output, unsigned long long n$trailing)
         {
             __shared__ $scalar values[256];
             unsigned int lane = threadIdx.x;
@@ -54,10 +96,10 @@ final class ReductionGenerator
             unsigned long long stride = (unsigned long long)gridDim.x * blockDim.x;
             $scalar a = 0;
             if (i < n) {
-                a = input[i];
+                a = $first;
                 bool seen = photon_isnan(a);
                 for (unsigned long long j = i + stride; j < n; j += stride) {
-                    $scalar b = input[j];
+                    $scalar b = $next;
                     $leaf
                 }
                 $finish

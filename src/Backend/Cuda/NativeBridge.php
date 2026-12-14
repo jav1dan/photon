@@ -160,6 +160,7 @@ final class NativeBridge
         ?string $target = null,
         string $layout = '',
         bool $filter = false,
+        ?Reduction $fused = null,
     ): Program {
         if ($this->type instanceof IntegerType) {
             throw new BufferException('Integer buffers cannot run floating-point kernels');
@@ -173,13 +174,15 @@ final class NativeBridge
             throw new PhotonException('Expected an architecture such as compute_86');
         }
         $filter = $filter && $kernel instanceof KernelFunction;
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter): Program {
+        $fused = $kernel instanceof KernelFunction && !$filter ? $fused : null;
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused);
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused): Program {
             $this->timings?->begin();
             $source = match (true) {
                 $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $type),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate($type),
                 $filter => $this->generator->filter($kernel, $type, $layout),
+                $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout),
                 default => $this->generator->generate($kernel, $type, $layout),
             };
             $this->timings?->end('codegen');
@@ -223,6 +226,29 @@ final class NativeBridge
         $count = $this->api->new('photon_id[1]');
         $this->check($this->api->photon_filter($this->context, $module, $this->slots($handles), $arity, $out, $count));
         return [$this->id($out), $this->id($count)];
+    }
+
+    /** Load the fused map-reduce variant of a kernel for one argument layout. */
+    public function loadMapReduce(KernelDefinition $kernel, Reduction $operation, string $layout = ''): int
+    {
+        $program = $this->compile($kernel->ir, layout: $layout, fused: $operation);
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->timings?->begin();
+            $this->check($this->api->photon_map_reduce_load($this->context, $program->ptx, $layout, $module));
+            $this->timings?->end('module');
+            $this->modules[$key] = $this->id($module);
+        }
+        return $this->modules[$key];
+    }
+
+    /** @param list<int|float> $handles */
+    public function mapReduce(int $module, array $handles): int
+    {
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_map_reduce($this->context, $module, $this->slots($handles), count($handles), $out));
+        return $this->id($out);
     }
 
     public function load(KernelDefinition $kernel, string $layout = ''): int

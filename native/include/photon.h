@@ -72,6 +72,15 @@ int photon_filter_load(photon_context *ctx, const char *ptx,
 int photon_filter(photon_context *ctx, photon_id module,
                   const photon_id *inputs, unsigned int arity, photon_id *out,
                   photon_id *count);
+/* Fused map-reduce: the PTX evaluates a kernel in its first reduction pass
+ * and stores no map results. Layout follows photon_module_load_layout.
+ * Inputs follow photon_kernel_launch and must be nonempty. The output is a
+ * new one-element buffer. */
+int photon_map_reduce_load(photon_context *ctx, const char *ptx,
+                           const char *layout, photon_id *module);
+int photon_map_reduce(photon_context *ctx, photon_id module,
+                      const photon_id *inputs, unsigned int arity,
+                      photon_id *out);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);

@@ -26,6 +26,7 @@ final readonly class KernelKey
         FloatType $type = FloatType::Float64,
         string $layout = '',
         bool $filter = false,
+        ?Reduction $fused = null,
     ) {
         $metadata = [
             'compiler' => '0.2.0',
@@ -36,6 +37,8 @@ final readonly class KernelKey
                 $kernel instanceof Builtin => 'compaction-' . CompactionGenerator::VERSION,
                 // Fused filters embed map statements in compaction kernels.
                 $filter => 'filter-2-' . CompactionGenerator::VERSION,
+                // Fused map-reduce embeds map statements in reduction kernels.
+                $fused !== null => 'map-reduce-' . strtolower($fused->name) . '-2-' . ReductionGenerator::VERSION,
                 default => '2',
             },
             'precision' => $type->name,

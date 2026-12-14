@@ -175,6 +175,20 @@ $total = $runtime->reduce(\Photon\Runtime\Reduction::Sum, $values);
 echo $total->toArray()[0]; // 12
 ```
 
+`mapReduce()` reduces the results of a kernel without storing them, as in
+this dot product. A bool kernel contributes 1.0 or 0.0, so `Sum` counts
+matches.
+
+```php
+#[Kernel]
+function product(float $x, float $y): float
+{
+    return $x * $y;
+}
+
+$dot = $runtime->mapReduce(\Photon\Runtime\Reduction::Sum, 'product', $x, $y);
+```
+
 An empty sum returns zero. Minimum and maximum require a nonempty input.
 See [reduction semantics](docs/009-reduce.md) for rounding and NaN behavior.
 

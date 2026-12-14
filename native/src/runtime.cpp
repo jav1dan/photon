@@ -242,6 +242,39 @@ int photon_filter(photon_context *token, photon_id module,
   });
 }
 
+int photon_map_reduce_load(photon_context *token, const char *ptx,
+                           const char *layout, photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(ptx && *ptx, "Missing map-reduction PTX");
+    require(layout, "Missing argument layout");
+    std::string kinds(layout);
+    check_layout(kinds);
+    std::string entry =
+        ctx.width == 4 ? "photon_map_reduce_f32" : "photon_map_reduce";
+    if (!kinds.empty())
+      entry += "_" + kinds;
+    std::string text(ptx);
+    for (auto name : {entry, entry + "_fold"})
+      require(text.find(".entry " + name + "(") != std::string::npos,
+              "Expected map-reduction PTX");
+    require(text.find(".version ") != std::string::npos,
+            "Expected map-reduction PTX");
+    *module = ctx.modules.store(std::make_unique<Module>(
+        text, ctx.device, entry.c_str(), kinds, Module::Kind::MapReduction));
+  });
+}
+
+int photon_map_reduce(photon_context *token, photon_id module,
+                      const photon_id *inputs, unsigned arity, photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    require(inputs && arity && arity <= max_inputs, "Invalid CUDA input count");
+    auto &kernel = ctx.modules.get(module);
+    *out = Invocation(ctx, inputs, arity, kernel.layout).reduce(kernel);
+  });
+}
+
 int photon_module_load_ptx(photon_context *token, const char *ptx,
                            photon_id *module) {
   return photon_module_load_layout(token, ptx, "", module);

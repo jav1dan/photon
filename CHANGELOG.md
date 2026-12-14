@@ -9,6 +9,14 @@
   max, is_nan, is_finite and is_infinite. On the RTX 3060, rounding, fmod,
   fdiv, the angle conversions, min, max and the predicates match PHP bit for
   bit. The other functions stay within a few units in the last place.
+- `Runtime::mapReduce()` reduces kernel results. On CUDA, the first reduction
+  pass evaluates the kernel, so no map result is stored, and the result is
+  bit-identical to reducing the map output. On the RTX 3060 a Float64 dot
+  product of 50 million elements takes 2.4 ms instead of 5.4 ms. A Float32
+  `norm` takes 1.3 ms instead of 2.5 ms. Kernels that are bound by FP64
+  arithmetic gain less: Float64 `norm` drops from 9.1 to 7.6 ms. The native
+  library gains `photon_map_reduce_load` and `photon_map_reduce`. Rebuild
+  `libphoton.so`.
 
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 

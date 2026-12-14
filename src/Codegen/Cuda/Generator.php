@@ -8,6 +8,7 @@ use Photon\Memory\FloatType;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\CompilationException;
+use Photon\Runtime\Reduction;
 
 final class Generator
 {
@@ -86,6 +87,45 @@ final class Generator
             $this->scalar($type),
             $parameters,
             "photon_predicate($arguments, i, status)",
+        );
+    }
+
+    /**
+     * Fuse a kernel into a reduction. The kernel becomes a device function that
+     * the first reduction pass evaluates for each index, so no map result is
+     * written. Bool kernels contribute 1.0 or 0.0, as maps store them.
+     */
+    public function mapReduce(
+        KernelFunction $kernel,
+        Reduction $operation,
+        FloatType $type = FloatType::Float64,
+        string $layout = '',
+    ): string {
+        // The first pass adds output, length and status slots, as maps do.
+        [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'return %s;');
+        $entry = self::entry($type === FloatType::Float32 ? 'photon_map_reduce_f32' : 'photon_map_reduce', $layout);
+        $parameters = implode(",\n    ", $signature);
+        $arguments = implode(', ', array_map(static fn (int $k): string => "input$k", array_keys($signature)));
+        $scalar = $this->scalar($type);
+        $value = <<<CUDA
+        $helpers
+        static __device__ __forceinline__ $scalar photon_value(
+            $parameters,
+            unsigned long long i,
+            int* status)
+        {
+        $declarations
+        $body
+        }
+
+
+        CUDA;
+        return $value . ReductionGenerator::fused(
+            $operation,
+            $type,
+            $entry,
+            implode(', ', $signature),
+            "photon_value($arguments, %s, status)",
         );
     }
 

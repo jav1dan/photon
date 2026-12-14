@@ -24,6 +24,12 @@ final class CpuRuntimeTest extends TestCase
     public function testUnsupportedReductionFailsExplicitly(): void
     {
         $input = $this->runtime->upload([1.0]);
+        try {
+            $this->runtime->mapReduce(Reduction::Sum, 'First\single', $input);
+            self::fail('The CPU backend has no reductions');
+        } catch (KernelExecutionException $error) {
+            self::assertStringContainsString('does not support reductions', $error->getMessage());
+        }
         $this->expectException(KernelExecutionException::class);
         $this->runtime->reduce(Reduction::Sum, $input);
     }

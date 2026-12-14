@@ -53,13 +53,15 @@ class Module final {
   CUmodule handle = nullptr;
 
 public:
-  // Maps launch one generated entry. Reductions and compactions run fixed
-  // generated kernels that require 256-thread blocks.
-  enum class Kind { Map, Reduction, Compaction };
+  // Maps launch one generated entry. Reductions, compactions and fused
+  // map-reductions run generated kernels that require 256-thread blocks.
+  enum class Kind { Map, Reduction, Compaction, MapReduction };
   CUfunction kernel = nullptr;
   // Compaction only: block offset scan and stable scatter entries.
   CUfunction scan = nullptr;
   CUfunction scatter = nullptr;
+  // Fused map-reduction only: plain reduction of the partial results.
+  CUfunction fold = nullptr;
   const std::string layout;
   const Kind kind;
   unsigned arity = 0;

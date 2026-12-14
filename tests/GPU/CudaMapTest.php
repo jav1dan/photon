@@ -239,6 +239,76 @@ final class CudaMapTest extends TestCase
         $integers->compact($integers->allocate(1), $integers->allocate(1));
     }
 
+    public function testMapReduceMatchesReducingTheMap(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $norm = $runtime->compile('Second\norm');
+            foreach ([1, 255, 2048, 2049, 262145, 600001] as $length) {
+                $x = $runtime->upload(self::sample($length, $length));
+                $y = $runtime->upload(self::sample($length, $length + 1));
+                foreach (Reduction::cases() as $operation) {
+                    $map = $runtime->map($norm, $x, $y);
+                    $expected = $runtime->reduce($operation, $map)->toBinary();
+                    $map->release();
+                    $fused = $runtime->mapReduce($operation, $norm, $x, $y);
+                    self::assertSame($type, $fused->type);
+                    self::assertSame(1, $fused->count());
+                    // The same grid combines values in the same order.
+                    self::assertSame(bin2hex($expected), bin2hex($fused->toBinary()), "$operation->name of $length");
+                }
+                // Scalar layouts load their own fused module.
+                $scaled = $runtime->map('First\add', $x, 0.5);
+                self::assertSame(
+                    $runtime->reduce(Reduction::Max, $scaled)->toBinary(),
+                    $runtime->mapReduce(Reduction::Max, 'First\add', $x, 0.5)->toBinary(),
+                );
+            }
+            // Bool kernels contribute 1.0 or 0.0, so Sum counts matches.
+            $values = $runtime->upload([3.0, -1.0, 7.5, NAN, 2.0, 9.0]);
+            self::assertSame([3.0], $runtime->mapReduce(Reduction::Sum, 'Predicate\above', $values, 2.0)->toArray());
+            self::assertSame([1.0], $runtime->mapReduce(Reduction::Sum, 'Predicate\special', $values)->toArray());
+            self::assertSame([0.0], $runtime->mapReduce(Reduction::Min, 'Predicate\above', $values, 2.0)->toArray());
+            // NaN from the kernel and from the input reach every reduction.
+            foreach (Reduction::cases() as $operation) {
+                self::assertNan($runtime->mapReduce($operation, 'First\single', $values)->toArray()[0]);
+            }
+        }
+    }
+
+    public function testMapReduceErrors(): void
+    {
+        $runtime = $this->runtime();
+        $empty = $runtime->allocate(0);
+        self::assertSame([0.0], $runtime->mapReduce(Reduction::Sum, 'Second\norm', $empty, $empty)->toArray());
+        foreach ([Reduction::Min, Reduction::Max] as $operation) {
+            try {
+                $runtime->mapReduce($operation, 'Second\norm', $empty, $empty);
+                self::fail('Empty extrema must fail');
+            } catch (BufferException $error) {
+                self::assertStringContainsString('nonempty', $error->getMessage());
+            }
+        }
+        $x = $runtime->upload(array_fill(0, 5000, 1.0));
+        $y = $runtime->upload(array_values(array_replace(array_fill(0, 5000, 2.0), [4321 => 0.0])));
+        try {
+            $runtime->mapReduce(Reduction::Sum, 'Second\divide', $x, $y);
+            self::fail('Division by zero must fail');
+        } catch (KernelExecutionException $error) {
+            self::assertStringContainsString('Division by zero', $error->getMessage());
+        }
+        // The status word is cleared before the next launch.
+        self::assertSame([2500.0], $runtime->mapReduce(Reduction::Sum, 'Second\divide', $x, 2.0)->toArray());
+        try {
+            $runtime->mapReduce(Reduction::Sum, 'Second\norm', $x, $runtime->allocate(3));
+            self::fail('Lengths must match');
+        } catch (BufferException $error) {
+            self::assertStringContainsString('lengths differ', $error->getMessage());
+        }
+        $this->expectException(BufferException::class);
+        $runtime->mapReduce(Reduction::Sum, 'Second\norm', $x, $this->runtime()->allocate(5000));
+    }
+
     public function testEmptyReduction(): void
     {
         $runtime = $this->runtime();

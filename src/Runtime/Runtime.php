@@ -8,6 +8,7 @@ use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\FilterBackend;
+use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
@@ -57,6 +58,28 @@ final readonly class Runtime
             throw new KernelExecutionException('Backend does not support reductions');
         }
         return $this->backend->reduce($operation, $input);
+    }
+
+    /**
+     * Reduce the results of a kernel into a one-element buffer. Backends that
+     * fuse the kernel into the reduction store no intermediate map result.
+     * Bool kernels contribute 1.0 or 0.0, so Sum counts matching elements.
+     */
+    public function mapReduce(Reduction $operation, string|CompiledKernel $function, Buffer|float ...$inputs): Buffer
+    {
+        $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
+        if ($this->backend instanceof MapReductionBackend) {
+            return $this->backend->mapReduce($operation, $kernel, ...array_values($inputs));
+        }
+        if (!$this->backend instanceof ReductionBackend) {
+            throw new KernelExecutionException('Backend does not support reductions');
+        }
+        $values = $this->backend->execute($kernel, ...array_values($inputs));
+        try {
+            return $this->backend->reduce($operation, $values);
+        } finally {
+            $values->release();
+        }
     }
 
     /** Keep values whose mask element is nonzero or NaN, in input order. */

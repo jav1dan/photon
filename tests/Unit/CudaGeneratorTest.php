@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Photon\Codegen\Cuda\Generator;
+use Photon\Codegen\Cuda\ReductionGenerator;
+use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
 use Photon\Compiler\IR;
 use Photon\Compiler\Lowering\Compiler;
@@ -50,6 +52,30 @@ final class CudaGeneratorTest extends TestCase
         $single = $generator->filter($compiler->compile('Predicate\\above'), FloatType::Float32);
         self::assertStringContainsString('void photon_filter_f32(', $single);
         self::assertStringContainsString('const float* input0', $single);
+    }
+
+    public function testMapReduceEmbedsTheKernel(): void
+    {
+        $compiler = new Compiler();
+        $generator = new Generator();
+        $source = $generator->mapReduce($compiler->compile('Second\\divide'), Reduction::Max, layout: 'bs');
+        self::assertStringContainsString('static __device__ __forceinline__ double photon_value(', $source);
+        self::assertStringContainsString('return photon_div(v0, v1, status);', $source);
+        self::assertStringContainsString("void photon_map_reduce_bs(\n    const double* input0, unsigned long long input1, double* output, unsigned long long n, int* status)", $source);
+        self::assertStringContainsString('a = photon_value(input0, input1, i, status);', $source);
+        self::assertStringContainsString('double b = photon_value(input0, input1, j, status);', $source);
+        self::assertStringContainsString("void photon_map_reduce_bs_fold(\n    const double* input, double* output, unsigned long long n)", $source);
+        self::assertStringContainsString('fmax(a, b)', $source);
+        self::assertStringNotContainsString('out[i] =', $source);
+        $single = $generator->mapReduce($compiler->compile('Predicate\\above'), Reduction::Sum, FloatType::Float32);
+        self::assertStringContainsString('static __device__ __forceinline__ float photon_value(', $single);
+        self::assertStringContainsString('return (v0 > v1);', $single);
+        self::assertStringContainsString('void photon_map_reduce_f32(', $single);
+        self::assertStringContainsString('void photon_map_reduce_f32_fold(', $single);
+        // The fold pass is the plain reduction under another entry name.
+        $plain = (new ReductionGenerator())->generate(Reduction::Sum, FloatType::Float32);
+        $kernel = substr($plain, (int) strpos($plain, 'extern "C"'));
+        self::assertStringContainsString(str_replace('photon_reduce_f32(', 'photon_map_reduce_f32_fold(', $kernel), $single);
     }
 
     public function testFilterRejectsFloatKernelsAndScalarValues(): void

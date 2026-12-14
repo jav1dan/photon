@@ -6,7 +6,7 @@ namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\FilterBackend;
-use Photon\Backend\Contracts\ReductionBackend;
+use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Runtime\Reduction;
 use Photon\Exception\BufferException;
@@ -20,9 +20,9 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, ReductionBackend, FilterBackend
+final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
 {
-    /** @var Resources<int, \Closure(string, bool): int> */
+    /** @var Resources<int, \Closure(string, Reduction|bool): int> */
     private readonly Resources $resources;
     private readonly NativeBridge $bridge;
 
@@ -78,11 +78,15 @@ final class CudaBackend implements Backend, ReductionBackend, FilterBackend
     {
         $bridge = $this->bridge;
         $modules = ['map:' => $bridge->load($kernel)];
-        // Fused filter modules load on first use, per argument layout.
-        $resolve = static function (string $layout, bool $filter) use ($bridge, $kernel, &$modules): int {
-            return $modules[($filter ? 'filter:' : 'map:') . $layout] ??= $filter
-                ? $bridge->loadFilter($kernel, $layout)
-                : $bridge->load($kernel, $layout);
+        // Fused filter and map-reduce modules load on first use, per argument
+        // layout. The mode is true for a filter and a Reduction for map-reduce.
+        $resolve = static function (string $layout, Reduction|bool $mode) use ($bridge, $kernel, &$modules): int {
+            return match (true) {
+                $mode instanceof Reduction => $modules[strtolower($mode->name) . ":$layout"]
+                    ??= $bridge->loadMapReduce($kernel, $mode, $layout),
+                $mode => $modules["filter:$layout"] ??= $bridge->loadFilter($kernel, $layout),
+                default => $modules["map:$layout"] ??= $bridge->load($kernel, $layout),
+            };
         };
         return $this->resources->kernel(
             $kernel->arity,
@@ -157,6 +161,27 @@ final class CudaBackend implements Backend, ReductionBackend, FilterBackend
             return $this->allocate(1);
         }
         return $this->buffer($this->bridge->reduce($operation, $id), 1);
+    }
+
+    public function mapReduce(Reduction $operation, CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
+    {
+        $result = $this->resources->execute(
+            $this,
+            $kernel,
+            array_values($inputs),
+            function (\Closure $resolve, array $handles) use ($operation): Buffer {
+                return $this->buffer($this->bridge->mapReduce($resolve(self::layout($handles), $operation), $handles), 1);
+            },
+        );
+        // Empty inputs skip the launch and return an empty buffer.
+        if ($result->count() === 0) {
+            $result->release();
+            if ($operation !== Reduction::Sum) {
+                throw new BufferException('Minimum and maximum require a nonempty buffer');
+            }
+            return $this->allocate(1);
+        }
+        return $result;
     }
 
     public function compact(Buffer $values, Buffer $mask): Buffer

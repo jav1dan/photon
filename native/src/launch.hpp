@@ -15,6 +15,7 @@ public:
   photon_id run(const Module &module, float *milliseconds = nullptr) const;
   photon_id map(const char *source) const;
   photon_id compact(const Module &module) const;
+  photon_id reduce(const Module &module) const;
 };
 photon_id reduce(Context &context, const Module &module, Buffer &input);
 } // namespace photon

@@ -53,6 +53,20 @@ final class KernelCacheTest extends TestCase
         self::assertNotSame($sum->hash, $compaction->hash);
     }
 
+    public function testFusedMapReduceKeysTrackTheOperation(): void
+    {
+        $ir = $this->key()->metadata['function'];
+        $file = "$this->dir/kernel.php";
+        $function = (new Compiler())->compileFile($file, 'example');
+        $sum = new KernelKey($function, 'compute_86', '13.5', fused: Reduction::Sum);
+        $max = new KernelKey($function, 'compute_86', '13.5', fused: Reduction::Max);
+        self::assertSame('map-reduce-sum-2-' . ReductionGenerator::VERSION, $sum->metadata['generator']);
+        self::assertSame($ir, $sum->metadata['function']);
+        self::assertNotSame($sum->hash, $max->hash);
+        self::assertNotSame($sum->hash, $this->key()->hash);
+        self::assertNotSame($sum->hash, (new KernelKey($function, 'compute_86', '13.5', filter: true))->hash);
+    }
+
     public function testMinMaxKeysTrackThePhpVersion(): void
     {
         self::assertArrayNotHasKey('minmax', $this->key('pi()')->metadata);

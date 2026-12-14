@@ -72,6 +72,12 @@ Module::Module(const std::string &ptx, const photon_device &device,
         require(limit >= 256, "Invalid compaction block size");
       }
     }
+    if (kind == Kind::MapReduction) {
+      check(api.function(&fold, handle, (std::string(entry) + "_fold").c_str()));
+      check(api.function_attribute(
+          &limit, CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, fold));
+      require(limit >= 256, "Invalid reduction block size");
+    }
   } catch (...) {
     api.unload(handle);
     throw;
@@ -162,29 +168,86 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
 constexpr photon_id reduction_blocks = 1024;
 constexpr photon_id single_block_items = 8;
 
+namespace {
+photon_id reduction_grid(const Context &context, photon_id count,
+                         unsigned threads) {
+  auto blocks = count <= threads * single_block_items
+                    ? photon_id{1}
+                    : std::min((count + threads - 1) / threads,
+                               reduction_blocks);
+  require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
+          "Reduction grid too large");
+  return blocks;
+}
+
+using Passes = std::vector<std::unique_ptr<Buffer>>;
+
+// Adds a pass buffer. Earlier passes stay allocated until the caller has
+// synchronized, so the pool cannot hand them out while a kernel reads them.
+CUdeviceptr pass(Context &context, Passes &passes, photon_id blocks) {
+  return passes
+      .emplace_back(
+          std::make_unique<Buffer>(blocks, context.width, &context.pool))
+      ->ptr;
+}
+
+// Folds partial results with a plain reduction kernel until one remains.
+void fold(Context &context, CUfunction kernel, unsigned threads,
+          Passes &passes, CUdeviceptr source, photon_id count) {
+  while (count > 1) {
+    auto blocks = reduction_grid(context, count, threads);
+    auto result = pass(context, passes, blocks);
+    void *args[] = {&source, &result, &count};
+    check(driver().launch(kernel, static_cast<unsigned>(blocks), 1, 1, threads,
+                          1, 1, 0, nullptr, args, nullptr));
+    source = result;
+    count = blocks;
+  }
+}
+} // namespace
+
 photon_id reduce(Context &context, const Module &module, Buffer &input) {
   require(module.kind == Module::Kind::Reduction, "Expected reduction module");
   require(input.initialized && input.count,
           "Expected initialized nonempty input");
-  std::vector<std::unique_ptr<Buffer>> passes;
+  Passes passes;
   auto count = input.count;
   auto source = input.ptr;
-  do {
-    auto blocks = count <= module.threads * single_block_items
-                      ? photon_id{1}
-                      : std::min((count + module.threads - 1) / module.threads,
-                                 reduction_blocks);
-    require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
-            "Reduction grid too large");
-    auto &result = passes.emplace_back(
-        std::make_unique<Buffer>(blocks, context.width, &context.pool));
-    void *args[] = {&source, &result->ptr, &count};
-    check(driver().launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
-                          module.threads, 1, 1, 0, nullptr, args, nullptr));
-    source = result->ptr;
-    count = blocks;
-  } while (count > 1);
+  auto blocks = reduction_grid(context, count, module.threads);
+  auto result = pass(context, passes, blocks);
+  void *args[] = {&source, &result, &count};
+  check(driver().launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
+                        module.threads, 1, 1, 0, nullptr, args, nullptr));
+  fold(context, module.kernel, module.threads, passes, result, blocks);
   check(driver().sync());
+  passes.back()->initialized = true;
+  return context.buffers.store(std::move(passes.back()));
+}
+
+// The first pass uses the same grid as reduce, so a fused map-reduction
+// combines values in the same order as reducing the map result.
+photon_id Invocation::reduce(const Module &module) const {
+  require(module.kind == Module::Kind::MapReduction,
+          "Expected map-reduction module");
+  require(inputs.size() == module.arity, "Kernel input count mismatch");
+  require(count, "Expected nonempty input");
+  const auto &api = driver();
+  auto status = context.workspace(1);
+  check(api.clear(status, 0, 1));
+  Passes passes;
+  auto blocks = reduction_grid(context, count, module.threads);
+  auto result = pass(context, passes, blocks);
+  auto length = count;
+  auto args = inputs;
+  args.insert(args.end(), {&result, &length, &status});
+  check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
+                   module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
+  fold(context, module.fold, module.threads, passes, result, blocks);
+  check(api.sync());
+  int failure = 0;
+  check(api.download(&failure, status, sizeof failure));
+  if (failure)
+    throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
 }
