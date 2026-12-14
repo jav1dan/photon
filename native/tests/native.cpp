@@ -25,6 +25,7 @@ void test_abi() {
   CHECK(photon_module_load(ctx, id, &id) == PHOTON_INVALID_HANDLE);
   CHECK(photon_module_unload(ctx, id) == PHOTON_INVALID_HANDLE);
   CHECK(photon_kernel_launch(ctx, id, &id, 1, &id) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_buffer_zeros(ctx, 1, &id) == PHOTON_INVALID_HANDLE);
   CHECK(photon_buffer_alloc(ctx, 1, &id) == PHOTON_INVALID_HANDLE);
   CHECK(photon_buffer_upload(ctx, id, nullptr, 1) == PHOTON_INVALID_HANDLE);
   CHECK(photon_buffer_download(ctx, id, nullptr, 1) == PHOTON_INVALID_HANDLE);

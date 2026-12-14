@@ -134,6 +134,19 @@ int photon_buffer_alloc(photon_context *token, photon_id count,
   });
 }
 
+int photon_buffer_zeros(photon_context *token, photon_id count,
+                        photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    auto buffer = std::make_unique<Buffer>(count);
+    if (count)
+      check(driver().clear(buffer->ptr, 0,
+                           buffer->bytes() / sizeof(unsigned int)));
+    buffer->initialized = true;
+    *out = ctx.buffers.store(std::move(buffer));
+  });
+}
+
 int photon_buffer_upload(photon_context *token, photon_id buffer,
                          const char *bytes, photon_id count) {
   return active(token, [&](Context &ctx) {

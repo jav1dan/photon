@@ -51,8 +51,12 @@ void exercise(const std::string &source) {
                             &result) == PHOTON_INVALID_ARGUMENT);
   for (auto &input : inputs)
     CHECK(photon_buffer_alloc(ctx, 3, &input) == PHOTON_OK);
-  Values output{};
+  Values output{1, 2, 3};
   auto bytes = reinterpret_cast<char *>(output.data());
+  CHECK(photon_buffer_zeros(ctx, 3, &result) == PHOTON_OK);
+  CHECK(photon_buffer_download(ctx, result, bytes, 3) == PHOTON_OK);
+  CHECK(output == Values{});
+  CHECK(photon_buffer_free(ctx, result) == PHOTON_OK);
   CHECK(photon_buffer_download(ctx, inputs[0], bytes, 3) ==
         PHOTON_INVALID_ARGUMENT);
   CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) ==

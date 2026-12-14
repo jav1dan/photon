@@ -44,6 +44,8 @@ int photon_module_unload(photon_context *ctx, photon_id module);
 
 /* Allocation is uninitialized. Upload or download exactly count doubles. */
 int photon_buffer_alloc(photon_context *ctx, photon_id count, photon_id *out);
+/* Allocate and initialize entirely on the device. */
+int photon_buffer_zeros(photon_context *ctx, photon_id count, photon_id *out);
 int photon_buffer_upload(photon_context *ctx, photon_id buffer,
                          const char *bytes, photon_id count);
 int photon_buffer_download(photon_context *ctx, photon_id buffer, char *bytes,
