@@ -1,0 +1,43 @@
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_ae0408f1e81909 75-83
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_7ec5f03da25f1a 56-58,63-64
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_15e1ef637c64ab 75-80,171-208,213,216-221,227-254
+native/src/launch.hpp
+  s_b78d39dcf8f6bf::t_0f3f1f5f8218fc 18
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_52c85ecb67e13b 245-277
+src/Backend/Contracts/MapReductionBackend.php
+  s_b78d39dcf8f6bf::t_1098c11c4b6da9 1-20
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_96f8861843f1c6 9,23,25,81-89,166-186
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_63af7ddbb6fc77 41-42
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_65f97d673c2c2e 163,177-179,185,231-253
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_9be38a72b3d8b8 29,40-41
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_2f9c5bc0e1ce29 11,93-131
+src/Codegen/Cuda/ReductionGenerator.php
+  s_b78d39dcf8f6bf::t_d7061572dd75ab 16-41,50-70,72-73,91,99,102
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_f9be961650657b 11,63-84
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "af0da3e9e442143c7433690800d6cf4a307db194",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
