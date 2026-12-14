@@ -2,8 +2,9 @@
     "name": "photon/photon",
     "description": "Compile a restricted subset of PHP to CUDA",
     "license": "MIT",
+    "bin": ["bin/photon"],
     "require": {"php": "^8.4", "nikic/php-parser": "^5.0"},
-    "suggest": {"ext-ffi": "Required for CUDA execution"},
+    "suggest": {"ext-ffi": "Required for CUDA", "ext-posix": "Required for cache ownership checks"},
     "require-dev": {
         "phpunit/phpunit": "^12.0",
         "phpstan/phpstan": "^2.1",

@@ -69,10 +69,10 @@ and error handling.
 
 ## CUDA quick start
 
-Use Linux x86-64, PHP CLI 8.4.1+ with FFI enabled, Composer 2, CMake 3.19+,
+Use Linux x86-64, PHP CLI 8.4.1+ with FFI and POSIX enabled, Composer 2, CMake 3.19+,
 a C++17 compiler and CUDA Toolkit 12.4+ with NVRTC. Execution requires a
 supported NVIDIA GPU and compatible driver. Run from the project root.
-Milestone 6 adds device-side zero allocation to ABI 2. Rebuild the native
+Milestone 7 adds NVRTC target compilation and PTX loading to ABI 2. Rebuild the native
 library before using the updated FFI header, even if your previous library
 reports ABI 2.
 
@@ -103,6 +103,33 @@ the three pairs in the example is `[5.0, 13.0, 17.0]`.
 Call `toArray()` or `toBinary()` to copy results back to PHP. Buffers can feed another map
 on the same backend or be freed with `release()`.
 
+## CLI and cache
+
+Use `bin/photon` in this checkout or `vendor/bin/photon` when installed as a
+Composer dependency. Inspection parses the file without executing it.
+AST, IR and CUDA source inspection work without FFI.
+
+```sh
+bin/photon inspect examples/norm.php calculate --ast
+bin/photon inspect examples/norm.php calculate --ir
+bin/photon inspect examples/norm.php calculate --cuda
+php -d ffi.enable=1 bin/photon devices
+php -d ffi.enable=1 bin/photon doctor
+php -d ffi.enable=1 bin/photon compile examples/norm.php calculate
+php -d ffi.enable=1 bin/photon inspect examples/norm.php calculate --ptx --arch=compute_86
+bin/photon cache:clear
+```
+
+`doctor` runs a CUDA addition on device 0 and exits with an error if it
+cannot verify the result. Both `compile` and PTX inspection default to the
+architecture of device 0. Pass `--arch=compute_86` to compile with NVRTC
+without a device. Compilation alone never launches a kernel.
+
+The [compilation cache](docs/007-cache-cli.md) defaults to `~/.cache/photon`.
+Set `PHOTON_CACHE_DIR` to an absolute private directory to override it.
+Only use trusted paths without symlinks. Clearing the disk cache leaves
+modules in running processes intact.
+
 ## Verification
 
 ```sh
@@ -111,14 +138,14 @@ composer analyse
 composer style
 ctest --test-dir build --output-on-failure
 php tests/emit.php norm | build/native_test --ptx
-php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --display-skipped --fail-on-skipped
+php -d ffi.enable=1 vendor/bin/phpunit --testsuite native,gpu --display-skipped --fail-on-skipped
 ```
 
 The first three checks need no CUDA installation. CTest checks ABI errors,
 NVRTC diagnostics and generated PTX for compute capability 8.6. The pipeline
 prints that PTX for inspection. CTest also runs a native GPU test, marked
 skipped if the device or driver is absent. Use `ctest --test-dir build -LE gpu`
-to run only offline tests. The last command checks GPU execution from PHP.
+to run only offline tests. The last command checks offline NVRTC compilation and GPU execution from PHP.
 
 The [native runtime guide](docs/005-native-runtime.md) covers the C ABI,
 module reuse, ownership and sanitizer commands. The manual CUDA workflow
@@ -148,7 +175,7 @@ All 93 PHPUnit tests passed again with 308 assertions and 96.51% line coverage.
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
 CUDA selects device 0 by default and supports at most 509 input buffers.
-There is no automatic CPU fallback, compilation cache or benchmark suite.
+There is no automatic CPU fallback or benchmark suite.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
 The package name is provisional. MIT licensed.

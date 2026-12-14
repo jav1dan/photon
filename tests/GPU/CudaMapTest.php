@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 use Photon\Backend\Cpu\CpuBackend;
 use Photon\Backend\Cuda\CudaBackend;
+use Photon\Backend\Cuda\NativeBridge;
+use Photon\CLI\Application;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Exception\PhotonException;
+use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Runtime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -26,6 +29,24 @@ final class CudaMapTest extends TestCase
             }
             throw $error;
         }
+    }
+
+    public function testDoctorRunsCudaProbe(): void
+    {
+        $this->runtime();
+        $report = (new Application())->run(['doctor']);
+        self::assertStringContainsString('CUDA kernel passed', $report);
+    }
+
+    public function testModuleCacheIsContextLocal(): void
+    {
+        $this->runtime();
+        $first = new NativeBridge(0);
+        $second = new NativeBridge(0);
+        $kernel = new KernelDefinition('Second\norm');
+        $module = $first->load($kernel);
+        self::assertSame($module, $first->load($kernel));
+        self::assertNotSame($module, $second->load($kernel));
     }
 
     public function testDeviceAndBinaryTransfers(): void

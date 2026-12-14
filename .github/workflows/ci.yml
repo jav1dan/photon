@@ -26,4 +26,4 @@ jobs:
         run: >-
           compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1
           build/native_gpu_test tests/Fixtures/norm.cu
-      - run: php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --display-skipped --fail-on-skipped
+      - run: php -d ffi.enable=1 vendor/bin/phpunit --testsuite native,gpu --display-skipped --fail-on-skipped

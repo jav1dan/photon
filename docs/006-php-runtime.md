@@ -26,7 +26,7 @@ launch. It releases the kernel in a finally block, including on arithmetic
 errors. `Runtime::compile()` instead gives the caller a CompiledKernel for
 explicit reuse. On CUDA, compilation creates PTX for the selected device,
 loads a module and releases PTX immediately. Each subsequent map with that
-handle launches the same module. There is no implicit cache.
+handle launches the same module. Milestone 7 changes this lifetime as described in [ADR 007](007-cache-cli.md).
 
 Each backend instance owns weak indexes for buffers and compiled kernels.
 Only handles in those indexes can be used together, even if two backends

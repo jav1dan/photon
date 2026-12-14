@@ -1,0 +1,13 @@
+#!/usr/bin/env php
+<?php
+
+declare(strict_types=1);
+
+require $GLOBALS['_composer_autoload_path'] ?? dirname(__DIR__) . '/vendor/autoload.php';
+
+try {
+    echo rtrim((new Photon\CLI\Application())->run(array_slice($argv, 1))) . PHP_EOL;
+} catch (Photon\Exception\PhotonException $error) {
+    fwrite(STDERR, $error->getMessage() . PHP_EOL);
+    exit(1);
+}
