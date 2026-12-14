@@ -1,0 +1,50 @@
+benchmarks/php.php
+  s_ee185ceeab580e::t_fada6ac0eae865 9
+src/Backend/Contracts/Backend.php
+  s_ee185ceeab580e::t_c57d7843b5488a 18
+README.md
+  s_ee185ceeab580e::t_fd224835cfb006 135-151
+src/Backend/Resources.php
+  s_ee185ceeab580e::t_c57d7843b5488a 8,31,91-93
+CHANGELOG.md
+  s_ee185ceeab580e::t_fd224835cfb006 5-7
+src/Memory/Buffer.php
+  s_ee185ceeab580e::t_c57d7843b5488a 21,51
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_fada6ac0eae865 17,26,38-63
+  s_ee185ceeab580e::t_a79b712b525b75 64
+tests/Unit/IntegerTypeTest.php
+  s_ee185ceeab580e::t_fada6ac0eae865 1-63
+docs/type-system.md
+  s_ee185ceeab580e::t_fd224835cfb006 34-49
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_c57d7843b5488a 13,27
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_c57d7843b5488a 23,50,154-156
+src/Memory/IntegerType.php
+  s_ee185ceeab580e::t_c57d7843b5488a 1-55
+src/Runtime/Runtime.php
+  s_ee185ceeab580e::t_c57d7843b5488a 22
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_fada6ac0eae865 11-12,17-24
+src/Memory/BufferLayout.php
+  s_ee185ceeab580e::t_c57d7843b5488a 1-28
+src/Memory/FloatType.php
+  s_ee185ceeab580e::t_c57d7843b5488a 11-12
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "77332ecfb2fea5303d17228f691f220f595c7a59",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
