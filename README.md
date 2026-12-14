@@ -95,13 +95,16 @@ the dependencies above.
 
 ## Hardware verification
 
-Before ABI 2, a local run on 2026-12-14 on a GeForce RTX 3060 (12 GB) with NVIDIA
-driver 620.85.02, CUDA UMD 13.5 and PHP 8.5.13 returned `[3.75]` for
-`examples/add.php`. All four GPU tests passed with nine assertions and
-no skips. They cover addition, device buffer reuse, empty inputs, release,
-context isolation and input validation. Compute Sanitizer reported zero
-errors and zero leaked bytes for those four tests. Hardware validation of
-ABI 2 and the expanded kernel set is pending.
+On 2026-12-14, the ABI 2 build at commit `ef940c2` ran on a GeForce
+RTX 3060 (12 GB) with NVIDIA driver 620.85.02, CUDA UMD 13.5 and PHP
+8.5.13. The norm example returned `[5, 13, 17]`.
+
+All 93 PHPUnit tests passed with 308 assertions and no skips. Xdebug
+reported 96.51% PHP line coverage (636 of 659 lines). A separate Compute
+Sanitizer memcheck run passed all 10 GPU tests with 16 assertions, zero
+reported errors and zero leaked bytes. Those tests cover one to three
+inputs, math functions, short-circuit division guards, recovery after
+division by zero, a descending loop, and buffer lifetime and ownership.
 
 ## Limits
 
