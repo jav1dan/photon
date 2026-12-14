@@ -1,0 +1,25 @@
+name: CI
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  php:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+      - run: composer validate --strict && composer install --no-interaction
+      - run: composer test
+      - run: composer analyse
+      - run: composer style
+  cuda:
+    if: github.event_name == 'workflow_dispatch' && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: [self-hosted, linux, x64, nvidia]
+    steps:
+      - uses: actions/checkout@v4
+      - run: composer install --no-interaction
+      - run: cmake -S native -B build && cmake --build build
+      - run: ctest --test-dir build --output-on-failure
+      - run: php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --display-skipped --fail-on-skipped

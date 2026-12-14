@@ -1,0 +1,6 @@
+/vendor/
+/build/
+/.phpunit.cache/
+/.php-cs-fixer.cache
+/SPEC.md
+/photon-main.bundle

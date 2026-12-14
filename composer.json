@@ -1,0 +1,19 @@
+{
+    "name": "photon/photon",
+    "description": "Compile a restricted subset of PHP to CUDA",
+    "license": "MIT",
+    "require": {"php": "^8.4", "nikic/php-parser": "^5.0"},
+    "suggest": {"ext-ffi": "Required for CUDA execution"},
+    "require-dev": {
+        "phpunit/phpunit": "^12.0",
+        "phpstan/phpstan": "^2.1",
+        "friendsofphp/php-cs-fixer": "^3.75"
+    },
+    "autoload": {"psr-4": {"Photon\\": "src/"}},
+    "scripts": {
+        "test": "phpunit --testsuite unit",
+        "analyse": "phpstan analyse",
+        "style": "php-cs-fixer fix --dry-run --diff"
+    },
+    "config": {"platform": {"php": "8.4.1"}}
+}
