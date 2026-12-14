@@ -7,6 +7,7 @@ namespace Photon\Runtime;
 use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Backend\Contracts\CompactionBackend;
+use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
@@ -80,9 +81,13 @@ final readonly class Runtime
         if (!$boolean) {
             throw new KernelExecutionException('Filter requires a kernel that returns bool');
         }
+        if ($this->backend instanceof FilterBackend) {
+            return $this->backend->filter($kernel, $values, ...array_values($arguments));
+        }
         if (!$this->backend instanceof CompactionBackend) {
             throw new KernelExecutionException('Backend does not support compaction');
         }
+        // Without a fused filter, evaluate the predicate into a temporary mask.
         $mask = $this->backend->execute($kernel, $values, ...array_values($arguments));
         try {
             return $this->backend->compact($values, $mask);

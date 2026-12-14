@@ -86,6 +86,13 @@ void exercise(const std::string &source) {
   CHECK(photon_compact(ctx, module, inputs[0], inputs[1], &result, &kept) ==
         PHOTON_INVALID_ARGUMENT);
   CHECK(!result && !kept);
+  kept = 7;
+  CHECK(photon_filter(ctx, module, inputs, 2, &result, &kept) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result && !kept);
+  CHECK(photon_filter_load(ctx, "not ptx", "sb", &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result);
   const Values expected{5, 13, 17};
   for (int i = 0; i < 2; ++i) {
     float milliseconds = -1;

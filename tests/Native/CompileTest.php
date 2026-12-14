@@ -14,6 +14,8 @@ use Photon\Codegen\Cuda\Builtin;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__ . '/../Fixtures/functions.php';
+
 final class CompileTest extends TestCase
 {
     public function testReductionKernelsCompileToDistinctPtxEntries(): void
@@ -54,6 +56,28 @@ final class CompileTest extends TestCase
                 }
                 self::assertStringContainsString('vote.sync.ballot', $program->ptx);
             }
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
+    public function testFusedFilterHasItsOwnCacheEntry(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        try {
+            $bridge = new NativeBridge(cache: $cache);
+            $kernel = (new Compiler())->compile('Predicate\\above');
+            $map = $bridge->compile($kernel, 'compute_86', 'bs');
+            $filter = $bridge->compile($kernel, 'compute_86', 'bs', filter: true);
+            self::assertNotSame($map->key->hash, $filter->key->hash);
+            self::assertStringStartsWith('filter-', $filter->key->metadata['generator']);
+            foreach (['', '_scan', '_scatter'] as $suffix) {
+                self::assertStringContainsString(".entry photon_filter_bs{$suffix}(", $filter->ptx);
+            }
+            self::assertStringContainsString('.entry photon_map_bs(', $map->ptx);
         } finally {
             $cache->clear();
             unlink("$dir/.photon.lock");

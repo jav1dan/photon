@@ -6,6 +6,7 @@ namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
 use Photon\Compiler\IR\KernelFunction;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\CompilationException;
 
 final class Generator
@@ -16,51 +17,14 @@ final class Generator
         string $layout = '',
     ): string {
         // Keep arguments within 4096 bytes including output, length and status.
-        if (!$kernel->parameters || count($kernel->parameters) > 509) {
-            throw new CompilationException(
-                'PHT4002',
-                $kernel->position->file,
-                $kernel->position->line,
-                'CUDA requires between 1 and 509 input buffers',
-            );
-        }
-        $symbols = new Symbols($type);
-        $scalar = $symbols->scalar;
-        $entry = $type === FloatType::Float32 ? 'photon_map_f32' : 'photon_map';
-        if ($layout !== '') {
-            if (
-                strlen($layout) !== count($kernel->parameters)
-                || strspn($layout, 'bs') !== strlen($layout)
-                || !str_contains($layout, 'b') || !str_contains($layout, 's')
-            ) {
-                throw new \InvalidArgumentException('Invalid CUDA argument layout');
-            }
-            $entry .= "_$layout";
-        }
-        $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
-        $inputs = [];
-        foreach ($kernel->parameters as $parameter) {
-            $index = count($inputs);
-            $broadcast = ($layout[$index] ?? 'b') === 's';
-            $inputs[] = $broadcast ? "unsigned long long input$index" : "const $scalar* input$index";
-            $symbols->bind($parameter, $index, $broadcast);
-        }
-        $signature = implode(",\n    ", $inputs);
-        $body = (new StatementEmitter($symbols))->block($kernel->body);
-        $declarations = $symbols->declarations();
+        [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'out[i] = %s;');
+        $entry = self::entry($type === FloatType::Float32 ? 'photon_map_f32' : 'photon_map', $layout);
+        $parameters = implode(",\n    ", $signature);
         return <<<CUDA
-        static __device__ $scalar photon_div($scalar x, $scalar y, int* status)
-        {
-            if (y == $zero) {
-                atomicExch(status, 1);
-                return $zero;
-            }
-            return x / y;
-        }
-
+        $helpers
         extern "C" __global__ void {$entry}(
-            $signature,
-            $scalar* out,
+            $parameters,
+            {$this->scalar($type)}* out,
             unsigned long long n,
             int* status)
         {
@@ -71,5 +35,107 @@ final class Generator
         }
 
         CUDA;
+    }
+
+    /**
+     * Fuse a bool kernel into stable compaction. The predicate becomes a device
+     * function that the count and scatter kernels evaluate for each index, so
+     * no mask buffer is written. The first input must be a buffer: it supplies
+     * the kept values.
+     */
+    public function filter(
+        KernelFunction $kernel,
+        FloatType $type = FloatType::Float64,
+        string $layout = '',
+    ): string {
+        if ($kernel->returnType !== ScalarType::Boolean) {
+            throw new CompilationException(
+                'PHT4002',
+                $kernel->position->file,
+                $kernel->position->line,
+                'Filter requires a kernel that returns bool',
+            );
+        }
+        if (($layout[0] ?? 'b') !== 'b') {
+            throw new \InvalidArgumentException('The first filter input must be a buffer');
+        }
+        // The scatter kernel adds offsets, output, length and status slots.
+        [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 508, 'return %s;');
+        $entry = self::entry($type === FloatType::Float32 ? 'photon_filter_f32' : 'photon_filter', $layout);
+        $parameters = implode(",\n    ", $signature);
+        $arguments = implode(', ', array_map(static fn (int $k): string => "input$k", array_keys($signature)));
+        $predicate = <<<CUDA
+        $helpers
+        static __device__ __forceinline__ bool photon_predicate(
+            $parameters,
+            unsigned long long i,
+            int* status)
+        {
+        $declarations
+        $body
+        }
+
+        CUDA;
+        return $predicate . CompactionGenerator::kernels(
+            $entry,
+            $this->scalar($type),
+            $parameters,
+            "photon_predicate($arguments, i, status)",
+        );
+    }
+
+    /** @return array{list<string>, string, string, string} */
+    private function parts(KernelFunction $kernel, FloatType $type, string $layout, int $limit, string $result): array
+    {
+        if (!$kernel->parameters || count($kernel->parameters) > $limit) {
+            throw new CompilationException(
+                'PHT4002',
+                $kernel->position->file,
+                $kernel->position->line,
+                "CUDA requires between 1 and $limit input buffers",
+            );
+        }
+        if ($layout !== '') {
+            if (
+                strlen($layout) !== count($kernel->parameters)
+                || strspn($layout, 'bs') !== strlen($layout)
+                || !str_contains($layout, 'b') || !str_contains($layout, 's')
+            ) {
+                throw new \InvalidArgumentException('Invalid CUDA argument layout');
+            }
+        }
+        $symbols = new Symbols($type);
+        $scalar = $symbols->scalar;
+        $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
+        $inputs = [];
+        foreach ($kernel->parameters as $parameter) {
+            $index = count($inputs);
+            $broadcast = ($layout[$index] ?? 'b') === 's';
+            $inputs[] = $broadcast ? "unsigned long long input$index" : "const $scalar* input$index";
+            $symbols->bind($parameter, $index, $broadcast);
+        }
+        $body = (new StatementEmitter($symbols, $result))->block($kernel->body);
+        $helpers = <<<CUDA
+        static __device__ $scalar photon_div($scalar x, $scalar y, int* status)
+        {
+            if (y == $zero) {
+                atomicExch(status, 1);
+                return $zero;
+            }
+            return x / y;
+        }
+
+        CUDA;
+        return [$inputs, $symbols->declarations(), $body, $helpers];
+    }
+
+    private static function entry(string $base, string $layout): string
+    {
+        return $layout === '' ? $base : "{$base}_$layout";
+    }
+
+    private function scalar(FloatType $type): string
+    {
+        return $type === FloatType::Float32 ? 'float' : 'double';
     }
 }

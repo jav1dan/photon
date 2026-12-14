@@ -10,7 +10,8 @@ final readonly class StatementEmitter
 {
     private ExpressionEmitter $expressions;
 
-    public function __construct(private Symbols $symbols)
+    /** @param string $result Format for the final return value, such as 'return %s;'. */
+    public function __construct(private Symbols $symbols, private string $result = 'out[i] = %s;')
     {
         $this->expressions = new ExpressionEmitter($symbols);
     }
@@ -23,7 +24,7 @@ final readonly class StatementEmitter
             $lines[] = $indent . match (true) {
                 $stmt instanceof IR\Assignment => $this->symbols->variable($stmt->target)
                     . ' = ' . $this->expressions->emit($stmt->value) . ';',
-                $stmt instanceof IR\ReturnStatement => 'out[i] = ' . $this->expressions->emit($stmt->value) . ';',
+                $stmt instanceof IR\ReturnStatement => sprintf($this->result, $this->expressions->emit($stmt->value)),
                 $stmt instanceof IR\IfStatement => $this->branch($stmt, $indent),
                 $stmt instanceof IR\ForLoop => $this->loop($stmt, $indent),
                 default => throw new \LogicException('Unknown statement ' . $stmt::class),

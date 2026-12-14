@@ -50,7 +50,7 @@ Module::Module(const std::string &ptx, const photon_device &device,
   check(api.load(&handle, ptx.data(), 0, nullptr, nullptr));
   try {
     check(api.function(&kernel, handle, entry));
-    arity = input_count(kernel, kind == Kind::Map ? 3 : 2);
+    arity = input_count(kernel, kind == Kind::Reduction ? 2 : 3);
     require(layout.empty() || layout.size() == arity, "Kernel layout mismatch");
     int limit;
     check(api.function_attribute(
@@ -59,7 +59,9 @@ Module::Module(const std::string &ptx, const photon_device &device,
             "Invalid block size");
     threads = std::min({256, limit, device.max_threads_per_block});
     if (kind != Kind::Map)
-      require(threads == 256 && arity == 1, "Invalid fixed kernel configuration");
+      require(threads == 256, "Expected 256-thread blocks");
+    if (kind == Kind::Reduction)
+      require(arity == 1, "Invalid reduction signature");
     if (kind == Kind::Compaction) {
       std::string name(entry);
       check(api.function(&scan, handle, (name + "_scan").c_str()));
@@ -187,48 +189,51 @@ photon_id reduce(Context &context, const Module &module, Buffer &input) {
 
 // Stable stream compaction. Each block owns a tile of 2,048 elements. The
 // first kernel counts kept elements per tile and a single block turns the
-// counts into exclusive offsets plus a total. The host reads the total to
-// size the output exactly, then the scatter kernel writes kept elements in
-// input order.
+// counts into exclusive offsets plus a total. The host reads the total and
+// the status word to size the output exactly, then the scatter kernel writes
+// kept elements in input order. Builtin compaction passes (values, mask).
+// A fused filter passes the predicate inputs and may report a division by
+// zero through the status word.
 constexpr photon_id compaction_tile = 2048;
 
-photon_id compact(Context &context, const Module &module, Buffer &values,
-                  Buffer &mask) {
+photon_id Invocation::compact(const Module &module) const {
   require(module.kind == Module::Kind::Compaction,
           "Expected compaction module");
-  require(values.initialized && mask.initialized,
-          "Expected initialized inputs");
-  require(values.count == mask.count, "Input lengths differ");
-  auto count = values.count;
-  if (!count) {
-    auto empty = std::make_unique<Buffer>(0, context.width);
-    return context.buffers.store(std::move(empty));
-  }
+  require(inputs.size() == module.arity, "Kernel input count mismatch");
+  if (!count)
+    return context.buffers.store(std::make_unique<Buffer>(0, context.width));
   auto blocks = (count + compaction_tile - 1) / compaction_tile;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Compaction grid too large");
-  auto offsets = context.workspace(blocks + 1);
+  // Offsets for each tile, then the total, then the status word.
+  auto offsets = context.workspace(blocks + 2);
+  auto status = offsets + (blocks + 1) * sizeof(photon_id);
   const auto &api = driver();
+  check(api.clear(status, 0, sizeof(photon_id) / sizeof(unsigned int)));
+  auto length = count;
   {
-    void *args[] = {&mask.ptr, &offsets, &count};
+    auto args = inputs;
+    args.insert(args.end(), {&offsets, &length, &status});
     check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
-                     module.threads, 1, 1, 0, nullptr, args, nullptr));
+                     module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
   }
   {
     void *args[] = {&offsets, &blocks};
     check(api.launch(module.scan, 1, 1, 1, module.threads, 1, 1, 0, nullptr,
                      args, nullptr));
   }
-  photon_id total = 0;
-  check(api.download(&total, offsets + blocks * sizeof(photon_id),
-                     sizeof(total)));
+  photon_id tail[2] = {};
+  check(api.download(tail, offsets + blocks * sizeof(photon_id), sizeof tail));
+  if (static_cast<int>(tail[1]))
+    throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
+  auto total = tail[0];
   require(total <= count, "Invalid compaction count");
   auto result = std::make_unique<Buffer>(total, context.width);
   if (total) {
-    void *args[] = {&values.ptr, &mask.ptr, &offsets, &result->ptr,
-                    &count};
+    auto args = inputs;
+    args.insert(args.end(), {&offsets, &result->ptr, &length, &status});
     check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
-                     module.threads, 1, 1, 0, nullptr, args, nullptr));
+                     module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
     check(api.sync());
   }
   result->initialized = true;

@@ -119,6 +119,37 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testFusedFilterLayoutsAndErrors(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $x = $runtime->upload([3.0, -1.0, 7.5, 0.0, 2.0, 9.0]);
+            $high = $runtime->upload([3.0, 3.0, 3.0, 3.0, 3.0, 10.0]);
+            $low = $runtime->upload([0.0, 0.0, 0.0, 0.0, 0.0, 0.0]);
+            $kernel = $runtime->compile('Predicate\\inside');
+            self::assertSame([3.0, 0.0, 2.0], $runtime->filter($kernel, $x, 0.0, 3.0)->toArray());
+            self::assertSame([3.0, 0.0, 2.0, 9.0], $runtime->filter($kernel, $x, 0.0, $high)->toArray());
+            self::assertSame([3.0, 0.0, 2.0, 9.0], $runtime->filter($kernel, $x, $low, $high)->toArray());
+            self::assertSame([3.0, 0.0, 2.0], $runtime->filter('Predicate\\inside', $x, $low, 3.0)->toArray());
+            self::assertSame([1.0, 0.0, 1.0, 1.0, 1.0, 0.0], $runtime->map($kernel, $x, 0.0, 7.5)->toArray());
+            self::assertSame([], $runtime->filter($kernel, $x, 100.0, 200.0)->toArray());
+            self::assertSame([], $runtime->filter($kernel, $runtime->allocate(0), 0.0, 1.0)->toArray());
+            self::assertSame([3.0, 7.5, 2.0, 9.0], $runtime->filter('Predicate\\ratioAbove', $x, 1.0)->toArray());
+            try {
+                $runtime->filter('Predicate\\ratioAbove', $x, $low);
+                self::fail('Division by zero must fail');
+            } catch (KernelExecutionException $error) {
+                self::assertStringContainsString('Division by zero', $error->getMessage());
+            }
+            self::assertSame([3.0, 7.5, 2.0, 9.0], $runtime->filter('Predicate\\ratioAbove', $x, 1.0)->toArray());
+            try {
+                $runtime->filter($kernel, $x, 0.0, $runtime->upload([1.0]));
+                self::fail('Length mismatch must fail');
+            } catch (BufferException) {
+            }
+        }
+    }
+
     public function testCompactRejectsInvalidInputs(): void
     {
         $runtime = $this->runtime();

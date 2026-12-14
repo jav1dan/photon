@@ -5,8 +5,9 @@
 - Each map returns one value per index from equal-length input buffers.
   CUDA accepts at most 509 inputs. Maps cannot read other indices.
   Separate CUDA reductions support floating-point sum, minimum and maximum.
-  Filter and compaction keep values in input order. Filter evaluates the
-  predicate into a temporary mask, so it costs one extra map.
+  Filter and compaction keep values in input order. CUDA filters evaluate
+  the predicate twice per element. Backends without a fused filter, such
+  as the CPU, build a temporary mask.
   Loops are bounded at compile time to 10,000 iterations.
 - CUDA execution is synchronous. The CPU backend requires explicit
   selection. Hardware availability, driver compatibility and a secure

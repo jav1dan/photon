@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Photon\Codegen\Cuda\Generator;
+use Photon\Memory\FloatType;
 use Photon\Compiler\IR;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -32,6 +33,37 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringEqualsFile(__DIR__ . "/../Fixtures/$snapshot.cu", $source);
         $generator->generate($compiler->compile('First\add'));
         self::assertSame($source, $generator->generate($kernel));
+    }
+
+    public function testFilterFusesThePredicateIntoCompaction(): void
+    {
+        $compiler = new Compiler();
+        $generator = new Generator();
+        $source = $generator->filter($compiler->compile('Predicate\\inside'), layout: 'bss');
+        self::assertStringContainsString('static __device__ __forceinline__ bool photon_predicate(', $source);
+        self::assertStringContainsString('return v3;', $source);
+        self::assertStringContainsString('extern "C" __global__ void photon_filter_bss(', $source);
+        self::assertStringContainsString('void photon_filter_bss_scan(', $source);
+        self::assertStringContainsString('void photon_filter_bss_scatter(', $source);
+        self::assertStringContainsString('photon_predicate(input0, input1, input2, i, status)', $source);
+        self::assertStringNotContainsString('out[i] =', $source);
+        $single = $generator->filter($compiler->compile('Predicate\\above'), FloatType::Float32);
+        self::assertStringContainsString('void photon_filter_f32(', $single);
+        self::assertStringContainsString('const float* input0', $single);
+    }
+
+    public function testFilterRejectsFloatKernelsAndScalarValues(): void
+    {
+        $compiler = new Compiler();
+        $generator = new Generator();
+        try {
+            $generator->filter($compiler->compile('First\\add'));
+            self::fail('Float kernels must not filter');
+        } catch (CompilationException $error) {
+            self::assertStringContainsString('returns bool', $error->getMessage());
+        }
+        $this->expectException(\InvalidArgumentException::class);
+        $generator->filter($compiler->compile('Predicate\\above'), layout: 'sb');
     }
 
     /** @return iterable<array{string, string}> */

@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
-use Photon\Backend\Contracts\CompactionBackend;
+use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Runtime\Reduction;
@@ -20,9 +20,9 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, ReductionBackend, CompactionBackend
+final class CudaBackend implements Backend, ReductionBackend, FilterBackend
 {
-    /** @var Resources<int, \Closure(string): int> */
+    /** @var Resources<int, \Closure(string, bool): int> */
     private readonly Resources $resources;
     private readonly NativeBridge $bridge;
 
@@ -77,9 +77,12 @@ final class CudaBackend implements Backend, ReductionBackend, CompactionBackend
     public function compile(KernelDefinition $kernel): CompiledKernel
     {
         $bridge = $this->bridge;
-        $modules = ['' => $bridge->load($kernel)];
-        $resolve = static function (string $layout) use ($bridge, $kernel, &$modules): int {
-            return $modules[$layout] ??= $bridge->load($kernel, $layout);
+        $modules = ['map:' => $bridge->load($kernel)];
+        // Fused filter modules load on first use, per argument layout.
+        $resolve = static function (string $layout, bool $filter) use ($bridge, $kernel, &$modules): int {
+            return $modules[($filter ? 'filter:' : 'map:') . $layout] ??= $filter
+                ? $bridge->loadFilter($kernel, $layout)
+                : $bridge->load($kernel, $layout);
         };
         return $this->resources->kernel(
             $kernel->arity,
@@ -94,17 +97,36 @@ final class CudaBackend implements Backend, ReductionBackend, CompactionBackend
     }
 
     /**
-     * @param \Closure(string): int $resolve
+     * @param \Closure(string, bool): int $resolve
      * @param list<int|float> $handles
      */
     private function run(\Closure $resolve, array $handles, int $length, ?float &$time = null): Buffer
+    {
+        $module = $resolve(self::layout($handles), false);
+        return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
+    }
+
+    /** @param list<int|float> $handles */
+    private static function layout(array $handles): string
     {
         $layout = '';
         foreach ($handles as $handle) {
             $layout .= is_float($handle) ? 's' : 'b';
         }
-        $module = $resolve(str_contains($layout, 's') ? $layout : '');
-        return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
+        return str_contains($layout, 's') ? $layout : '';
+    }
+
+    public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float ...$arguments): Buffer
+    {
+        return $this->resources->execute(
+            $this,
+            $predicate,
+            [$values, ...array_values($arguments)],
+            function (\Closure $resolve, array $handles): Buffer {
+                [$id, $length] = $this->bridge->filter($resolve(self::layout($handles), true), $handles);
+                return $this->buffer($id, $length);
+            },
+        );
     }
 
     /** @internal Run an extra launch and discard the output after timing it. */

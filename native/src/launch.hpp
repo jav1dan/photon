@@ -14,8 +14,7 @@ public:
              const std::string &layout = "");
   photon_id run(const Module &module, float *milliseconds = nullptr) const;
   photon_id map(const char *source) const;
+  photon_id compact(const Module &module) const;
 };
 photon_id reduce(Context &context, const Module &module, Buffer &input);
-photon_id compact(Context &context, const Module &module, Buffer &values,
-                  Buffer &mask);
 } // namespace photon

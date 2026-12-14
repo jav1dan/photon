@@ -60,6 +60,14 @@ int photon_compaction_load(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compact(photon_context *ctx, photon_id module, photon_id values,
                    photon_id mask, photon_id *out, photon_id *count);
+/* Fused filter: the PTX evaluates a bool kernel in its compaction kernels.
+ * Layout follows photon_module_load_layout and must start with a buffer,
+ * which supplies the kept values. Inputs follow photon_kernel_launch. */
+int photon_filter_load(photon_context *ctx, const char *ptx,
+                       const char *layout, photon_id *module);
+int photon_filter(photon_context *ctx, photon_id module,
+                  const photon_id *inputs, unsigned int arity, photon_id *out,
+                  photon_id *count);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);

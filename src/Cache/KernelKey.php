@@ -24,6 +24,7 @@ final readonly class KernelKey
         string $nvrtc,
         FloatType $type = FloatType::Float64,
         string $layout = '',
+        bool $filter = false,
     ) {
         $this->metadata = [
             'compiler' => '0.1.0',
@@ -32,6 +33,8 @@ final readonly class KernelKey
             'generator' => match (true) {
                 $kernel instanceof Reduction => 'reduction-' . ReductionGenerator::VERSION,
                 $kernel instanceof Builtin => 'compaction-' . CompactionGenerator::VERSION,
+                // Fused filters embed map statements in compaction kernels.
+                $filter => 'filter-2-' . CompactionGenerator::VERSION,
                 default => '2',
             },
             'precision' => $type->name,

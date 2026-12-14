@@ -153,8 +153,12 @@ final class NativeBridge
         );
     }
 
-    public function compile(KernelFunction|Reduction|Builtin $kernel, ?string $target = null, string $layout = ''): Program
-    {
+    public function compile(
+        KernelFunction|Reduction|Builtin $kernel,
+        ?string $target = null,
+        string $layout = '',
+        bool $filter = false,
+    ): Program {
         if ($this->type instanceof IntegerType) {
             throw new BufferException('Integer buffers cannot run floating-point kernels');
         }
@@ -166,12 +170,14 @@ final class NativeBridge
         if (!preg_match('/^compute_([1-9][0-9]?)([0-9])$/D', $target, $parts)) {
             throw new PhotonException('Expected an architecture such as compute_86');
         }
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type): Program {
+        $filter = $filter && $kernel instanceof KernelFunction;
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter);
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter): Program {
             $this->timings?->begin();
             $source = match (true) {
                 $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $type),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate($type),
+                $filter => $this->generator->filter($kernel, $type, $layout),
                 default => $this->generator->generate($kernel, $type, $layout),
             };
             $this->timings?->end('codegen');
@@ -187,6 +193,34 @@ final class NativeBridge
             }
             return new Program($key, $source, $ptx);
         });
+    }
+
+    /** Load the fused filter variant of a bool kernel for one argument layout. */
+    public function loadFilter(KernelDefinition $kernel, string $layout = ''): int
+    {
+        $program = $this->compile($kernel->ir, layout: $layout, filter: true);
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->timings?->begin();
+            $this->check($this->api->photon_filter_load($this->context, $program->ptx, $layout, $module));
+            $this->timings?->end('module');
+            $this->modules[$key] = $this->id($module);
+        }
+        return $this->modules[$key];
+    }
+
+    /**
+     * @param list<int|float> $handles
+     * @return array{int, int} Output handle and its length.
+     */
+    public function filter(int $module, array $handles): array
+    {
+        $arity = count($handles);
+        $out = $this->api->new('photon_id[1]');
+        $count = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_filter($this->context, $module, $this->slots($handles), $arity, $out, $count));
+        return [$this->id($out), $this->id($count)];
     }
 
     public function load(KernelDefinition $kernel, string $layout = ''): int
@@ -237,13 +271,7 @@ final class NativeBridge
     public function launch(int $module, array $handles, ?float &$milliseconds = null): int
     {
         $arity = count($handles);
-        $ids = $this->api->new("photon_id[$arity]");
-        $bytes = '';
-        foreach ($handles as $handle) {
-            $bytes .= is_int($handle) ? pack('Q', $handle)
-                : pack($this->type === FloatType::Float32 ? 'gxxxx' : 'e', $handle);
-        }
-        FFI::memcpy($ids, $bytes, FFI::sizeof($ids));
+        $ids = $this->slots($handles);
         $out = $this->api->new('photon_id[1]');
         if ($milliseconds === null) {
             $this->check($this->api->photon_kernel_launch($this->context, $module, $ids, $arity, $out));
@@ -255,6 +283,24 @@ final class NativeBridge
             $milliseconds = $elapsed;
         }
         return $this->id($out);
+    }
+
+    /**
+     * Buffer handles and scalar bits, one eight-byte slot each.
+     *
+     * @param list<int|float> $handles
+     */
+    private function slots(array $handles): CData
+    {
+        $arity = count($handles);
+        $ids = $this->api->new("photon_id[$arity]");
+        $bytes = '';
+        foreach ($handles as $handle) {
+            $bytes .= is_int($handle) ? pack('Q', $handle)
+                : pack($this->type === FloatType::Float32 ? 'gxxxx' : 'e', $handle);
+        }
+        FFI::memcpy($ids, $bytes, FFI::sizeof($ids));
+        return $ids;
     }
 
     public function allocate(int $length): int

@@ -143,3 +143,9 @@ function integer(float $x): int
 {
     return 1;
 }
+
+#[\Photon\Attributes\Kernel]
+function ratioAbove(float $x, float $y): bool
+{
+    return $x / $y > 1.0;
+}

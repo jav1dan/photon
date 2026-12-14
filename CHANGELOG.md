@@ -4,6 +4,7 @@
 
 - Compile kernels that return `bool`. Maps store them as 1.0 or 0.0.
 - Filter buffers with `bool` kernels and compact them with masks on CUDA and CPU.
+- Fuse CUDA filter predicates into compaction instead of building a mask.
 - Reduce Float32 and Float64 CUDA buffers with Sum, Min and Max.
 - Broadcast scalar map arguments on CUDA and the explicit CPU backend.
 

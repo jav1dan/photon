@@ -158,20 +158,46 @@ int photon_reduce(photon_context *token, photon_id module, photon_id input,
   });
 }
 
+namespace {
+// Builtin compaction has an empty layout. Fused filters use the same
+// argument layout rules as maps, with photon_filter entry names.
+void check_layout(const std::string &kinds) {
+  require(kinds.empty() ||
+              (kinds.size() <= max_inputs &&
+               kinds.find_first_not_of("bs") == std::string::npos &&
+               kinds.find('b') != std::string::npos &&
+               kinds.find('s') != std::string::npos),
+          "Invalid argument layout");
+}
+
+photon_id load_compaction(Context &ctx, const char *ptx, std::string entry,
+                          const std::string &kinds) {
+  require(ptx && *ptx, "Missing compaction PTX");
+  std::string text(ptx);
+  for (auto name : {entry, entry + "_scan", entry + "_scatter"})
+    require(text.find(".entry " + name + "(") != std::string::npos,
+            "Expected compaction PTX");
+  require(text.find(".version ") != std::string::npos,
+          "Expected compaction PTX");
+  return ctx.modules.store(std::make_unique<Module>(
+      text, ctx.device, entry.c_str(), kinds, Module::Kind::Compaction));
+}
+
+photon_id compacted(Context &ctx, photon_id module, const photon_id *ids,
+                    unsigned arity, photon_id *count) {
+  auto &kernel = ctx.modules.get(module);
+  auto out = Invocation(ctx, ids, arity, kernel.layout).compact(kernel);
+  *count = ctx.buffers.get(out).count;
+  return out;
+}
+} // namespace
+
 int photon_compaction_load(photon_context *token, const char *ptx,
                            photon_id *module) {
   return active(token, [&](Context &ctx) {
     output(module);
-    require(ptx && *ptx, "Missing compaction PTX");
-    std::string entry = ctx.width == 4 ? "photon_compact_f32" : "photon_compact";
-    std::string text(ptx);
-    for (auto name : {entry, entry + "_scan", entry + "_scatter"})
-      require(text.find(".entry " + name + "(") != std::string::npos,
-              "Expected compaction PTX");
-    require(text.find(".version ") != std::string::npos,
-            "Expected compaction PTX");
-    *module = ctx.modules.store(std::make_unique<Module>(
-        text, ctx.device, entry.c_str(), "", Module::Kind::Compaction));
+    *module = load_compaction(
+        ctx, ptx, ctx.width == 4 ? "photon_compact_f32" : "photon_compact", "");
   });
 }
 
@@ -180,9 +206,34 @@ int photon_compact(photon_context *token, photon_id module, photon_id values,
   return active(token, [&](Context &ctx) {
     output(out);
     output(count);
-    *out = compact(ctx, ctx.modules.get(module), ctx.buffers.get(values),
-                   ctx.buffers.get(mask));
-    *count = ctx.buffers.get(*out).count;
+    const photon_id ids[] = {values, mask};
+    *out = compacted(ctx, module, ids, 2, count);
+  });
+}
+
+int photon_filter_load(photon_context *token, const char *ptx,
+                       const char *layout, photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(layout, "Missing argument layout");
+    std::string kinds(layout);
+    check_layout(kinds);
+    require(kinds.empty() || kinds[0] == 'b', "Expected a value buffer first");
+    std::string entry = ctx.width == 4 ? "photon_filter_f32" : "photon_filter";
+    if (!kinds.empty())
+      entry += "_" + kinds;
+    *module = load_compaction(ctx, ptx, entry, kinds);
+  });
+}
+
+int photon_filter(photon_context *token, photon_id module,
+                  const photon_id *inputs, unsigned arity, photon_id *out,
+                  photon_id *count) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    output(count);
+    require(inputs && arity && arity <= max_inputs, "Invalid CUDA input count");
+    *out = compacted(ctx, module, inputs, arity, count);
   });
 }
 

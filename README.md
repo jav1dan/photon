@@ -189,9 +189,10 @@ print_r($runtime->filter('between', $values, 0.0, 5.0)->toArray()); // [3.0, 4.0
 
 `map()` on a predicate returns 1.0 or 0.0 per index. `compact($values, $mask)`
 keeps values whose mask element is nonzero, and NaN counts as nonzero.
-Both run on CUDA in either precision and on the CPU backend. The result
-length is known only after the GPU counts the kept elements. See
-[compaction](docs/010-filter.md).
+Both run on CUDA in either precision and on the CPU backend. On CUDA,
+`filter()` evaluates the predicate inside the compaction kernels and
+writes no mask. The result length is known only after the GPU counts the
+kept elements. See [compaction](docs/010-filter.md).
 
 ### Signed integer buffers (unreleased)
 
