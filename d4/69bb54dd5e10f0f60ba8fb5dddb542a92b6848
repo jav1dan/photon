@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_fb666d15d78926 3,5-8,10,12-21,23-31
+CONTRIBUTING.md
+  s_b78d39dcf8f6bf::t_5130c9f44184f5 28
+README.md
+  s_b78d39dcf8f6bf::t_44a4b78d41e246 10-13,116,127,129-130,148,150,166,168,181,183,206,292,353-355
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_e7ddb5ada3587e 30
+tests/install.sh
+  s_b78d39dcf8f6bf::t_8b58d916ada1ca 16,22
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d469bb54dd5e10f0f60ba8fb5dddb542a92b6848",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
