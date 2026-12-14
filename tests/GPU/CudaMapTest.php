@@ -66,6 +66,17 @@ final class CudaMapTest extends TestCase
         self::assertNotSame($module, $second->load($kernel));
     }
 
+    public function testDeviceInfoAcrossBridgeLifetimes(): void
+    {
+        $runtime = $this->runtime();
+        $device = $runtime->getDeviceInfo();
+        unset($runtime);
+        for ($i = 0; $i < 32; ++$i) {
+            gc_collect_cycles();
+            self::assertEquals($device, (new NativeBridge())->info(0));
+        }
+    }
+
     public function testDeviceAndBinaryTransfers(): void
     {
         $runtime = $this->runtime();

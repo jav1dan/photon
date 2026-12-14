@@ -46,6 +46,24 @@ final class NativeBridge
         if ($device !== null && ($device < 0 || $device > 2147483647)) {
             throw new BackendUnavailableException('Invalid CUDA device ordinal');
         }
+        $api = self::binding();
+        $this->api = $api;
+        $this->context = $api->new('photon_context *');
+        if ($device !== null && $api->photon_context_create_on($device, FFI::addr($this->context)) !== 0) {
+            throw new BackendUnavailableException($api->photon_last_error());
+        }
+    }
+
+    /** @return NativeApi */
+    private static function binding(): object
+    {
+        // Keep FFI type descriptors alive across repeated CData field reads.
+        // Only the declarations are shared. Contexts and handles stay local.
+        /** @var NativeApi|null $binding */
+        static $binding = null;
+        if ($binding !== null) {
+            return $binding;
+        }
         if (!extension_loaded('ffi')) {
             throw new BackendUnavailableException('Enable PHP FFI for CUDA');
         }
@@ -63,11 +81,7 @@ final class NativeBridge
         if ($api->photon_abi_version() !== 2) {
             throw new BackendUnavailableException('Incompatible PHoton ABI, rebuild libphoton.so');
         }
-        $this->api = $api;
-        $this->context = $api->new('photon_context *');
-        if ($device !== null && $api->photon_context_create_on($device, FFI::addr($this->context)) !== 0) {
-            throw new BackendUnavailableException($api->photon_last_error());
-        }
+        return $binding = $api;
     }
 
     private function __clone()

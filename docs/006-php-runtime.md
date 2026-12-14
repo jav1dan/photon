@@ -60,3 +60,17 @@ The GPU suite also runs differential tests against a separately selected
 CPU backend. Finite results use an absolute tolerance of 1e-9 plus a
 relative tolerance of 1e-9. Tests check NaN and the sign of infinity
 separately. Run with `--fail-on-skipped` on hardware.
+
+## FFI declaration lifetime
+
+All NativeBridge instances in a CLI request reuse one validated FFI binding.
+The binding owns the C type descriptions used by PHP when accessing CData
+fields. Keep those descriptions alive across bridge destruction and repeated
+reads at the same PHP call site. Each bridge still creates its own context
+pointer and retains its own module IDs. Rebuilding the library requires
+starting a new PHP process.
+
+This addresses a suspected descriptor lifetime issue observed during the
+Milestone 8 coverage run on PHP 8.5.13. The crash dump placed the fault
+in ffi.so while reading photon_device.memory_bytes before a kernel launch.
+The dump identifies the failing access but does not establish the cause.

@@ -11,6 +11,20 @@ use PHPUnit\Framework\TestCase;
 
 final class CompileTest extends TestCase
 {
+    public function testBindingSurvivesBridgeDestruction(): void
+    {
+        $property = new ReflectionProperty(NativeBridge::class, 'api');
+        $bridge = new NativeBridge();
+        $api = $property->getValue($bridge);
+        self::assertInstanceOf(FFI::class, $api);
+        $binding = WeakReference::create($api);
+        unset($bridge, $api);
+        gc_collect_cycles();
+
+        $next = new NativeBridge();
+        self::assertSame($binding->get(), $property->getValue($next));
+    }
+
     public function testAllBenchmarkKernelsProducePtx(): void
     {
         $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
