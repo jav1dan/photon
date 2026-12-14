@@ -331,8 +331,11 @@ for p95, CUDA Events, cold and warm compilation, and the optional 100M run.
 [GitHub Actions](https://github.com/jav1dan/photon/actions/runs/49251310225)
 verified Composer installation, CPU tests, static analysis and coding
 standards on Ubuntu with PHP 8.4 and 8.5. GPU checks run separately on a
-trusted NVIDIA runner. The [RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
-passed 18 CTest cases and 143 PHPUnit tests with 560 assertions.
+trusted NVIDIA runner. On an RTX 3060 with driver API 13.5, a fresh
+checkout of the v0.2.0 candidate passed 18 CTest cases and 196 PHPUnit
+tests with 1,083 assertions and no skips. Compute Sanitizer memcheck
+reported no errors or leaks. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
+for the NVRTC cache checks.
 
 ```sh
 # PHP checks without CUDA
