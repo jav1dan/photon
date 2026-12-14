@@ -1,0 +1,71 @@
+examples/crypto.php
+  s_b78d39dcf8f6bf::t_28f6c5b2661440 9-10,22,35-36
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_a2e93b77ab90c2 139-140
+src/Attributes/ConstantTime.php
+  s_b78d39dcf8f6bf::t_9d91f574a41b8a 9-12,18
+src/Attributes/Int32.php
+  s_b78d39dcf8f6bf::t_252597b7da0337 1-15
+src/Attributes/NotSecret.php
+  s_b78d39dcf8f6bf::t_acc30e3c62f5e0 1-11
+src/Attributes/Range.php
+  s_b78d39dcf8f6bf::t_6339bdc2ed5eab 1-18
+src/Attributes/Secret.php
+  s_b78d39dcf8f6bf::t_4ab172630732d3 1-14
+src/Attributes/UInt16.php
+  s_b78d39dcf8f6bf::t_640331b1bd7b50 1-15
+src/Attributes/UInt32.php
+  s_b78d39dcf8f6bf::t_3729b95b477f00 1-15
+src/Attributes/UInt8.php
+  s_b78d39dcf8f6bf::t_387de0062dd55b 1-15
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_d2270dc362d0de 77-90
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_24f72f8d87e4d5 106-112,124-129
+src/Compiler/IR/BinaryOperation.php
+  s_b78d39dcf8f6bf::t_65518000b25684 16,18-19
+src/Compiler/IR/Parameter.php
+  s_b78d39dcf8f6bf::t_2730245fab3e7c 11,16
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_90765531668931 43,57-62
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_f5a4c73d55fb7e 86-87
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_6c946fcd93c994 13-19,27-34,41,44-45,47-48,61-62,64,68-87,98-101,103-126,129-142,144-151,153
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_5332ee43cc01d5 86-87,142-147
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_140e23d44e35f4 1-370
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_a34291fd80db96 24-26,53
+src/Memory/IntegerType.php
+  s_b78d39dcf8f6bf::t_fd26d295d0479d 44
+tests/Fixtures/constant.php
+  s_b78d39dcf8f6bf::t_4df40db073b2db 9,37-38
+tests/Fixtures/integers.php
+  s_b78d39dcf8f6bf::t_e06aa1744cd654 8-10,113-156
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_e2d8dde6667ec1 468-499
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_b89ff0f759de91 89-102
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_a81dcf0c3c756c 79-97
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_2184771e8f704a 133-134,179-185,258-259,263,266,273-274,276-288,291-292,294-339
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d4798e61c358f2d2d15ab16456c86ced85ba820c",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
