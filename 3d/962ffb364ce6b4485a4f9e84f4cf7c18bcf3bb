@@ -1,0 +1,73 @@
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_50473b16d7a0d1 17-38
+  s_ee185ceeab580e::t_71f26b6ba6444e 10,15-16,39-41
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_50473b16d7a0d1 89-90,143-144,146-147,168-169
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 86-88,94,184,192,227
+src/Backend/Resources.php
+  s_ee185ceeab580e::t_76215bd6013bec 7,30,52
+native/tests/native.cpp
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 18-20
+src/Codegen/Cuda/Symbols.php
+  s_ee185ceeab580e::t_76215bd6013bec 7,19-25,31,39
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_71f26b6ba6444e 16,48-50,52-63
+  s_ee185ceeab580e::t_50473b16d7a0d1 25,28,37-47,51,64
+  s_ee185ceeab580e::t_543add1168bd3c 65
+benchmarks/php.php
+  s_ee185ceeab580e::t_50473b16d7a0d1 9
+native/src/launch.cpp
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 45-46,50,90-91,100,103
+docs/limitations.md
+  s_ee185ceeab580e::t_8ab133354c3195 5
+native/include/photon.h
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 36-37
+  s_ee185ceeab580e::t_50473b16d7a0d1 38-39
+native/src/context.cpp
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 6-7,53-55
+tests/Unit/MemoryTest.php
+  s_ee185ceeab580e::t_71f26b6ba6444e 8,13-28
+native/src/context.hpp
+  s_ee185ceeab580e::t_c89d5e87aeaf8c 12,15,18,48,52
+  s_ee185ceeab580e::t_50473b16d7a0d1 32-33,49-51
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_76215bd6013bec 26
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_76215bd6013bec 22,49,57-60,160,163,210,219,228
+src/Codegen/Cuda/Generator.php
+  s_ee185ceeab580e::t_76215bd6013bec 7,13,24-27,31,38,40,42,47,49
+src/Memory/Buffer.php
+  s_ee185ceeab580e::t_76215bd6013bec 21,23,40,54
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_ee185ceeab580e::t_76215bd6013bec 7,22,59-61,74-76
+CHANGELOG.md
+  s_ee185ceeab580e::t_8ab133354c3195 5-6
+src/Memory/Float64.php
+  s_ee185ceeab580e::t_76215bd6013bec 12,18,23,29
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_76215bd6013bec 12,23-29,53,58
+src/Cache/KernelKey.php
+  s_ee185ceeab580e::t_76215bd6013bec 7,17-22,26-27
+src/Memory/FloatType.php
+  s_ee185ceeab580e::t_76215bd6013bec 1-59
+README.md
+  s_ee185ceeab580e::t_8ab133354c3195 8,112,116-134,244
+docs/type-system.md
+  s_ee185ceeab580e::t_8ab133354c3195 3,18-33
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3d962ffb364ce6b4485a4f9e84f4cf7c18bcf3bb",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
