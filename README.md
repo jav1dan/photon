@@ -110,6 +110,12 @@ reported errors and zero leaked bytes. Those tests cover one to three
 inputs, math functions, short-circuit division guards, recovery after
 division by zero, a descending loop, and buffer lifetime and ownership.
 
+The Milestone 5 build at `f2f65df` passed all 10 CTest cases on the same
+RTX 3060 (compute capability 8.6), including `native_gpu`. Compute Sanitizer
+reported zero errors and zero leaked bytes for that native test. It exercised
+module reuse after PTX release, context isolation and resource cleanup.
+All 93 PHPUnit tests passed again with 308 assertions and 96.51% line coverage.
+
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
