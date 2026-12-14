@@ -1,0 +1,43 @@
+bin/photon
+  s_ee185ceeab580e::t_594e09febac7b2 1-13
+docs/006-php-runtime.md
+  s_ee185ceeab580e::t_b5296e8716a403 29
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_696113faff557f 1-43
+docs/007-cache-cli.md
+  s_ee185ceeab580e::t_b5296e8716a403 1-43
+README.md
+  s_ee185ceeab580e::t_b5296e8716a403 72,75,106-132,141,148,178
+composer.json
+  s_ee185ceeab580e::t_594e09febac7b2 5,7
+phpunit.xml
+  s_ee185ceeab580e::t_696113faff557f 5
+src/CLI/Application.php
+  s_ee185ceeab580e::t_594e09febac7b2 1-75
+src/CLI/Doctor.php
+  s_ee185ceeab580e::t_594e09febac7b2 1-60
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_696113faff557f 7,39-50
+  s_ee185ceeab580e::t_b5296e8716a403 8,13,34-38
+  s_ee185ceeab580e::t_eecf8809d0e362 51
+tests/Unit/ApplicationTest.php
+  s_ee185ceeab580e::t_696113faff557f 1-32
+.github/workflows/ci.yml
+  s_ee185ceeab580e::t_696113faff557f 29
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "20e8152885abddcef72ce6fb4bbcaa717e62e12a",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
