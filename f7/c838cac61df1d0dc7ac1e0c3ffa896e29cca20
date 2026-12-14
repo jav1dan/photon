@@ -1,0 +1,19 @@
+docs/benchmarks/rtx3060-0.2.0.json
+  s_b78d39dcf8f6bf::t_233fcded02e5da 1-4858
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f7c838cac61df1d0dc7ac1e0c3ffa896e29cca20",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
