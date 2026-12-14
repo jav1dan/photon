@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_ffc69ea4f1c821 7
+README.md
+  s_b78d39dcf8f6bf::t_474fffbd6f1444 192-195
+docs/010-filter.md
+  s_b78d39dcf8f6bf::t_2862d95969d1bd 12-15,32-54,56-57,59-62,66-68,70,72-73,75
+docs/limitations.md
+  s_b78d39dcf8f6bf::t_6b83e250d5dbe2 8-10
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_b46c0a1c39b296 63-70
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_6f6aa662062557 53,62-64,192-196,199,202-204,208-210,212-213,215-216,218,225-229,233-234,236
+native/src/launch.hpp
+  s_b78d39dcf8f6bf::t_e8dc05c57d6945 17
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_5838aa4ca763c6 161-194,199-200,209-236
+native/tests/gpu.cpp
+  s_b78d39dcf8f6bf::t_dc62c0f26abdfe 89-95
+src/Backend/Contracts/FilterBackend.php
+  s_b78d39dcf8f6bf::t_eb77c5621362e1 1-15
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_56b8c9cef0e58b 8,23,25,80-85,100,104-110,116-129
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_8d39e11dddd408 38-39
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_2248a238a64d49 156-161,173-175,180,198-225,274,288-305
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_df3a40d14bf2fa 27,36-37
+src/Codegen/Cuda/CompactionGenerator.php
+  s_b78d39dcf8f6bf::t_8b5925473fac33 12-13,17-19,21,31-32,37-53,55-58,64,98-102,111,121
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_54a2e9e563defe 9,20-51,56-95,107-108,117-118,129-139
+src/Codegen/Cuda/StatementEmitter.php
+  s_b78d39dcf8f6bf::t_9dc79565592027 13-14,27
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_573e8e48c64a04 10,84-86,90
+tests/Fixtures/functions.php
+  s_b78d39dcf8f6bf::t_8c237cf92cf23e 146-151
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_1b177461860fea 122-152
+tests/Native/CompileTest.php
+  s_b78d39dcf8f6bf::t_fb655fb92a3fb0 17-18,62-83
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_da65d5fbf23512 6,38-68
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6c57b62346f7c9a9e833b239f049affcae8386c1",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
