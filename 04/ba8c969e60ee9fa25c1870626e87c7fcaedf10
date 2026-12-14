@@ -1,0 +1,29 @@
+docs/installation.md
+  s_ee185ceeab580e::t_75ea7d68e5cd03 40
+docs/006-php-runtime.md
+  s_ee185ceeab580e::t_75ea7d68e5cd03 82-91
+CHANGELOG.md
+  s_ee185ceeab580e::t_75ea7d68e5cd03 3-7
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_75ea7d68e5cd03 36-49
+README.md
+  s_ee185ceeab580e::t_75ea7d68e5cd03 10,225-226
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_75ea7d68e5cd03 29-32,225-231
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "04ba8c969e60ee9fa25c1870626e87c7fcaedf10",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
