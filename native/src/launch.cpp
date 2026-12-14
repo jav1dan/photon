@@ -130,11 +130,13 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
   auto result = std::make_unique<Buffer>(count, context.width);
   if (count) {
     const auto &api = driver();
-    Buffer status(1, sizeof(int));
-    check(api.clear(status.ptr, 0, 1));
+    // The status word lives in the context workspace: a fresh small
+    // allocation after freeing a large buffer can cost a millisecond.
+    auto status = context.workspace(1);
+    check(api.clear(status, 0, 1));
     auto length = count;
     auto args = inputs;
-    args.insert(args.end(), {&result->ptr, &length, &status.ptr});
+    args.insert(args.end(), {&result->ptr, &length, &status});
     std::optional<Timer> timer;
     if (milliseconds)
       timer.emplace().start.record();
@@ -146,7 +148,7 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
     if (timer)
       check(api.elapsed(milliseconds, timer->start.handle, timer->stop.handle));
     int failure = 0;
-    check(api.download(&failure, status.ptr, sizeof failure));
+    check(api.download(&failure, status, sizeof failure));
     if (failure)
       throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
     result->initialized = true;

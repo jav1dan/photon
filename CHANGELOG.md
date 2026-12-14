@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Keep the CUDA map status word in a reused context workspace instead of a fresh allocation per launch.
 - Compile kernels that return `bool`. Maps store them as 1.0 or 0.0.
 - Filter buffers with `bool` kernels and compact them with masks on CUDA and CPU.
 - Fuse CUDA filter predicates into compaction instead of building a mask.

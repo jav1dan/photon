@@ -52,8 +52,9 @@ public:
   Handles<Buffer> buffers;
   Handles<Module> modules;
   Handles<std::string> programs;
-  // Grow-only device workspace for compaction offsets. Allocating a small
-  // buffer right after freeing a large one can cost a millisecond.
+  // Grow-only device workspace for map status and compaction offsets.
+  // Allocating a small buffer right after freeing a large one can cost a
+  // millisecond.
   std::unique_ptr<Buffer> scratch;
   CUdeviceptr workspace(photon_id count);
 
