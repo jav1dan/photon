@@ -1,8 +1,21 @@
 #include "launch.hpp"
 #include <algorithm>
+#include <optional>
 
 namespace photon {
 namespace {
+struct Event final {
+  CUevent handle{};
+  Event() { check(driver().event_create(&handle, CU_EVENT_DEFAULT)); }
+  Event(const Event &) = delete;
+  ~Event() { driver().event_destroy(handle); }
+  void record() const { check(driver().record(handle, nullptr)); }
+};
+
+struct Timer {
+  Event start, stop;
+};
+
 // All generated parameters occupy one 64-bit slot. Query the actual
 // function before passing an argument array to the driver.
 unsigned input_count(CUfunction kernel) {
@@ -78,7 +91,7 @@ photon_id Invocation::map(const char *source) const {
   return run(module);
 }
 
-photon_id Invocation::run(const Module &module) const {
+photon_id Invocation::run(const Module &module, float *milliseconds) const {
   require(inputs.size() == module.arity, "Kernel input count mismatch");
   auto blocks = (count + module.threads - 1) / module.threads;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
@@ -91,9 +104,16 @@ photon_id Invocation::run(const Module &module) const {
     auto length = count;
     auto args = inputs;
     args.insert(args.end(), {&result->ptr, &length, &status.ptr});
+    std::optional<Timer> timer;
+    if (milliseconds)
+      timer.emplace().start.record();
     check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                      module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
+    if (timer)
+      timer->stop.record();
     check(api.sync());
+    if (timer)
+      check(api.elapsed(milliseconds, timer->start.handle, timer->stop.handle));
     int failure = 0;
     check(api.download(&failure, status.ptr, sizeof failure));
     if (failure)

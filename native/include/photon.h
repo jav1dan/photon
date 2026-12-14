@@ -34,6 +34,7 @@ int photon_device_info(int ordinal, photon_device *out);
 int photon_context_create(photon_context **out);
 int photon_context_create_on(int ordinal, photon_context **out);
 int photon_context_destroy(photon_context *ctx);
+int photon_free_memory(photon_context *ctx, photon_id *bytes);
 int photon_synchronize(photon_context *ctx);
 
 /* Trusted PHoton-generated source. Module loading copies the code. */
@@ -62,6 +63,11 @@ int photon_buffer_free(photon_context *ctx, photon_id buffer);
 int photon_kernel_launch(photon_context *ctx, photon_id module,
                          const photon_id *inputs, unsigned int arity,
                          photon_id *out);
+
+/* Synchronous launch with CUDA event timing. Empty input takes zero ms. */
+int photon_kernel_profile(photon_context *ctx, photon_id module,
+                          const photon_id *inputs, unsigned int arity,
+                          photon_id *out, float *milliseconds);
 
 /* ABI 2 convenience operations used by the PHP bridge. */
 int photon_upload(photon_context *ctx, const char *bytes, photon_id count,

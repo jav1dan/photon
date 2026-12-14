@@ -11,7 +11,7 @@ class Invocation final {
 
 public:
   Invocation(Context &context, const photon_id *ids, unsigned arity);
-  photon_id run(const Module &module) const;
+  photon_id run(const Module &module, float *milliseconds = nullptr) const;
   photon_id map(const char *source) const;
 };
 } // namespace photon

@@ -95,6 +95,15 @@ int photon_context_destroy(photon_context *ctx) {
   return guarded([&] { contexts.take(key(ctx))->close(); });
 }
 
+int photon_free_memory(photon_context *token, photon_id *bytes) {
+  return active(token, [&](Context &) {
+    output(bytes);
+    size_t available, total;
+    check(driver().memory_info(&available, &total));
+    *bytes = available;
+  });
+}
+
 int photon_synchronize(photon_context *ctx) {
   return active(ctx, [](Context &) { check(driver().sync()); });
 }
@@ -229,6 +238,18 @@ int photon_kernel_launch(photon_context *token, photon_id module,
   return active(token, [&](Context &ctx) {
     output(out);
     *out = Invocation(ctx, inputs, arity).run(ctx.modules.get(module));
+  });
+}
+
+int photon_kernel_profile(photon_context *token, photon_id module,
+                          const photon_id *inputs, unsigned arity,
+                          photon_id *out, float *milliseconds) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    require(milliseconds, "Missing timing output");
+    *milliseconds = 0;
+    *out = Invocation(ctx, inputs, arity)
+               .run(ctx.modules.get(module), milliseconds);
   });
 }
 

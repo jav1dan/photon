@@ -75,7 +75,10 @@ void exercise(const std::string &source) {
 
   const Values expected{5, 13, 17};
   for (int i = 0; i < 2; ++i) {
-    CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) == PHOTON_OK);
+    float milliseconds = -1;
+    CHECK(photon_kernel_profile(ctx, module, inputs, 2, &result,
+                                &milliseconds) == PHOTON_OK);
+    CHECK(milliseconds >= 0);
     CHECK(photon_synchronize(ctx) == PHOTON_OK);
     CHECK(photon_buffer_download(ctx, result, bytes, 3) == PHOTON_OK);
     CHECK(output == expected);

@@ -42,6 +42,7 @@ public:
   PHOTON_LOAD(push, cuCtxPushCurrent);
   PHOTON_LOAD(pop, cuCtxPopCurrent);
   PHOTON_LOAD(sync, cuCtxSynchronize);
+  PHOTON_LOAD(memory_info, cuMemGetInfo);
   PHOTON_LOAD(allocate, cuMemAlloc);
   PHOTON_LOAD(release, cuMemFree);
   PHOTON_LOAD(clear, cuMemsetD32);
@@ -53,6 +54,10 @@ public:
   PHOTON_LOAD(function_attribute, cuFuncGetAttribute);
   PHOTON_LOAD(parameter, cuFuncGetParamInfo);
   PHOTON_LOAD(launch, cuLaunchKernel);
+  PHOTON_LOAD(event_create, cuEventCreate);
+  PHOTON_LOAD(event_destroy, cuEventDestroy);
+  PHOTON_LOAD(record, cuEventRecord);
+  PHOTON_LOAD(elapsed, cuEventElapsedTime);
   // CUDA 13.2 added a direct count query. Older drivers only expose per-slot
   // metadata.
   using Count = CUresult(CUDAAPI *)(CUfunction, size_t *);
