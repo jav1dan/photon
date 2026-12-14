@@ -1,0 +1,89 @@
+examples/reduce.php
+  s_ee185ceeab580e::t_df392b8fd79b2a 1-16
+README.md
+  s_ee185ceeab580e::t_df392b8fd79b2a 157-171,197
+src/Runtime/Reduction.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 1-12
+native/src/launch.cpp
+  s_ee185ceeab580e::t_2fdc1d6ad768db 22,27-28,34-35,39,42,47-48,53,61-62,113,144-166
+  s_ee185ceeab580e::t_ccdc28e15083e3 167-169
+  s_b78d39dcf8f6bf::t_62b51eef34eec3 4,170-176
+native/src/context.hpp
+  s_ee185ceeab580e::t_2fdc1d6ad768db 31,35
+src/Backend/Cuda/NativeApi.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 34-35
+docs/009-reduce.md
+  s_ee185ceeab580e::t_df392b8fd79b2a 1-25
+  s_ee185ceeab580e::t_491283600c11a9 26-28
+  s_b78d39dcf8f6bf::t_f5e473d13502f7 29-39
+docs/limitations.md
+  s_ee185ceeab580e::t_df392b8fd79b2a 6-8
+native/src/launch.hpp
+  s_ee185ceeab580e::t_2fdc1d6ad768db 18
+src/Backend/Resources.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 75-81,115
+src/Codegen/Cuda/ReductionGenerator.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 1-45
+  s_ee185ceeab580e::t_aa004b40d5b470 46-48
+  s_b78d39dcf8f6bf::t_938e68e58731ac 49-81
+src/Backend/Cuda/NativeBridge.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 15,23,154,159,168,170-172,177-180,202-212
+  s_ee185ceeab580e::t_16d51dfbad3ea6 213-215
+tests/Integration/CpuRuntimeTest.php
+  s_ee185ceeab580e::t_2a5bc2c1587924 10,24-28
+  s_ee185ceeab580e::t_74c70b323a352b 29-30
+tests/Native/CompileTest.php
+  s_ee185ceeab580e::t_2a5bc2c1587924 13,18-42
+src/Runtime/Runtime.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 9-10,51-56
+  s_ee185ceeab580e::t_5ac77302d77f8f 57-58
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_2fdc1d6ad768db 136-159
+src/Cache/KernelKey.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 7
+  s_ee185ceeab580e::t_abde2b70a04076 8
+  s_b78d39dcf8f6bf::t_138bbd33dac9bd 20,29-30
+native/include/photon.h
+  s_ee185ceeab580e::t_2fdc1d6ad768db 52-56
+CHANGELOG.md
+  s_ee185ceeab580e::t_df392b8fd79b2a 5
+src/Backend/Contracts/ReductionBackend.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 1-13
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_b9c78dfe3b4fa7 8-10,21,119-131
+  s_ee185ceeab580e::t_f614ea7d36c19e 132-133
+native/tests/gpu.cpp
+  s_ee185ceeab580e::t_df392b8fd79b2a 82-84
+tests/GPU/CudaMapTest.php
+  s_ee185ceeab580e::t_2a5bc2c1587924 18,39-43,46-93,96-98
+  s_ee185ceeab580e::t_dcce2a1f8b8dde 44-45
+  s_ee185ceeab580e::t_b1f7163db8bc35 94-95
+  s_ee185ceeab580e::t_83ab6ab9ad346f 99-101
+  s_b78d39dcf8f6bf::t_6aca522f9f1eee 102
+tests/Unit/KernelCacheTest.php
+  s_b78d39dcf8f6bf::t_d182cad05a9f73 8-9,43-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "418dc288b3745d8fb5e1bba89a0e5bed929ef6b0",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    },
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
