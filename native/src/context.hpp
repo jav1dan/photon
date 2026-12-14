@@ -91,7 +91,10 @@ public:
 
   const unsigned width;
   const char *entry() const {
-    return width == 4 ? "photon_map_f32" : "photon_map";
+    // The name encodes the element width: integer kernels share it.
+    return width == 1 ? "photon_map_u8"
+           : width == 4 ? "photon_map_f32"
+                        : "photon_map";
   }
   Context(int ordinal, unsigned width);
   Context(const Context &) = delete;

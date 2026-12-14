@@ -12,17 +12,17 @@ trait BufferLayout
     /** @return int<0, max> */
     public function bytes(int $length): int
     {
-        if ($length < 0 || $length > intdiv(PHP_INT_MAX, $this->value)) {
+        if ($length < 0 || $length > intdiv(PHP_INT_MAX, $this->width())) {
             throw new BufferException("Invalid {$this->name} buffer length");
         }
-        return $length * $this->value;
+        return $length * $this->width();
     }
 
     public function length(string $bytes): int
     {
-        if (strlen($bytes) % $this->value !== 0) {
+        if (strlen($bytes) % $this->width() !== 0) {
             throw new BufferException("Invalid {$this->name} byte count");
         }
-        return intdiv(strlen($bytes), $this->value);
+        return intdiv(strlen($bytes), $this->width());
     }
 }

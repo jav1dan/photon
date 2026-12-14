@@ -13,6 +13,12 @@ enum FloatType: int
     case Float32 = 4;
     case Float64 = 8;
 
+    /** @return 4|8 */
+    public function width(): int
+    {
+        return $this->value;
+    }
+
     private function format(): string
     {
         return $this === self::Float32 ? 'g*' : 'e*';

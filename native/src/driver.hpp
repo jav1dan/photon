@@ -46,6 +46,7 @@ public:
   PHOTON_LOAD(allocate, cuMemAlloc);
   PHOTON_LOAD(release, cuMemFree);
   PHOTON_LOAD(clear, cuMemsetD32);
+  PHOTON_LOAD(clear_bytes, cuMemsetD8);
   PHOTON_LOAD(upload, cuMemcpyHtoD);
   PHOTON_LOAD(download, cuMemcpyDtoH);
   PHOTON_LOAD(load, cuModuleLoadDataEx);

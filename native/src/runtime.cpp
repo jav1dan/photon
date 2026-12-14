@@ -349,8 +349,7 @@ int photon_buffer_zeros(photon_context *token, photon_id count,
     output(out);
     auto buffer = std::make_unique<Buffer>(count, ctx.width, &ctx.pool);
     if (count)
-      check(driver().clear(buffer->ptr, 0,
-                           buffer->bytes() / sizeof(unsigned int)));
+      check(driver().clear_bytes(buffer->ptr, 0, buffer->bytes()));
     buffer->initialized = true;
     *out = ctx.buffers.store(std::move(buffer));
   });

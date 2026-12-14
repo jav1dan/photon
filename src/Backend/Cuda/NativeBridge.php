@@ -57,7 +57,7 @@ final class NativeBridge
         $this->context = $api->new('photon_context *');
         if (
             $device !== null
-            && $api->photon_context_create_typed($device, $type->value, FFI::addr($this->context)) !== 0
+            && $api->photon_context_create_typed($device, $type->width(), FFI::addr($this->context)) !== 0
         ) {
             throw new BackendUnavailableException($api->photon_last_error());
         }

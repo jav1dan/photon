@@ -20,8 +20,17 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- UInt8, UInt32 and UInt64 CUDA storage and transfers. UInt64 keeps the
+  64-bit pattern of PHP ints, as `pack('P')` does.
+  `photon_context_create_typed` accepts a width of 1.
 - `examples/mandelbrot.php` renders the Mandelbrot set to a PNG file and
   estimates its area with a fused `mapReduce()`.
+
+### Changed
+
+- `IntegerType` is no longer a backed enum, because widths repeat across
+  signed and unsigned cases. Use `IntegerType::width()` instead of `->value`.
+  `FloatType::width()` returns the same width as `FloatType->value`.
 
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 

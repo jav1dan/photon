@@ -219,9 +219,9 @@ Both run on CUDA in either precision and on the CPU backend. On CUDA,
 writes no mask. The result length is known only after the GPU counts the
 kept elements. See [compaction](docs/010-filter.md).
 
-### Signed integer buffers
+### Integer buffers
 
-Use a dedicated CUDA backend to store and transfer signed integers.
+Use a dedicated CUDA backend to store and transfer integers.
 
 ```php
 $ints = new Runtime(new CudaBackend(type: \Photon\Memory\IntegerType::Int32));
@@ -231,10 +231,13 @@ $copy = $ints->uploadBinary($buffer->toBinary());
 print_r($copy->toArray());
 ```
 
-Select `IntegerType::Int64` for the full 64-bit PHP integer range.
-Both formats support zero allocation, upload, download and release.
+Select `IntegerType::Int64` for the full 64-bit PHP integer range, or
+`UInt8`, `UInt32` and `UInt64` for unsigned data. UInt64 stores the
+two's complement bit pattern of a PHP int, so values from 2^63 upward
+appear as negative ints, as with `pack('P')`. Every format supports zero
+allocation, upload, download and release.
 Integer backends reject kernel compilation and mapping. See the
-[storage contract](docs/type-system.md#signed-integer-storage).
+[storage contract](docs/type-system.md#integer-storage).
 
 ### Language and execution limits
 

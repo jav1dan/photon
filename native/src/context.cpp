@@ -4,7 +4,7 @@
 
 namespace photon {
 Context::Context(int ordinal, unsigned width) : width(width) {
-  require(width == 4 || width == 8, "Invalid floating-point width");
+  require(width == 1 || width == 4 || width == 8, "Invalid element width");
   auto selected = describe(ordinal, device);
   pool.limit = device.memory_bytes / 4;
   const auto &api = driver();

@@ -396,13 +396,16 @@ final class CudaMapTest extends TestCase
     {
         foreach (IntegerType::cases() as $type) {
             $runtime = $this->runtime($type);
-            $values = $type === IntegerType::Int32
-                ? [-2147483648, 0, 2147483647]
-                : [PHP_INT_MIN, 9007199254740993, PHP_INT_MAX];
+            $values = match ($type) {
+                IntegerType::UInt8 => [0, 128, 255],
+                IntegerType::Int32 => [-2147483648, 0, 2147483647],
+                IntegerType::UInt32 => [0, 2147483648, 4294967295],
+                IntegerType::Int64, IntegerType::UInt64 => [PHP_INT_MIN, 9007199254740993, PHP_INT_MAX],
+            };
             $buffer = $runtime->upload($values);
             self::assertSame($type, $buffer->type);
             self::assertSame(3, $buffer->count());
-            self::assertSame(3 * $type->value, $buffer->sizeInBytes());
+            self::assertSame(3 * $type->width(), $buffer->sizeInBytes());
             self::assertSame($values, $buffer->toArray());
             self::assertSame($values, $runtime->uploadBinary($buffer->toBinary())->toArray());
             self::assertSame([0, 0, 0], $runtime->allocate(3)->toArray());

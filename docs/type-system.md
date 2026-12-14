@@ -26,24 +26,34 @@ into zero. The explicit PHP CPU backend retains double precision.
 
 A context owns one element width so allocation, transfers and output
 buffers agree even for empty maps. The additive ABI 2 constructor
-`photon_context_create_typed` accepts 4 or 8 bytes. Legacy constructors
+`photon_context_create_typed` accepts 1, 4 or 8 bytes. Legacy constructors
 select 8. Rebuild older libraries to expose the new symbol. Precision is
 part of the cache key. The loader requests `photon_map_f32` for four-byte
 contexts and `photon_map` otherwise because CUDA pointer sizes alone
 cannot distinguish the two layouts.
 
-## Signed integer storage
+## Integer storage
 
-A CUDA backend configured with `IntegerType::Int32` or `IntegerType::Int64`
-owns buffers of that type. Array uploads require lists of PHP integers.
-Int32 rejects values outside −2147483648 through 2147483647 before packing.
-Int64 uses the full signed range of the supported 64-bit PHP runtime.
+A CUDA backend configured with an `IntegerType` owns buffers of that type.
+Array uploads require lists of PHP integers in the range of the type:
 
-Binary transfers use little-endian two's complement, four or eight bytes per
-element. The caller supplies the type through the backend. Raw data carries
+| Type | Bytes | Accepted values |
+| --- | --- | --- |
+| `UInt8` | 1 | 0 through 255 |
+| `Int32` | 4 | −2147483648 through 2147483647 |
+| `UInt32` | 4 | 0 through 4294967295 |
+| `Int64` | 8 | every PHP int |
+| `UInt64` | 8 | every PHP int, read as its 64-bit pattern |
+
+PHP has no unsigned 64-bit integer. A UInt64 element from 2^63 upward
+downloads as the negative int with the same bits, as `unpack('P')` returns
+it. Values that differ only in that reading are the same element.
+
+Binary transfers use little-endian two's complement, one, four or eight
+bytes per element. The caller supplies the type through the backend. Raw data carries
 no type metadata. Incomplete elements are rejected before transfer.
 
 The existing native transfer API uses element width and copies bytes
-unchanged. Signed decoding happens at the PHP boundary. The compiler still
+unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. The compiler still
 accepts only floating-point kernel signatures. Integer contexts reject
 compilation before cache lookup and execution before the empty-map shortcut.
