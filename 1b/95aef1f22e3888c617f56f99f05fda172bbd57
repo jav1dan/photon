@@ -1,0 +1,94 @@
+docs/003-ir.md
+  s_ee185ceeab580e::t_01c2c5aa7c0e91 1-43
+src/Compiler/IR/TypeConversion.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-17
+src/Compiler/IR/FunctionCall.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-21
+src/Compiler/Lowering/Compiler.php
+  s_ee185ceeab580e::t_907a35f70b26ec 8-12,21,23-33,35-37,39-43,45-52
+src/Compiler/Semantic/LoopBounds.php
+  s_ee185ceeab580e::t_907a35f70b26ec 15-20,48
+src/Compiler/IR/Logic.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-11
+src/Compiler/IR/BinaryOperation.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-19
+src/Compiler/IR/Comparison.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-19
+src/Compiler/IR/KernelFunction.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-23
+src/Compiler/IR/Variable.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-18
+tests/Unit/CompilerTest.php
+  s_ee185ceeab580e::t_df80f198891a41 21-22,46,57
+src/Compiler/IR/ForLoop.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-22
+src/Compiler/IR/Relation.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-17
+src/Compiler/IR/Unary.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-11
+src/Backend/Contracts/Backend.php
+  s_ee185ceeab580e::t_df80f198891a41 7,15
+src/Backend/Cuda/CudaBackend.php
+  s_ee185ceeab580e::t_df80f198891a41 11,82
+README.md
+  s_ee185ceeab580e::t_01c2c5aa7c0e91 23-37
+src/Compiler/IR/Arithmetic.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-13
+src/Compiler/IR/UnaryOperation.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-19
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-99
+src/Compiler/IR/ReturnStatement.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-15
+src/Compiler/IR/IfStatement.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-21
+tests/Unit/LoweringTest.php
+  s_ee185ceeab580e::t_01c2c5aa7c0e91 48-50
+  s_ee185ceeab580e::t_21270a144901bc 1-47,51-112
+src/Codegen/Cuda/Generator.php
+  s_ee185ceeab580e::t_df80f198891a41 7-8,12,14-40
+src/Compiler/IR/Parameter.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-17
+src/Compiler/IR/Printer.php
+  s_ee185ceeab580e::t_631f19dfd7af4e 84
+  s_ee185ceeab580e::t_54fda5ff6eb0ab 1-83,85-87
+src/Compiler/IR/Position.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-12
+src/Compiler/IR/Assignment.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-16
+tests/Fixtures/series.ir
+  s_ee185ceeab580e::t_527323b4bcf309 1-20
+src/Compiler/IR/LogicalOperation.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-19
+tests/Fixtures/control.php
+  s_ee185ceeab580e::t_527323b4bcf309 18-20,23
+  s_ee185ceeab580e::t_631f19dfd7af4e 21,37
+  s_ee185ceeab580e::t_54fda5ff6eb0ab 1-7,9-17,22,24-36,38-41,49
+  s_ee185ceeab580e::t_21270a144901bc 8,42-48
+src/Compiler/IR/Constant.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-21
+src/Compiler/IR/Statement.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-12
+src/Compiler/IR/Expression.php
+  s_ee185ceeab580e::t_907a35f70b26ec 1-14
+src/Compiler/Lowering/StatementLowerer.php
+  s_ee185ceeab580e::t_df80f198891a41 1-96
+docs/002-frontend.md
+  s_ee185ceeab580e::t_01c2c5aa7c0e91 49-50
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1b95aef1f22e3888c617f56f99f05fda172bbd57",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
