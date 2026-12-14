@@ -4,13 +4,17 @@ permissions:
   contents: read
 jobs:
   php:
+    strategy:
+      matrix:
+        php: ['8.4', '8.5']
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
         with:
-          php-version: '8.4'
+          php-version: ${{ matrix.php }}
       - run: composer validate --strict && composer install --no-interaction
+      - run: tests/install.sh
       - run: composer test
       - run: composer analyse
       - run: composer style
@@ -26,5 +30,16 @@ jobs:
         run: >-
           compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1
           build/native_gpu_test tests/Fixtures/norm.cu
-      - run: php -d ffi.enable=1 vendor/bin/phpunit --testsuite native,gpu --display-skipped --fail-on-skipped
+      - name: Check native host memory
+        run: |
+          cmake -S native -B build/asan -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer"
+          cmake --build build/asan
+          ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=halt_on_error=1 \
+            ctest --test-dir build/asan -LE gpu --output-on-failure
+      - run: php -d ffi.enable=1 vendor/bin/phpunit --display-skipped --fail-on-skipped
+      - name: Check PHP GPU transfers and launches
+        run: >-
+          compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1
+          php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --fail-on-skipped
       - run: php -d ffi.enable=1 bin/photon benchmark --size=1000 --repeat=3
