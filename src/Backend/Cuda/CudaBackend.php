@@ -81,6 +81,21 @@ final class CudaBackend implements Backend
         return $this->buffer($this->bridge->launch($module, $handles), $length);
     }
 
+    /** @internal Run an extra launch and discard the output after timing it. */
+    public function profileMilliseconds(CompiledKernel $kernel, Buffer ...$inputs): float
+    {
+        $time = 0.0;
+        $this->resources->execute(
+            $this,
+            $kernel,
+            $inputs,
+            function (int $module, array $handles, int $length) use (&$time): Buffer {
+                return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
+            },
+        )->release();
+        return $time ?? throw new \LogicException('Missing CUDA event measurement');
+    }
+
     public function synchronize(): void
     {
         $this->bridge->synchronize();

@@ -25,6 +25,7 @@ interface NativeApi
     public function photon_device_info(int $ordinal, CData $out): int;
     public function photon_context_create_on(int $ordinal, CData $out): int;
     public function photon_context_destroy(CData $context): int;
+    public function photon_free_memory(CData $context, CData $bytes): int;
     public function photon_synchronize(CData $context): int;
     public function photon_device_count(CData $out): int;
     public function photon_nvrtc_version(CData $major, CData $minor): int;
@@ -34,5 +35,6 @@ interface NativeApi
     public function photon_buffer_zeros(CData $context, int $length, CData $out): int;
     public function photon_buffer_download(CData $context, int $id, CData $out, int $length): int;
     public function photon_buffer_free(CData $context, int $id): int;
+    public function photon_kernel_profile(CData $context, int $module, CData $inputs, int $arity, CData $out, CData $milliseconds): int;
     public function photon_kernel_launch(CData $context, int $module, CData $inputs, int $arity, CData $out): int;
 }

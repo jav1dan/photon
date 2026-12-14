@@ -2,11 +2,42 @@
 
 declare(strict_types=1);
 
+use Photon\Backend\Cuda\NativeBridge;
+use Photon\Cache\KernelCache;
 use Photon\CLI\Application;
+use Photon\Compiler\Lowering\Compiler;
+use Photon\Compiler\Timings;
 use PHPUnit\Framework\TestCase;
 
 final class CompileTest extends TestCase
 {
+    public function testAllBenchmarkKernelsProducePtx(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        $timings = new Timings();
+        $bridge = new NativeBridge(cache: $cache, timings: $timings);
+        try {
+            foreach (['add', 'multiply', 'norm', 'polynomial', 'trig', 'iterate'] as $case) {
+                $ir = (new Compiler())->compileFile(
+                    __DIR__ . '/../../benchmarks/kernels.php',
+                    'Photon\\Benchmarks\\' . $case,
+                );
+                $program = $bridge->compile($ir, 'compute_86');
+                self::assertStringContainsString('.entry photon_map(', $program->ptx);
+                $phases = $timings->take();
+                self::assertGreaterThan(0, $phases['codegen']);
+                self::assertGreaterThan(0, $phases['nvrtc']);
+                self::assertSame($program, $bridge->compile($ir, 'compute_86'));
+                self::assertSame([], $timings->take());
+            }
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
     public function testOfflineNvrtcAndPersistentCache(): void
     {
         $old = getenv('PHOTON_CACHE_DIR');

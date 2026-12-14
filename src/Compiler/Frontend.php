@@ -16,12 +16,18 @@ final readonly class Frontend
         private FunctionParser $parser = new FunctionParser(),
         private Analyzer $semantic = new Analyzer(),
         private TypeAnalyzer $types = new TypeAnalyzer(),
+        private ?Timings $timings = null,
     ) {
     }
 
     public function analyze(string $function): KernelSource
     {
-        return $this->validate((new SourceResolver($this->parser))->resolve($function));
+        $this->timings?->begin();
+        $source = (new SourceResolver($this->parser))->resolve($function);
+        $this->timings?->end('parse');
+        $validated = $this->validate($source);
+        $this->timings?->end('analysis');
+        return $validated;
     }
 
     public function analyzeFile(string $file, string $function): KernelSource

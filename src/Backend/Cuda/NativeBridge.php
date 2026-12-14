@@ -9,6 +9,7 @@ use FFI\CData;
 use Photon\Cache\KernelCache;
 use Photon\Cache\KernelKey;
 use Photon\Cache\Program;
+use Photon\Compiler\Timings;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
@@ -40,6 +41,7 @@ final class NativeBridge
         private readonly ?int $device = null,
         private readonly Generator $generator = new Generator(),
         private readonly KernelCache $cache = new KernelCache(),
+        private readonly ?Timings $timings = null,
     ) {
         if ($device !== null && ($device < 0 || $device > 2147483647)) {
             throw new BackendUnavailableException('Invalid CUDA device ordinal');
@@ -80,6 +82,13 @@ final class NativeBridge
                 error_log($this->api->photon_last_error());
             }
         }
+    }
+
+    public function freeMemory(): int
+    {
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_free_memory($this->context, $out));
+        return $this->id($out);
     }
 
     public function deviceCount(): int
@@ -128,8 +137,11 @@ final class NativeBridge
         }
         $key = new KernelKey($kernel, $target, $this->nvrtcVersion());
         return $this->cache->remember($key, function () use ($kernel, $key, $parts): Program {
+            $this->timings?->begin();
             $source = $this->generator->generate($kernel);
+            $this->timings?->end('codegen');
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
+            $this->timings?->end('nvrtc');
             if ($ptx === null) {
                 $at = $kernel->position;
                 throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
@@ -144,20 +156,30 @@ final class NativeBridge
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
+            $this->timings?->begin();
             $this->check($this->api->photon_module_load_ptx($this->context, $program->ptx, $module));
+            $this->timings?->end('module');
             $this->modules[$key] = $this->id($module);
         }
         return $this->modules[$key];
     }
 
     /** @param list<int> $handles */
-    public function launch(int $module, array $handles): int
+    public function launch(int $module, array $handles, ?float &$milliseconds = null): int
     {
         $arity = count($handles);
         $ids = $this->api->new("photon_id[$arity]");
         FFI::memcpy($ids, pack('Q*', ...$handles), FFI::sizeof($ids));
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_kernel_launch($this->context, $module, $ids, $arity, $out));
+        if ($milliseconds === null) {
+            $this->check($this->api->photon_kernel_launch($this->context, $module, $ids, $arity, $out));
+        } else {
+            $time = $this->api->new('float[1]');
+            $this->check($this->api->photon_kernel_profile($this->context, $module, $ids, $arity, $out, $time));
+            /** @var float $elapsed */
+            $elapsed = $time[0];
+            $milliseconds = $elapsed;
+        }
         return $this->id($out);
     }
 
