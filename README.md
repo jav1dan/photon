@@ -72,7 +72,7 @@ and error handling.
 Use Linux x86-64, PHP CLI 8.4.1+ with FFI and POSIX enabled, Composer 2, CMake 3.19+,
 a C++17 compiler and CUDA Toolkit 12.4+ with NVRTC. Execution requires a
 supported NVIDIA GPU and compatible driver. Run from the project root.
-Milestone 7 adds NVRTC target compilation and PTX loading to ABI 2. Rebuild the native
+Milestone 8 adds CUDA event timing and free memory queries to ABI 2. Rebuild the native
 library before using the updated FFI header, even if your previous library
 reports ABI 2.
 
@@ -130,6 +130,41 @@ Set `PHOTON_CACHE_DIR` to an absolute private directory to override it.
 Only use trusted paths without symlinks. Clearing the disk cache leaves
 modules in running processes intact.
 
+## Benchmarks
+
+Build the optional OpenMP reference executable before running the complete
+test suite or benchmarks. Enable PHP FFI as in the quick start.
+
+```sh
+cmake -S native -B build -DPHOTON_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release
+cmake --build build -j4
+XDEBUG_MODE=off php -d ffi.enable=1 -d memory_limit=1G bin/photon benchmark --case=norm --size=100000 --repeat=20
+```
+
+The [methodology](docs/benchmark-methodology.md) describes the six modes,
+CUDA Events, memory requirements and timing boundaries. See also
+[ADR 008](docs/008-benchmarks.md).
+
+### CPU measurements
+
+Measured on 2026-12-14 on an Intel Core i7-13700 under Linux x86-64
+with PHP 8.5.13 and GCC 16.2.1. Each cell gives median / p95 milliseconds
+for 100,000 elements. PHP includes binary conversions. C++ uses native
+double vectors. This run has no GPU measurements.
+
+```sh
+OMP_NUM_THREADS=4 php -d memory_limit=1G bin/photon benchmark --cpu --size=100000 --repeat=20
+```
+
+| Workload | PHP | PHP JIT | C++ | OpenMP (4) |
+|---|---:|---:|---:|---:|
+| Add | 5.750 / 6.231 | 3.935 / 4.425 | 0.120 / 0.129 | 0.056 / 0.082 |
+| Multiply | 6.451 / 6.631 | 3.922 / 4.284 | 0.113 / 0.113 | 0.052 / 0.058 |
+| Norm | 6.327 / 6.409 | 4.143 / 4.398 | 0.134 / 0.138 | 0.095 / 0.099 |
+| Polynomial | 6.270 / 6.338 | 4.386 / 4.883 | 0.141 / 0.155 | 0.064 / 0.082 |
+| Trig | 7.620 / 7.733 | 5.299 / 5.452 | 0.798 / 0.822 | 0.414 / 0.459 |
+| Iterate | 44.692 / 46.240 | 34.158 / 34.959 | 8.607 / 8.796 | 3.248 / 3.894 |
+
 ## Verification
 
 ```sh
@@ -171,11 +206,16 @@ reported zero errors and zero leaked bytes for that native test. It exercised
 module reuse after PTX release, context isolation and resource cleanup.
 All 93 PHPUnit tests passed again with 308 assertions and 96.51% line coverage.
 
+The Milestone 7 build at `20e8152` passed all 10 CTest cases and all
+130 PHPUnit tests (429 assertions) on the RTX 3060 with 94.66% line
+coverage. Compute Sanitizer reported zero errors and zero leaked bytes
+across 22 GPU tests. The CLI doctor verified a CUDA launch.
+
 ## Limits
 
 Use trusted, unchanged PHP source files in a single-threaded CLI process.
 CUDA selects device 0 by default and supports at most 509 input buffers.
-There is no automatic CPU fallback or benchmark suite.
+There is no automatic CPU fallback.
 
 See [ADR 001](docs/001-addition.md) for the compiler and resource model.
 The package name is provisional. MIT licensed.
