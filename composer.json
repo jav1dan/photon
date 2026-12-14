@@ -1,5 +1,5 @@
 {
-    "name": "photon/photon",
+    "name": "jav1dan/photon",
     "description": "Compile a restricted subset of PHP to CUDA",
     "license": "MIT",
     "bin": ["bin/photon"],

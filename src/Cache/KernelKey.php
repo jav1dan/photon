@@ -16,7 +16,7 @@ final readonly class KernelKey
     public function __construct(KernelFunction $kernel, string $target, string $nvrtc)
     {
         $this->metadata = [
-            'compiler' => '0.1.0-dev',
+            'compiler' => '0.1.0',
             'ir' => '1',
             'generator' => '1',
             'backend' => 'cuda',
