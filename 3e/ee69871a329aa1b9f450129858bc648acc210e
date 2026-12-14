@@ -1,0 +1,32 @@
+native/src/driver.hpp
+  s_ee185ceeab580e::t_4681a0307b9eca 57-60
+  s_ee185ceeab580e::t_4af27ce70505a8 45
+native/src/launch.cpp
+  s_ee185ceeab580e::t_4681a0307b9eca 3,7-18,94,107-109,112-113,115-116
+native/include/photon.h
+  s_ee185ceeab580e::t_4681a0307b9eca 67-71
+  s_ee185ceeab580e::t_4af27ce70505a8 37
+native/tests/gpu.cpp
+  s_ee185ceeab580e::t_4681a0307b9eca 78-81
+native/src/launch.hpp
+  s_ee185ceeab580e::t_4681a0307b9eca 14
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_4af27ce70505a8 98-106
+  s_ee185ceeab580e::t_4681a0307b9eca 244-255
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "3eee69871a329aa1b9f450129858bc648acc210e",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
