@@ -1,0 +1,21 @@
+tests/install.sh
+  s_ee185ceeab580e::t_388b879ffa8f92 7-11,28
+.github/workflows/ci.yml
+  s_ee185ceeab580e::t_388b879ffa8f92 8
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cd9948221ce4b7fd4fa8459aae6e070dad1e8c59",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
