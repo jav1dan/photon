@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_5a2768dc26d683 18
+docs/006-php-runtime.md
+  s_b78d39dcf8f6bf::t_b6305eb337775f 85-101
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_b84cf79872a513 45
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_ced0e5554bf87c 328-332,334
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_f6a6773e6e7374 154-176
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "76bcb57fcc1c7b1ea1f1b23d2806ca052b3254bd",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
