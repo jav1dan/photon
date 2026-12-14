@@ -79,6 +79,9 @@ void exercise(const std::string &source) {
         PHOTON_INVALID_ARGUMENT);
   CHECK(!result);
 
+  CHECK(photon_reduce(ctx, module, inputs[0], &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result);
   const Values expected{5, 13, 17};
   for (int i = 0; i < 2; ++i) {
     float milliseconds = -1;

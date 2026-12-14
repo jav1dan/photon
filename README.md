@@ -154,6 +154,21 @@ single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
 the same backend. CLI inspection and default benchmarks use Float64.
 
+### CUDA reductions (unreleased)
+
+Rebuild the native library and run [reduce.php](examples/reduce.php).
+Use `Reduction::Sum`, `Reduction::Min` or `Reduction::Max` with Float32 or
+Float64. The single result stays on the GPU until you download it.
+
+```php
+$values = $runtime->upload([3.0, -2.0, 7.0, 4.0]);
+$total = $runtime->reduce(\Photon\Runtime\Reduction::Sum, $values);
+echo $total->toArray()[0]; // 12
+```
+
+An empty sum returns zero. Minimum and maximum require a nonempty input.
+See [reduction semantics](docs/009-reduce.md) for rounding and NaN behavior.
+
 ### Signed integer buffers (unreleased)
 
 Use a dedicated CUDA backend to store and transfer signed integers.
@@ -179,7 +194,7 @@ Integer backends reject kernel compilation and mapping. See the
 - Kernels support arithmetic, [eleven math functions](docs/002-frontend.md#checked-subset),
   local variables, branches and non-nested `for` loops of up to 10,000 iterations.
 - Each map produces one result per index. CUDA supports up to 509 inputs.
-  Cross-index reads and reductions are outside the [supported subset](docs/limitations.md).
+  Cross-index reads inside a map are outside the [supported subset](docs/limitations.md).
 
 ## CLI and cache
 

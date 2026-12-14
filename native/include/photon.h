@@ -49,6 +49,11 @@ const char *photon_compile_target(const char *source, int major, int minor);
  * eight-byte slot (Float32 in the low word). Empty selects all buffers. */
 int photon_module_load_layout(photon_context *ctx, const char *ptx,
                               const char *layout, photon_id *module);
+/* Reductions consume a nonempty buffer and return a new one-element buffer. */
+int photon_reduction_load(photon_context *ctx, const char *ptx,
+                          photon_id *module);
+int photon_reduce(photon_context *ctx, photon_id module, photon_id input,
+                  photon_id *out);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);

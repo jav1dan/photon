@@ -12,6 +12,7 @@ use Photon\Cache\Program;
 use Photon\Compiler\Timings;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Codegen\Cuda\Generator;
+use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\BufferException;
 use Photon\Exception\CompilationException;
@@ -19,6 +20,7 @@ use Photon\Exception\DeviceException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Exception\MemoryException;
 use Photon\Exception\PhotonException;
+use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Runtime\DeviceInfo;
@@ -149,11 +151,12 @@ final class NativeBridge
         );
     }
 
-    public function compile(KernelFunction $kernel, ?string $target = null, string $layout = ''): Program
+    public function compile(KernelFunction|Reduction $kernel, ?string $target = null, string $layout = ''): Program
     {
         if ($this->type instanceof IntegerType) {
             throw new BufferException('Integer buffers cannot run floating-point kernels');
         }
+        $type = $this->type;
         if ($target === null) {
             $this->architecture ??= 'compute_' . str_replace('.', '', (string) $this->info()->computeCapability);
             $target = $this->architecture;
@@ -162,13 +165,19 @@ final class NativeBridge
             throw new PhotonException('Expected an architecture such as compute_86');
         }
         $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout): Program {
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type): Program {
             $this->timings?->begin();
-            $source = $this->generator->generate($kernel, $this->type, $layout);
+            $source = $kernel instanceof Reduction
+                ? (new ReductionGenerator())->generate($kernel, $type)
+                : $this->generator->generate($kernel, $type, $layout);
             $this->timings?->end('codegen');
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
             $this->timings?->end('nvrtc');
             if ($ptx === null) {
+                if ($kernel instanceof Reduction) {
+                    $name = '<reduction:' . strtolower($kernel->name) . '>';
+                    throw new CompilationException('PHT4003', $name, 0, $this->api->photon_last_error());
+                }
                 $at = $kernel->position;
                 throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
             }
@@ -188,6 +197,20 @@ final class NativeBridge
             $this->modules[$key] = $this->id($module);
         }
         return $this->modules[$key];
+    }
+
+    public function reduce(Reduction $operation, int $input): int
+    {
+        $program = $this->compile($operation);
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->check($this->api->photon_reduction_load($this->context, $program->ptx, $module));
+            $this->modules[$key] = $this->id($module);
+        }
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_reduce($this->context, $this->modules[$key], $input, $out));
+        return $this->id($out);
     }
 
     /** @param list<int|float> $handles */

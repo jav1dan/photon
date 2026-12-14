@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Photon\Cache;
 
+use Photon\Codegen\Cuda\ReductionGenerator;
+use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Position;
@@ -15,7 +17,7 @@ final readonly class KernelKey
     public string $hash;
 
     public function __construct(
-        KernelFunction $kernel,
+        KernelFunction|Reduction $kernel,
         string $target,
         string $nvrtc,
         FloatType $type = FloatType::Float64,
@@ -24,7 +26,8 @@ final readonly class KernelKey
         $this->metadata = [
             'compiler' => '0.1.0',
             'ir' => '1',
-            'generator' => '2',
+            // Map and reduction sources come from separate generators.
+            'generator' => $kernel instanceof Reduction ? 'reduction-' . ReductionGenerator::VERSION : '2',
             'precision' => $type->name,
             'layout' => $layout,
             'backend' => 'cuda',

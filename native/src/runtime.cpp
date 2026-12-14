@@ -133,6 +133,30 @@ const char *photon_compile_target(const char *source, int major, int minor) {
   return status == PHOTON_OK ? text.c_str() : nullptr;
 }
 
+int photon_reduction_load(photon_context *token, const char *ptx,
+                          photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(ptx && *ptx, "Missing reduction PTX");
+    auto entry = ctx.width == 4 ? "photon_reduce_f32" : "photon_reduce";
+    std::string text(ptx);
+    require(text.find(".version ") != std::string::npos &&
+                text.find(std::string(".entry ") + entry + "(") !=
+                    std::string::npos,
+            "Expected reduction PTX");
+    *module = ctx.modules.store(
+        std::make_unique<Module>(text, ctx.device, entry, "", true));
+  });
+}
+
+int photon_reduce(photon_context *token, photon_id module, photon_id input,
+                  photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = reduce(ctx, ctx.modules.get(module), ctx.buffers.get(input));
+  });
+}
+
 int photon_module_load_ptx(photon_context *token, const char *ptx,
                            photon_id *module) {
   return photon_module_load_layout(token, ptx, "", module);

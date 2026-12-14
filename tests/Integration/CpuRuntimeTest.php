@@ -7,6 +7,7 @@ use Photon\Exception\BufferException;
 use Photon\Exception\CompilationException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Runtime\Runtime;
+use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
@@ -18,6 +19,13 @@ final class CpuRuntimeTest extends TestCase
     protected function setUp(): void
     {
         $this->runtime = new Runtime(new CpuBackend());
+    }
+
+    public function testUnsupportedReductionFailsExplicitly(): void
+    {
+        $input = $this->runtime->upload([1.0]);
+        $this->expectException(KernelExecutionException::class);
+        $this->runtime->reduce(Reduction::Sum, $input);
     }
 
     public function testBroadcastKeepsInputOrder(): void

@@ -15,6 +15,7 @@ use Photon\Runtime\Runtime;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
+use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
@@ -33,6 +34,70 @@ final class CudaMapTest extends TestCase
             }
             throw $error;
         }
+    }
+
+    public function testParallelReductions(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            foreach ([1, 255, 256, 257, 2048, 2049, 65537, 262145, 600001] as $length) {
+                $values = array_fill(0, $length - 1, 1.0);
+                $values[] = 4.0;
+                $input = $runtime->upload($values);
+                $sum = $runtime->reduce(Reduction::Sum, $input);
+                self::assertSame($type, $sum->type);
+                self::assertSame(1, $sum->count());
+                self::assertSame([$length + 3.0], $sum->toArray());
+                self::assertSame([4.0], $runtime->reduce(Reduction::Max, $input)->toArray());
+                self::assertSame([$length === 1 ? 4.0 : 1.0], $runtime->reduce(Reduction::Min, $input)->toArray());
+                self::assertSame($values, $input->toArray());
+            }
+            $negative = $runtime->upload(array_fill(0, 257, -3.5));
+            $max = $runtime->reduce(Reduction::Max, $negative);
+            self::assertSame([-2.5], $runtime->map('First\add', $max, 1.0)->toArray());
+            $nan = $runtime->upload([2.0, NAN, 1.0]);
+            foreach (Reduction::cases() as $operation) {
+                self::assertNan($runtime->reduce($operation, $nan)->toArray()[0]);
+            }
+            // NaN inside a grid-stride tail, far beyond the first pass.
+            foreach ([0, 2049, 600000] as $at) {
+                $values = array_fill(0, 600001, 1.0);
+                $tail = $runtime->upload(array_values(array_replace($values, [$at => NAN])));
+                foreach (Reduction::cases() as $operation) {
+                    self::assertNan($runtime->reduce($operation, $tail)->toArray()[0], "$operation->name at $at");
+                }
+            }
+        }
+    }
+
+    public function testEmptyReduction(): void
+    {
+        $runtime = $this->runtime();
+        $input = $runtime->allocate(0);
+        self::assertSame([0.0], $runtime->reduce(Reduction::Sum, $input)->toArray());
+        foreach ([Reduction::Min, Reduction::Max] as $operation) {
+            try {
+                $runtime->reduce($operation, $input);
+                self::fail('Empty extrema must fail');
+            } catch (BufferException $error) {
+                self::assertStringContainsString('nonempty', $error->getMessage());
+            }
+        }
+    }
+
+    public function testReductionRejectsForeignBuffer(): void
+    {
+        $runtime = $this->runtime();
+        $foreign = $this->runtime()->allocate(0);
+        $this->expectException(BufferException::class);
+        $runtime->reduce(Reduction::Sum, $foreign);
+    }
+
+    public function testReductionRejectsIntegerStorage(): void
+    {
+        $runtime = $this->runtime(IntegerType::Int32);
+        $this->expectException(BufferException::class);
+        $runtime->reduce(Reduction::Sum, $runtime->allocate(1));
     }
 
     public function testBroadcastWithCompiledKernelAndBothPrecisions(): void

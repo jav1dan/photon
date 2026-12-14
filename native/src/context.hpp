@@ -28,10 +28,11 @@ class Module final {
 public:
   CUfunction kernel = nullptr;
   const std::string layout;
+  const bool reduction;
   unsigned arity = 0;
   unsigned threads = 0;
   Module(const std::string &ptx, const photon_device &device, const char *entry,
-         const std::string &layout = "");
+         const std::string &layout = "", bool reduction = false);
   Module(const Module &) = delete;
   ~Module();
   void unload();

@@ -10,10 +10,36 @@ use Photon\Compiler\Timings;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Exception\BufferException;
+use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 final class CompileTest extends TestCase
 {
+    public function testReductionKernelsCompileToDistinctPtxEntries(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $cache = new KernelCache($dir);
+        $keys = [];
+        try {
+            foreach (FloatType::cases() as $type) {
+                $bridge = new NativeBridge(cache: $cache, type: $type);
+                $entry = $type === FloatType::Float32 ? 'photon_reduce_f32' : 'photon_reduce';
+                foreach (Reduction::cases() as $operation) {
+                    $program = $bridge->compile($operation, 'compute_86');
+                    self::assertStringContainsString(".entry {$entry}(", $program->ptx);
+                    self::assertStringContainsString('bar.sync', $program->ptx);
+                    self::assertSame($program, $bridge->compile($operation, 'compute_86'));
+                    $keys[] = $program->key->hash;
+                }
+            }
+            self::assertCount(6, array_unique($keys));
+        } finally {
+            $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
     public function testIntegerStorageRejectsFloatKernelsBeforeCompilation(): void
     {
         $bridge = new NativeBridge(type: IntegerType::Int64);

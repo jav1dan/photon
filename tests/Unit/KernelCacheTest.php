@@ -5,6 +5,8 @@ declare(strict_types=1);
 use Photon\Cache\KernelCache;
 use Photon\Cache\KernelKey;
 use Photon\Cache\Program;
+use Photon\Codegen\Cuda\ReductionGenerator;
+use Photon\Runtime\Reduction;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Exception\CacheException;
 use PHPUnit\Framework\TestCase;
@@ -36,6 +38,14 @@ final class KernelCacheTest extends TestCase
         $file = "$this->dir/kernel.php";
         file_put_contents($file, "<?php #[\\Photon\\Attributes\\Kernel] function example(float \$x): float { return \$x + $body; }");
         return new KernelKey((new Compiler())->compileFile($file, 'example'), $target, $version);
+    }
+
+    public function testReductionKeysTrackTheirOwnGeneratorVersion(): void
+    {
+        self::assertSame('2', $this->key->metadata['generator']);
+        $sum = new KernelKey(Reduction::Sum, 'compute_86', '13.5');
+        self::assertSame('reduction-' . ReductionGenerator::VERSION, $sum->metadata['generator']);
+        self::assertNotSame($sum->hash, (new KernelKey(Reduction::Max, 'compute_86', '13.5'))->hash);
     }
 
     public function testCacheFlagsFollowNvrtcSupport(): void

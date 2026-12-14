@@ -6,6 +6,8 @@ namespace Photon\Runtime;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
+use Photon\Backend\Contracts\ReductionBackend;
+use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
 
 final readonly class Runtime
@@ -44,6 +46,14 @@ final readonly class Runtime
     {
         $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
         return $this->backend->execute($kernel, ...array_values($inputs));
+    }
+
+    public function reduce(Reduction $operation, Buffer $input): Buffer
+    {
+        if (!$this->backend instanceof ReductionBackend) {
+            throw new KernelExecutionException('Backend does not support reductions');
+        }
+        return $this->backend->reduce($operation, $input);
     }
 
     public function synchronize(): void

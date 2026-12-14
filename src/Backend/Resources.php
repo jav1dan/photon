@@ -72,6 +72,13 @@ final class Resources
         return $kernel;
     }
 
+    /** @return B */
+    public function data(Buffer $input): int|string
+    {
+        $input->count();
+        return $this->buffers[$input] ?? throw new BufferException('Incompatible input buffers');
+    }
+
     /** @return K */
     private function resolve(CompiledKernel $kernel): int|\Closure
     {
@@ -105,7 +112,7 @@ final class Resources
             if ($input->count() !== $length) {
                 throw new BufferException('Input lengths differ');
             }
-            $data[] = $this->buffers[$input] ?? throw new BufferException('Incompatible input buffers');
+            $data[] = $this->data($input);
         }
         if ($length === null) {
             throw new BufferException('At least one input buffer is required');

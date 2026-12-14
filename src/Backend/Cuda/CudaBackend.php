@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
+use Photon\Backend\Contracts\ReductionBackend;
+use Photon\Runtime\Reduction;
+use Photon\Exception\BufferException;
 use Photon\Backend\Resources;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
@@ -15,7 +18,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend
+final class CudaBackend implements Backend, ReductionBackend
 {
     /** @var Resources<int, \Closure(string): int> */
     private readonly Resources $resources;
@@ -111,6 +114,21 @@ final class CudaBackend implements Backend
             },
         )->release();
         return $time ?? throw new \LogicException('Missing CUDA event measurement');
+    }
+
+    public function reduce(Reduction $operation, Buffer $input): Buffer
+    {
+        $id = $this->resources->data($input);
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Reduction requires floating-point buffers');
+        }
+        if ($input->count() === 0) {
+            if ($operation !== Reduction::Sum) {
+                throw new BufferException('Minimum and maximum require a nonempty buffer');
+            }
+            return $this->allocate(1);
+        }
+        return $this->buffer($this->bridge->reduce($operation, $id), 1);
     }
 
     public function synchronize(): void
