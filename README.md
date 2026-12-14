@@ -285,6 +285,11 @@ Each value divides median PHP time by median PHoton time. Values below
 1× favor PHP. The highest ratio in this sweep, **65.89×**, was for 32 iterative
 square-root updates on 100,000 elements.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-speedup-dark.svg">
+  <img src="docs/images/benchmark-speedup-light.svg" alt="Line chart: PHoton speedup over plain PHP from 1,000 to 10 million elements. Five workloads reach 17 to 21 times at 100,000 elements; iterate reaches 66 times." width="760">
+</picture>
+
 | Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
 |---|---:|---:|---:|---:|---:|
 | add | 3.04× | 10.25× | 17.33× | 12.89× | 8.33× |
@@ -295,6 +300,11 @@ square-root updates on 100,000 elements.
 | iterate | 8.13× | 44.99× | 65.89× | 56.78× | 44.29× |
 
 ### Median time for one million elements (ms)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-million-dark.svg">
+  <img src="docs/images/benchmark-million-light.svg" alt="Dot plots on a log scale: median time for one million elements for PHP, PHP JIT, C++, OpenMP, handwritten CUDA and PHoton, one panel per workload." width="760">
+</picture>
 
 | Workload | PHP | PHP JIT | C++ | OpenMP (4) | Handwritten CUDA | PHoton |
 |---|---:|---:|---:|---:|---:|---:|
@@ -312,6 +322,11 @@ elements per workload. Median times include upload and download.
 Float32 transfers 12 MB per workload and Float64 transfers 24 MB. The PHP
 baseline uses double precision. Use Float32 only where its rounding and
 range are acceptable.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-precision-dark.svg">
+  <img src="docs/images/benchmark-precision-light.svg" alt="Grouped bars: PHoton Float64 and Float32 times for one million elements; Float32 is 2 to 4 times faster." width="760">
+</picture>
 
 | Workload | Float64 (ms) | Float32 (ms) | Float32 vs Float64 | Float32 vs PHP |
 |---|---:|---:|---:|---:|
@@ -341,6 +356,10 @@ For a short run, replace `--repeat=20` with `--case=norm --size=10000 --repeat=3
 Use `--cpu` for the four CPU baselines. The CLI writes JSON when the run
 finishes. See the [measurement protocol](docs/benchmark-methodology.md)
 for p95, CUDA Events, cold and warm compilation, and the optional 100M run.
+
+The charts come from the [sweep data](docs/benchmarks/rtx3060-0.2.0.json).
+Redraw them from a new run with
+`php benchmarks/charts.php benchmark.json docs/images`.
 
 ## Verification
 
