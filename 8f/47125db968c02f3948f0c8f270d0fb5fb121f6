@@ -1,0 +1,25 @@
+benchmarks/reference.cpp
+  s_ee185ceeab580e::t_e7783845c525e8 11,137
+  s_ee185ceeab580e::t_c8afc82e561573 4,135-136,141-146
+  s_ee185ceeab580e::t_ebba20ba42a71c 1-3,5-9,12-131,138-140,147-161,167-176
+  s_ee185ceeab580e::t_4af27ce70505a8 10,132-134,162-166
+native/CMakeLists.txt
+  s_ee185ceeab580e::t_4af27ce70505a8 54-56
+  s_ee185ceeab580e::t_ebba20ba42a71c 47-53,57-61
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "8f47125db968c02f3948f0c8f270d0fb5fb121f6",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
