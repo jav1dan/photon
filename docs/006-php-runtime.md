@@ -74,3 +74,8 @@ This addresses a suspected descriptor lifetime issue observed during the
 Milestone 8 coverage run on PHP 8.5.13. The crash dump placed the fault
 in ffi.so while reading photon_device.memory_bytes before a kernel launch.
 The dump identifies the failing access but does not establish the cause.
+
+After the binding change in `4c7ad02`, three consecutive full runs on the
+RTX 3060 with PHP 8.5.13 and Xdebug 3.5.3 coverage completed without a
+crash or skipped tests. Each run passed 142 tests with 557 assertions
+and covered 1,142 of 1,218 lines (93.76%).
