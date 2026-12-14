@@ -79,3 +79,13 @@ After the binding change in `4c7ad02`, three consecutive full runs on the
 RTX 3060 with PHP 8.5.13 and Xdebug 3.5.3 coverage completed without a
 crash or skipped tests. Each run passed 142 tests with 557 assertions
 and covered 1,142 of 1,218 lines (93.76%).
+
+## Synchronous downloads
+
+Each CUDA bridge retains one FFI staging array, growing on demand up to
+8 MiB to cover the one-million-element Float64 benchmark. Larger downloads
+use a temporary allocation so an occasional large result cannot permanently
+raise the retained capacity. The native copy completes synchronously and
+checks the element count. FFI::string copies only the requested bytes into
+an independent PHP string. Asynchronous transfers would require separate
+storage for each outstanding copy.

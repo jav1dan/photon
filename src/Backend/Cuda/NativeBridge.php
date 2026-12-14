@@ -26,6 +26,10 @@ use Photon\Runtime\KernelDefinition;
 /** @internal One CUDA context. All native pointers stay inside this binding. */
 final class NativeBridge
 {
+    private const MAX_RETAINED_DOWNLOAD_BYTES = 8 * 1024 * 1024;
+
+    private ?CData $downloadBuffer = null;
+
     /** @var NativeApi */
     private readonly object $api;
     private readonly CData $context;
@@ -218,7 +222,13 @@ final class NativeBridge
             return '';
         }
         $size = Float64::bytes($length);
-        $bytes = $this->api->new("char[$size]");
+        $bytes = $this->downloadBuffer;
+        if ($bytes === null || FFI::sizeof($bytes) < $size) {
+            $bytes = $this->api->new("char[$size]");
+            if ($size <= self::MAX_RETAINED_DOWNLOAD_BYTES) {
+                $this->downloadBuffer = $bytes;
+            }
+        }
         $this->check($this->api->photon_buffer_download($this->context, $id, $bytes, $length));
         return FFI::string($bytes, $size);
     }

@@ -7,8 +7,7 @@ PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
 NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
 it to every index of one or more equal-length Float64 buffers.
 
-**v0.1.0 release candidate.** Install from source while Packagist publication
-is pending. The CUDA backend targets Linux x86-64. You can inspect generated
+**[v0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)** is available from source. The CUDA backend targets Linux x86-64. You can inspect generated
 code and run the explicit CPU backend without a GPU.
 
 ## Quick start
@@ -223,8 +222,8 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 
 ## Roadmap and contributing
 
-The next release step is publishing v0.1.0 on GitHub and confirming the
-Composer package name `jav1dan/photon` on Packagist. See the
+The v0.2 roadmap includes Float32, integer buffers, scalar broadcasting,
+reductions, filtering and more math functions. See the
 [changelog](CHANGELOG.md) for the release scope.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·

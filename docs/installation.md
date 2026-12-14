@@ -37,7 +37,7 @@ toolkit-only verification use `inspect examples/norm.php calculate --ptx
 --arch=compute_86` in place of `doctor`. Only doctor launches a probe.
 See [cache permissions](007-cache-cli.md) if a directory is rejected.
 
-## Application dependency before publication
+## Local application dependency
 
 Use a local path repository with an absolute path to your checkout.
 From an application with its own composer.json run the following commands,

@@ -33,6 +33,20 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testBinaryDownloadsReturnIndependentSnapshots(): void
+    {
+        $runtime = $this->runtime();
+        $original = pack('e*', 1.0, -0.0, 3.0);
+        $buffer = $runtime->uploadBinary($original);
+        $snapshot = $buffer->toBinary();
+        foreach ([3, 1, 0, 1024, 1048576, 1048577, 2] as $length) {
+            $payload = str_repeat(pack('e', -2.5), $length);
+            self::assertSame($payload, $runtime->uploadBinary($payload)->toBinary());
+            self::assertSame($original, $snapshot);
+        }
+        self::assertSame($original, $buffer->toBinary());
+    }
+
     public function testBenchmarkCompilationAndTiming(): void
     {
         $this->runtime();

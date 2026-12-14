@@ -1,6 +1,10 @@
 # Changelog
 
-## 0.1.0 — Unreleased
+## Unreleased
+
+- Reuse up to 8 MiB of host memory per CUDA context for binary downloads.
+
+## [0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)
 
 PHoton compiles named PHP functions marked with `#[Kernel]` to CUDA C++
 and PTX. Each GPU thread evaluates one element of a Float64 map.
