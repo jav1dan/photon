@@ -1,14 +1,66 @@
+#pragma once
+
+/* ABI 2. Single-threaded Linux x86-64 CLI. All sizes are element counts
+ * unless named bytes. IDs are opaque and belong to their creating context. */
 typedef struct photon_context photon_context;
 typedef unsigned long long photon_id;
+typedef enum {
+  PHOTON_OK = 0,
+  PHOTON_INVALID_ARGUMENT = 1,
+  PHOTON_INVALID_HANDLE = 2,
+  PHOTON_DRIVER_ERROR = 3,
+  PHOTON_COMPILATION_ERROR = 4,
+  PHOTON_OUT_OF_MEMORY = 5,
+  PHOTON_EXECUTION_ERROR = 6,
+  PHOTON_INTERNAL_ERROR = 7,
+  PHOTON_DRIVER_UNAVAILABLE = 8
+} photon_status;
+
+typedef struct {
+  char name[256];
+  photon_id memory_bytes;
+  int major;
+  int minor;
+  int max_grid_x;
+  int max_threads_per_block;
+  int driver_version;
+} photon_device;
+
 int photon_abi_version(void);
+/* Valid on this thread until the next operation. */
 const char *photon_last_error(void);
+int photon_device_count(int *out);
+int photon_device_info(int ordinal, photon_device *out);
 int photon_context_create(photon_context **out);
+int photon_context_create_on(int ordinal, photon_context **out);
 int photon_context_destroy(photon_context *ctx);
+int photon_synchronize(photon_context *ctx);
+
+/* Trusted PHoton-generated source. Module loading copies the code. */
+int photon_compile(photon_context *ctx, const char *source, photon_id *code);
+int photon_compiled_code_free(photon_context *ctx, photon_id code);
+int photon_module_load(photon_context *ctx, photon_id code, photon_id *module);
+int photon_module_unload(photon_context *ctx, photon_id module);
+
+/* Allocation is uninitialized. Upload or download exactly count doubles. */
+int photon_buffer_alloc(photon_context *ctx, photon_id count, photon_id *out);
+int photon_buffer_upload(photon_context *ctx, photon_id buffer,
+                         const char *bytes, photon_id count);
+int photon_buffer_download(photon_context *ctx, photon_id buffer, char *bytes,
+                           photon_id count);
+int photon_buffer_free(photon_context *ctx, photon_id buffer);
+
+/* Synchronous. Inputs are in declaration order. Success publishes a new buffer.
+ * The kernel tail is (output, count, status). */
+int photon_kernel_launch(photon_context *ctx, photon_id module,
+                         const photon_id *inputs, unsigned int arity,
+                         photon_id *out);
+
+/* ABI 2 convenience operations used by the PHP bridge. */
 int photon_upload(photon_context *ctx, const char *bytes, photon_id count,
                   photon_id *out);
 int photon_download(photon_context *ctx, photon_id buffer, char *bytes,
                     photon_id count);
 int photon_release(photon_context *ctx, photon_id buffer);
-/* Inputs in declaration order. The kernel tail is (output, count, status). */
 int photon_map(photon_context *ctx, const char *source, const photon_id *inputs,
                unsigned int arity, photon_id *out);

@@ -1,11 +1,12 @@
 #include "compiler.hpp"
+#include "api.hpp"
 #include <nvrtc.h>
 #include <stdexcept>
 
 namespace {
 void check(nvrtcResult result) {
   if (result != NVRTC_SUCCESS)
-    throw std::runtime_error(nvrtcGetErrorString(result));
+    throw photon::Error(PHOTON_COMPILATION_ERROR, nvrtcGetErrorString(result));
 }
 struct Program {
   nvrtcProgram handle = nullptr;
@@ -29,8 +30,8 @@ std::string compile_ptx(const char *source, int major, int minor) {
     check(nvrtcGetProgramLogSize(program.handle, &size));
     std::string log(size, '\0');
     check(nvrtcGetProgramLog(program.handle, log.data()));
-    throw std::runtime_error(std::string(nvrtcGetErrorString(status)) + " " +
-                             log);
+    throw photon::Error(PHOTON_COMPILATION_ERROR,
+                        std::string(nvrtcGetErrorString(status)) + " " + log);
   }
   check(nvrtcGetPTXSize(program.handle, &size));
   std::string ptx(size, '\0');

@@ -1,0 +1,130 @@
+#include "check.hpp"
+#include <array>
+#include <fstream>
+#include <iostream>
+#include <iterator>
+#include <limits>
+#include <memory>
+
+namespace {
+using Owner =
+    std::unique_ptr<photon_context, decltype(&photon_context_destroy)>;
+
+Owner create() {
+  photon_context *ctx = nullptr;
+  CHECK(photon_context_create_on(0, &ctx) == PHOTON_OK);
+  CHECK(ctx && !*photon_last_error());
+  return Owner(ctx, photon_context_destroy);
+}
+
+using Values = std::array<double, 3>;
+void upload(photon_context *ctx, photon_id id, const Values &data) {
+  CHECK(photon_buffer_upload(ctx, id,
+                             reinterpret_cast<const char *>(data.data()),
+                             data.size()) == PHOTON_OK);
+}
+
+void exercise(const std::string &source) {
+  auto owner = create();
+  auto other = create();
+  auto ctx = owner.get();
+  photon_id code = 0, module = 0, result = 0;
+  CHECK(photon_compile(ctx, "invalid CUDA", &code) == PHOTON_COMPILATION_ERROR);
+  CHECK(!code && std::string(photon_last_error()).find("kernel.cu") !=
+                     std::string::npos);
+  const char *wrong_shape =
+      R"(extern "C" __global__ void photon_map(double *p) { p[0] = 1.0; })";
+  CHECK(photon_compile(ctx, wrong_shape, &code) == PHOTON_OK);
+  CHECK(photon_module_load(ctx, code, &module) == PHOTON_INVALID_ARGUMENT);
+  CHECK(module == 0);
+  CHECK(photon_compiled_code_free(ctx, code) == PHOTON_OK);
+  CHECK(photon_compile(ctx, source.c_str(), &code) == PHOTON_OK);
+  CHECK(photon_module_load(other.get(), code, &module) ==
+        PHOTON_INVALID_HANDLE);
+  CHECK(photon_module_load(ctx, code, &module) == PHOTON_OK);
+  CHECK(photon_compiled_code_free(ctx, code) == PHOTON_OK);
+  CHECK(photon_compiled_code_free(ctx, code) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_module_unload(other.get(), module) == PHOTON_INVALID_HANDLE);
+
+  photon_id inputs[2]{};
+  CHECK(photon_buffer_alloc(ctx, std::numeric_limits<photon_id>::max(),
+                            &result) == PHOTON_INVALID_ARGUMENT);
+  for (auto &input : inputs)
+    CHECK(photon_buffer_alloc(ctx, 3, &input) == PHOTON_OK);
+  Values output{};
+  auto bytes = reinterpret_cast<char *>(output.data());
+  CHECK(photon_buffer_download(ctx, inputs[0], bytes, 3) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_buffer_upload(ctx, inputs[0], bytes, 2) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_buffer_free(other.get(), inputs[0]) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_buffer_free(ctx, module) == PHOTON_INVALID_HANDLE);
+  upload(ctx, inputs[0], {3, 5, 8});
+  upload(ctx, inputs[1], {4, 12, 15});
+  CHECK(photon_kernel_launch(ctx, module, inputs, 1, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_kernel_launch(ctx, module, inputs, 510, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(!result);
+
+  const Values expected{5, 13, 17};
+  for (int i = 0; i < 2; ++i) {
+    CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) == PHOTON_OK);
+    CHECK(photon_synchronize(ctx) == PHOTON_OK);
+    CHECK(photon_buffer_download(ctx, result, bytes, 3) == PHOTON_OK);
+    CHECK(output == expected);
+    CHECK(photon_buffer_free(ctx, result) == PHOTON_OK);
+    CHECK(photon_buffer_free(ctx, result) == PHOTON_INVALID_HANDLE);
+    std::swap(inputs[0], inputs[1]);
+  }
+  photon_id empty = 0;
+  CHECK(photon_buffer_alloc(ctx, 0, &empty) == PHOTON_OK);
+  photon_id pair[] = {empty, inputs[0]};
+  CHECK(photon_kernel_launch(ctx, module, pair, 2, &result) ==
+        PHOTON_INVALID_ARGUMENT);
+  pair[1] = empty;
+  CHECK(photon_kernel_launch(ctx, module, pair, 2, &result) == PHOTON_OK);
+  CHECK(photon_buffer_download(ctx, result, nullptr, 0) == PHOTON_OK);
+  CHECK(photon_module_unload(ctx, module) == PHOTON_OK);
+  CHECK(photon_kernel_launch(ctx, module, inputs, 2, &result) ==
+        PHOTON_INVALID_HANDLE);
+  CHECK(photon_module_unload(ctx, module) == PHOTON_INVALID_HANDLE);
+
+  // Leave a program, a module and buffers for deterministic teardown.
+  CHECK(photon_compile(ctx, source.c_str(), &code) == PHOTON_OK);
+  CHECK(photon_module_load(ctx, code, &module) == PHOTON_OK);
+  CHECK(photon_context_destroy(owner.release()) == PHOTON_OK);
+  auto replacement = create();
+  CHECK(photon_context_destroy(ctx) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_synchronize(ctx) == PHOTON_INVALID_HANDLE);
+  CHECK(photon_synchronize(replacement.get()) == PHOTON_OK);
+}
+
+} // namespace
+
+int main(int argc, char **argv) try {
+  CHECK(argc == 2);
+  std::ifstream file(argv[1]);
+  CHECK(file.good());
+  std::string source(std::istreambuf_iterator<char>(file), {});
+  int count = 0;
+  int status = photon_device_count(&count);
+  if ((status == PHOTON_OK && count == 0) ||
+      status == PHOTON_DRIVER_UNAVAILABLE) {
+    std::cerr << "CUDA device unavailable: " << photon_last_error() << '\n';
+    return 77;
+  }
+  CHECK(status == PHOTON_OK && count > 0);
+  photon_device info{};
+  CHECK(photon_device_info(0, &info) == PHOTON_OK);
+  CHECK(info.name[0] && info.memory_bytes && info.major > 0 &&
+        info.max_grid_x > 0);
+  std::cout << info.name << " compute_" << info.major << info.minor << '\n';
+  exercise(source);
+  return 0;
+} catch (const std::exception &error) {
+  std::cerr << error.what() << '\n';
+  return 1;
+}

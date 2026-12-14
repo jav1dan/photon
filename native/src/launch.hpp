@@ -1,0 +1,17 @@
+#pragma once
+#include "context.hpp"
+#include <vector>
+
+namespace photon {
+// Input addresses remain valid while the context owns the underlying buffers.
+class Invocation final {
+  Context &context;
+  std::vector<void *> inputs;
+  photon_id count;
+
+public:
+  Invocation(Context &context, const photon_id *ids, unsigned arity);
+  photon_id run(const Module &module) const;
+  photon_id map(const char *source) const;
+};
+} // namespace photon
