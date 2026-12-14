@@ -116,6 +116,12 @@ buffers in a per-context pool, so a loop of same-size maps skips
 `cuMemAlloc`. Call `CudaBackend::trim()` to return pooled memory to the
 driver. See [limitations](docs/limitations.md).
 
+Large downloads spend most of their time on page faults in PHP's
+allocator, not on the GPU copy. Run PHP with `USE_ZEND_ALLOC_HUGE_PAGES=1`
+to use transparent huge pages for big strings. On the RTX 3060 this cut
+a one-million-element Float64 download from about 2.6 ms to 1.4 ms. The
+setting applies to the whole process. See [synchronous downloads](docs/006-php-runtime.md#synchronous-downloads).
+
 ### Scalar broadcasting (unreleased)
 
 Rebuild the native library before running [scale.php](examples/scale.php).

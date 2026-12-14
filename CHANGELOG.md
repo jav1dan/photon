@@ -15,7 +15,7 @@
 
 - Add opt-in Float32 buffers and arithmetic for CUDA. Rebuild libphoton.
 
-- Reuse up to 8 MiB of host memory per CUDA context for binary downloads.
+- Download CUDA results straight into the returned PHP string without a staging copy.
 
 ## [0.1.0](https://github.com/jav1dan/photon/releases/tag/v0.1.0)
 

@@ -82,10 +82,20 @@ and covered 1,142 of 1,218 lines (93.76%).
 
 ## Synchronous downloads
 
-Each CUDA bridge retains one FFI staging array, growing on demand up to
-8 MiB to cover the one-million-element Float64 benchmark. Larger downloads
-use a temporary allocation so an occasional large result cannot permanently
-raise the retained capacity. The native copy completes synchronously and
-checks the element count. FFI::string copies only the requested bytes into
-an independent PHP string. Asynchronous transfers would require separate
-storage for each outstanding copy.
+The bridge allocates the result string first and lets the driver copy
+into it directly. PHP FFI passes a string argument for a `char *`
+parameter as a pointer to the string's own bytes. The string is created
+locally with `str_repeat` and is not shared with any other variable
+until the bridge returns it, so the in-place write cannot change another
+value. There is no staging buffer and no second copy. The native copy
+completes synchronously and checks the element count. Asynchronous
+transfers would require separate storage for each outstanding copy.
+
+On the RTX 3060 the driver copies into already touched pageable memory
+at about 15 GB/s. Most of the remaining time goes to page faults on the
+freshly mapped PHP string. Zend MM maps every allocation above 2 MiB
+anew. Running PHP with `USE_ZEND_ALLOC_HUGE_PAGES=1` lets those mappings
+use transparent huge pages when the kernel allows `madvise`. That cut a
+one-million-element Float64 download from about 2.6 ms to about 1.4 ms
+and a ten-million-element download from about 30 ms to about 12 ms.
+The setting affects the whole process, so PHoton leaves it to the user.

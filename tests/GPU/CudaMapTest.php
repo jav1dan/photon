@@ -151,6 +151,29 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testDownloadsReturnIndependentStrings(): void
+    {
+        foreach (FloatType::cases() as $type) {
+            $runtime = $this->runtime($type);
+            $format = $type === FloatType::Float32 ? 'g' : 'e';
+            $one = $runtime->upload([1.5]);
+            $two = $runtime->upload([2.5]);
+            $first = $one->toBinary();
+            $alias = $first;
+            $second = $two->toBinary();
+            $again = $one->toBinary();
+            self::assertSame(pack($format, 1.5), $first);
+            self::assertSame($first, $alias);
+            self::assertSame(pack($format, 2.5), $second);
+            self::assertSame($first, $again);
+            $large = $runtime->uploadBinary(str_repeat(pack($format, 0.25), 300000));
+            $copy = $large->toBinary();
+            $runtime->map('First\\add', $large, 1.0)->toBinary();
+            self::assertSame(str_repeat(pack($format, 0.25), 300000), $copy);
+            self::assertSame(pack($format, 1.5), $first);
+        }
+    }
+
     public function testPooledBuffersAreReusedSafely(): void
     {
         foreach (FloatType::cases() as $type) {
