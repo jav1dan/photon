@@ -21,12 +21,17 @@ as `\sqrt($x)` for standalone analysis.
 
 ## Checked subset
 
-- One argument-free Kernel attribute, one or more distinct required float
-  parameters passed by value, a float or bool return type and one final
-  return whose expression has the same type.
+- One argument-free Kernel attribute, one or more distinct required
+  parameters passed by value, all float or all int, a float, int or bool
+  return type that matches them or is bool, and one final return whose
+  expression has the same type.
 - Float64 arithmetic with `+`, `-`, `*`, `/`, unary minus and the corresponding
   compound assignments. Integer literals and counters may participate in
-  float arithmetic. Integer-only arithmetic and integer locals are rejected.
+  float arithmetic. Integer-only `+`, `-`, `*` and negation are rejected.
+- Int64 locals with `&`, `|`, `^`, `~`, `<<`, `>>`, `%`, their compound
+  assignments, `intdiv()` and the functions of `Photon\u8`, `Photon\u32`,
+  `Photon\u64`, `Photon\mod` and `Photon\ct`, called by qualified or
+  imported name. See [integer kernels](011-integers.md).
 - Math functions with float results:
   - powers and logarithms: abs, sqrt, exp, expm1, log, log10, log1p, pow;
   - trigonometry: sin, cos, tan, asin, acos, atan, atan2, deg2rad, rad2deg, pi;

@@ -20,6 +20,7 @@ use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
+require_once __DIR__ . '/../Fixtures/integers.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -411,6 +412,87 @@ final class CudaMapTest extends TestCase
             self::assertSame([0, 0, 0], $runtime->allocate(3)->toArray());
             self::assertSame([], $runtime->uploadBinary('')->toArray());
             $buffer->release();
+        }
+    }
+
+    public function testIntegerKernelsMatchTheCpuBitForBit(): void
+    {
+        mt_srand(5);
+        $edge = [0, 1, -1, 2, 63, 64, 65, PHP_INT_MAX, PHP_INT_MIN, 0xFFFFFFFF, 0x80000000, 255, 7, -7];
+        $a = $b = $m = [];
+        foreach ($edge as $x) {
+            foreach ($edge as $y) {
+                [$a[], $b[]] = [$x, $y];
+            }
+        }
+        for ($i = 0; $i < 400; ++$i) {
+            $a[] = mt_rand(PHP_INT_MIN, PHP_INT_MAX);
+            $b[] = mt_rand(0, 3) > 0 ? mt_rand(PHP_INT_MIN, PHP_INT_MAX) : mt_rand(-70, 70);
+        }
+        foreach ($a as $i => $_) {
+            $m[] = $i % 3 === 0 ? mt_rand(PHP_INT_MIN, -1) : mt_rand(1, $i % 3 === 1 ? 1000 : PHP_INT_MAX);
+        }
+        foreach (IntegerType::cases() as $type) {
+            $gpu = $this->runtime($type);
+            $cpu = new Runtime(new CpuBackend($type));
+            $x = array_map($type->wrap(...), $a);
+            $y = array_map($type->wrap(...), $b);
+            $z = array_map(static fn (int $v): int => $type->wrap($v) ?: 1, $m);
+            $shifts = array_map(static fn (int $v): int => $v & 63, $y);
+            /** @var array<string, list<list<int>>> $cases */
+            $cases = [
+                'mix' => [$x, $y], 'shift' => [$x, $shifts], 'wrapping' => [$x, $y], 'words' => [$x, $y],
+                'bytes' => [$x, $y], 'modular' => [$x, $y, $z], 'unsigned' => [$x, $y], 'pick' => [$x, $y],
+                'counter' => [$x], 'identity' => [$x],
+                'power' => [array_slice($x, 0, 120), array_slice($y, 0, 120), array_slice($z, 0, 120)],
+            ];
+            foreach ($cases as $kernel => $columns) {
+                self::assertSame(
+                    $cpu->map("Bits\\$kernel", ...array_map($cpu->upload(...), $columns))->toArray(),
+                    $gpu->map("Bits\\$kernel", ...array_map($gpu->upload(...), $columns))->toArray(),
+                    "$type->name $kernel",
+                );
+            }
+            self::assertSame(
+                $cpu->map('Bits\\modular', $cpu->upload($x), 3, $type === IntegerType::UInt8 ? 251 : -59)->toArray(),
+                $gpu->map('Bits\\modular', $gpu->upload($x), 3, $type === IntegerType::UInt8 ? 251 : -59)->toArray(),
+                "$type->name broadcast",
+            );
+        }
+    }
+
+    public function testIntegerKernelErrors(): void
+    {
+        $runtime = $this->runtime(IntegerType::Int64);
+        $one = $runtime->upload([1]);
+        foreach ([
+            ['Bits\\remainder', [$one, 0], 'Modulo by zero in CUDA kernel'],
+            ['Bits\\quotient', [$one, 0], 'Division by zero in CUDA kernel'],
+            ['Bits\\quotient', [$runtime->upload([PHP_INT_MIN]), -1], 'Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel'],
+            ['Bits\\shift', [$one, -1], 'Bit shift by negative number in CUDA kernel'],
+            ['Bits\\power', [$one, 1, 0], 'Modulo by zero in CUDA kernel'],
+        ] as [$kernel, $arguments, $message]) {
+            try {
+                $runtime->map($kernel, ...$arguments);
+                self::fail("$kernel succeeded");
+            } catch (KernelExecutionException $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
+        self::assertSame([0], $runtime->map('Bits\\remainder', $runtime->upload([PHP_INT_MIN]), -1)->toArray());
+        foreach ([
+            fn () => $runtime->map('Bits\\float', $one),
+            fn () => $runtime->map('Bits\\shift', $one, 1.0),
+            fn () => $runtime->mapReduce(Reduction::Sum, 'Bits\\identity', $one),
+            fn () => $runtime->filter('Bits\\unsigned', $one, $one),
+            fn () => $this->runtime()->map('Bits\\identity', $this->runtime()->upload([1.0])),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('Type mismatch accepted');
+            } catch (BufferException) {
+                self::addToAssertionCount(1);
+            }
         }
     }
 

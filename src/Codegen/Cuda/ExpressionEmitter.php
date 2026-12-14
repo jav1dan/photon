@@ -6,6 +6,7 @@ namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
 use Photon\Compiler\IR;
+use Photon\Compiler\Semantic\IntegerFunctions;
 use Photon\Exception\CompilationException;
 
 final readonly class ExpressionEmitter
@@ -35,6 +36,15 @@ final readonly class ExpressionEmitter
         if ($expr->operator === IR\Arithmetic::Divide) {
             return "photon_div($left, $right, status)";
         }
+        $helper = match ($expr->operator) {
+            IR\Arithmetic::ShiftLeft => 'shl',
+            IR\Arithmetic::ShiftRight => 'shr',
+            IR\Arithmetic::Modulo => 'mod',
+            default => null,
+        };
+        if ($helper !== null) {
+            return $this->symbols->integer($helper) . "($left, $right, status)";
+        }
         // The frontend requires identical operand types for comparisons.
         $operator = match ($expr->operator) {
             IR\Relation::Identical => '==',
@@ -47,6 +57,14 @@ final readonly class ExpressionEmitter
     private function call(IR\FunctionCall $expr): string
     {
         $arguments = array_map($this->emit(...), $expr->arguments);
+        if (isset(IntegerFunctions::SIGNATURES[$expr->name])) {
+            // photon\u32\add becomes photon_u32_add.
+            $helper = str_replace('\\', '_', (string) preg_replace('/^photon\\\\/', '', $expr->name));
+            if (in_array($helper, IntegerHelpers::STATUS, true)) {
+                $arguments[] = 'status';
+            }
+            return $this->symbols->integer($helper) . '(' . implode(', ', $arguments) . ')';
+        }
         $suffix = $this->symbols->type === FloatType::Float32 ? 'f' : '';
         $pi = $this->literal(M_PI);
         return match ($expr->name) {

@@ -11,6 +11,7 @@ use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Runtime\Reduction;
 use Photon\Exception\BufferException;
 use Photon\Backend\Resources;
+use Photon\Backend\IntegerArgument;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Memory\Buffer;
@@ -76,6 +77,7 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
 
     public function compile(KernelDefinition $kernel): CompiledKernel
     {
+        $this->resources->check($kernel->ir);
         $bridge = $this->bridge;
         $modules = ['map:' => $bridge->load($kernel)];
         // Fused filter and map-reduce modules load on first use, per argument
@@ -95,14 +97,14 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
         );
     }
 
-    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
+    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float|int ...$inputs): Buffer
     {
         return $this->resources->execute($this, $kernel, $inputs, $this->run(...));
     }
 
     /**
      * @param \Closure(string, bool): int $resolve
-     * @param list<int|float> $handles
+     * @param list<int|float|IntegerArgument> $handles
      */
     private function run(\Closure $resolve, array $handles, int $length, ?float &$time = null): Buffer
     {
@@ -110,18 +112,22 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
         return $this->buffer($this->bridge->launch($module, $handles, $time), $length);
     }
 
-    /** @param list<int|float> $handles */
+    /** @param list<int|float|IntegerArgument> $handles */
     private static function layout(array $handles): string
     {
         $layout = '';
         foreach ($handles as $handle) {
-            $layout .= is_float($handle) ? 's' : 'b';
+            $layout .= is_int($handle) ? 'b' : 's';
         }
         return str_contains($layout, 's') ? $layout : '';
     }
 
-    public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float ...$arguments): Buffer
+    public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer
     {
+        $this->resources->data($values);
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Filters require floating-point buffers');
+        }
         return $this->resources->execute(
             $this,
             $predicate,
@@ -134,7 +140,7 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
     }
 
     /** @internal Run an extra launch and discard the output after timing it. */
-    public function profileMilliseconds(CompiledKernel $kernel, Buffer|float ...$inputs): float
+    public function profileMilliseconds(CompiledKernel $kernel, Buffer|float|int ...$inputs): float
     {
         $time = 0.0;
         $this->resources->execute(
@@ -163,8 +169,11 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
         return $this->buffer($this->bridge->reduce($operation, $id), 1);
     }
 
-    public function mapReduce(Reduction $operation, CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer
+    public function mapReduce(Reduction $operation, CompiledKernel|KernelDefinition $kernel, Buffer|float|int ...$inputs): Buffer
     {
+        if ($this->type instanceof IntegerType) {
+            throw new BufferException('Reduction requires floating-point buffers');
+        }
         $result = $this->resources->execute(
             $this,
             $kernel,

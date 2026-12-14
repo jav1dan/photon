@@ -27,7 +27,7 @@ final class Analyzer
             throw new SemanticException('PHT1002', $file, $line, 'Expected only #[Kernel] without arguments');
         }
         if ($function->byRef || !$function->params) {
-            throw new SemanticException('PHT1003', $file, $line, 'Expected float parameters and a value return');
+            throw new SemanticException('PHT1003', $file, $line, 'Expected parameters and a value return');
         }
         $names = [];
         foreach ($function->params as $param) {
@@ -54,14 +54,31 @@ final class Analyzer
             throw new UnsupportedSyntaxException('PHT1010', $source->file, $line, 'Expected a direct math call');
         }
         $global = strtolower((string) $name);
+        // Qualified and imported names are already resolved to Photon\...
+        if (isset(IntegerFunctions::SIGNATURES[$global]) && str_starts_with($global, 'photon\\')) {
+            if (isset($source->declarations[$global]) || !function_exists($global)) {
+                throw new SemanticException('PHT1010', $source->file, $line, "Unsupported function $name");
+            }
+            $arity = count(IntegerFunctions::SIGNATURES[$global][0]);
+            $this->checkArguments($source, $call, (string) $name, $arity, $arity);
+            $call->setAttribute('photon.builtin', $global);
+            return;
+        }
         $qualified = $name->getAttribute('namespacedName');
         $local = $qualified instanceof Name ? strtolower((string) $qualified) : '';
         if (($local !== '' && (isset($source->declarations[$local]) || function_exists($local)))
-            || !isset(MathFunctions::ARITY[$global]) || isset($source->declarations[$global])
+            || !(isset(MathFunctions::ARITY[$global]) || $global === 'intdiv') || isset($source->declarations[$global])
             || !function_exists($global) || !(new \ReflectionFunction($global))->isInternal()) {
             throw new SemanticException('PHT1010', $source->file, $line, "Unsupported function $name");
         }
-        [$minimum, $maximum] = MathFunctions::ARITY[$global];
+        [$minimum, $maximum] = MathFunctions::ARITY[$global] ?? [2, 2];
+        $this->checkArguments($source, $call, (string) $name, $minimum, $maximum);
+        $call->setAttribute('photon.builtin', $global);
+    }
+
+    private function checkArguments(KernelSource $source, FuncCall $call, string $name, int $minimum, ?int $maximum): void
+    {
+        $line = $call->getStartLine();
         if (count($call->args) < $minimum || ($maximum !== null && count($call->args) > $maximum)) {
             throw new SemanticException('PHT1011', $source->file, $line, "Wrong argument count for $name");
         }
@@ -70,6 +87,5 @@ final class Analyzer
                 throw new SemanticException('PHT1011', $source->file, $line, 'Expected positional arguments');
             }
         }
-        $call->setAttribute('photon.builtin', $global);
     }
 }

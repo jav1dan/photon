@@ -9,7 +9,6 @@ use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Parameter;
 use Photon\Compiler\IR\Position;
 use Photon\Compiler\Source\KernelSource;
-use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Compiler\TypeSystem\TypeAnalyzer;
 use PhpParser\Node\Expr\Variable;
 
@@ -40,7 +39,7 @@ final readonly class Compiler
             $parameters[] = new Parameter(
                 new Position($source->file, $parameter->getStartLine()),
                 $parameter->var->name,
-                ScalarType::Float64,
+                TypeAnalyzer::parameterType($parameter->type) ?? throw new \LogicException('Expected a validated parameter type'),
             );
         }
         $statements = new StatementLowerer(new ExpressionLowerer($source->file));

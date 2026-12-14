@@ -131,11 +131,12 @@ final class FrontendTest extends TestCase
         yield 'no final return' => ['$x += 1;', '1004'];
         yield 'invalid return' => ['return $x > 1.0;', '2003'];
         yield 'integer arithmetic' => ['return $x + (2 * 3);', '2003'];
-        yield 'integer local' => ['$i = 1; return $x;', '2003'];
+        yield 'integer addition' => ['$i = 1; $i = $i + $i; return $x;', '2003'];
         yield 'compound read' => ['$y += $x; return $x;', '2002'];
         yield 'compound bool' => ['$x += true; return $x;', '2003'];
         yield 'strict comparison' => ['$b = $x === 1; return $x;', '2003'];
-        yield 'unsupported operator' => ['return $x % 2;', '1004'];
+        yield 'float modulo' => ['return $x % 2;', '2003'];
+        yield 'unsupported operator' => ['return $x ** 2;', '1004'];
         yield 'global' => ['global $a; return $a;', '1004'];
         yield 'superglobal' => ['return $_GET;', '1004'];
         yield 'dynamic variable' => ['return $$x;', '1004'];
@@ -152,7 +153,8 @@ final class FrontendTest extends TestCase
         yield 'mixed max' => ['return max($x, 1);', '2003'];
         yield 'predicate value' => ['return is_nan($x);', '2003'];
         yield 'predicate argument' => ['return sqrt(is_nan($x));', '2003'];
-        yield 'unlisted math' => ['return intdiv($x, 2);', '1010'];
+        yield 'float intdiv' => ['return intdiv($x, 2);', '2003'];
+        yield 'unlisted math' => ['return intval($x);', '1010'];
         yield 'pow arity' => ['return pow($x);', '1011'];
         yield 'named argument' => ['return sqrt(num: $x);', '1011'];
         yield 'dynamic call' => ['return $x($x);', '1010'];
@@ -173,6 +175,23 @@ final class FrontendTest extends TestCase
         yield 'counter shadows parameter' => ['for ($x=0; $x<2; ++$x) {} return $x;', '2003'];
         yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
         yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
+        $int = '(int $x): int';
+        yield 'integer sum' => ['return $x + 1;', '2003', '', $int];
+        yield 'integer product' => ['$x *= 3; return $x;', '2003', '', $int];
+        yield 'integer negation' => ['return -$x;', '2003', '', $int];
+        yield 'float bitwise' => ['return $x & 1;', '2003'];
+        yield 'bool bitwise' => ['return (int) true;', '1004', '', $int];
+        yield 'bool xor' => ['return true ^ $x;', '2003', '', $int];
+        yield 'float shift' => ['return $x << 1.0;', '2003', '', $int];
+        yield 'integer compound type' => ['$y = 1.0; $y &= $x; return $x;', '2003', '', $int];
+        yield 'mixed parameters' => ['return $x;', '2001', '', '(int $x, float $y): int'];
+        yield 'mixed return' => ['return 1.0;', '2001', '', '(int $x): float'];
+        yield 'intrinsic type' => ['return \\Photon\\u32\\add($x, 1.0);', '2003', '', $int];
+        yield 'intrinsic bool' => ['return \\Photon\\ct\\select($x, $x, $x);', '2003', '', $int];
+        yield 'intrinsic arity' => ['return \\Photon\\u64\\rotl($x);', '1011', '', $int];
+        yield 'internal intrinsic' => ['return \\Photon\\mod\\reduce($x, 7);', '1010', '', $int];
+        yield 'unknown intrinsic' => ['return \\Photon\\u64\\div($x, 7);', '1010', '', $int];
+        yield 'shadowed intrinsic' => ['return add($x, 1);', '1010', 'function add($a, $b) { return 0; }', $int];
     }
 
     #[DataProvider('errors')]
@@ -186,6 +205,28 @@ final class FrontendTest extends TestCase
             self::assertSame($this->file, $error->sourceFile);
             self::assertGreaterThan(0, $error->sourceLine);
         }
+    }
+
+    public function testIntegerKernels(): void
+    {
+        $kernel = $this->analyze(<<<'PHP'
+        $y = ($x & 0xFF) | (~$x ^ 3);
+        $y <<= 2;
+        $y >>= 1;
+        $y %= 7;
+        $y = intdiv($y, -2);
+        $z = u32\rotl($y, 3);
+        $less = mul\lt($z, $y);
+        for ($i = 0; $i < 4; ++$i) {
+            $z = rotr($z ^ $i, $i);
+        }
+        return \Photon\ct\select($less, $z, -1);
+        PHP, "use Photon\\u32;\nuse Photon\\u64 as mul;\nuse function Photon\\u64\\rotr;", '(int $x): int');
+        $calls = (new \PhpParser\NodeFinder())->findInstanceOf($kernel->function->stmts, \PhpParser\Node\Expr\FuncCall::class);
+        self::assertSame(
+            ['intdiv', 'photon\\u32\\rotl', 'photon\\u64\\lt', 'photon\\u64\\rotr', 'photon\\ct\\select'],
+            array_map(static fn ($call): mixed => $call->getAttribute('photon.builtin'), $calls),
+        );
     }
 
     public function testDiagnosticPointsToFailingExpression(): void

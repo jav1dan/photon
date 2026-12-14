@@ -25,6 +25,8 @@ use Photon\Exception\PhotonException;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
+use Photon\Backend\IntegerArgument;
+use Photon\Backend\Resources;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
@@ -162,8 +164,11 @@ final class NativeBridge
         bool $filter = false,
         ?Reduction $fused = null,
     ): Program {
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Integer buffers cannot run floating-point kernels');
+        if ($this->type instanceof IntegerType && (!$kernel instanceof KernelFunction || $filter || $fused !== null)) {
+            throw new BufferException('Integer buffers support only maps');
+        }
+        if ($kernel instanceof KernelFunction) {
+            Resources::signature($kernel, $this->type);
         }
         $type = $this->type;
         if ($target === null) {
@@ -178,11 +183,13 @@ final class NativeBridge
         $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused);
         return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused): Program {
             $this->timings?->begin();
+            // Integer contexts reach only the map generator.
+            $float = $type instanceof FloatType ? $type : FloatType::Float64;
             $source = match (true) {
-                $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $type),
-                $kernel instanceof Builtin => (new CompactionGenerator())->generate($type),
-                $filter => $this->generator->filter($kernel, $type, $layout),
-                $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout),
+                $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $float),
+                $kernel instanceof Builtin => (new CompactionGenerator())->generate($float),
+                $filter => $this->generator->filter($kernel, $float, $layout),
+                $fused !== null => $this->generator->mapReduce($kernel, $fused, $float, $layout),
                 default => $this->generator->generate($kernel, $type, $layout),
             };
             $this->timings?->end('codegen');
@@ -216,7 +223,7 @@ final class NativeBridge
     }
 
     /**
-     * @param list<int|float> $handles
+     * @param list<int|float|IntegerArgument> $handles
      * @return array{int, int} Output handle and its length.
      */
     public function filter(int $module, array $handles): array
@@ -243,7 +250,7 @@ final class NativeBridge
         return $this->modules[$key];
     }
 
-    /** @param list<int|float> $handles */
+    /** @param list<int|float|IntegerArgument> $handles */
     public function mapReduce(int $module, array $handles): int
     {
         $out = $this->api->new('photon_id[1]');
@@ -295,7 +302,7 @@ final class NativeBridge
         return [$this->id($out), $this->id($count)];
     }
 
-    /** @param list<int|float> $handles */
+    /** @param list<int|float|IntegerArgument> $handles */
     public function launch(int $module, array $handles, ?float &$milliseconds = null): int
     {
         $arity = count($handles);
@@ -316,7 +323,7 @@ final class NativeBridge
     /**
      * Buffer handles and scalar bits, one eight-byte slot each.
      *
-     * @param list<int|float> $handles
+     * @param list<int|float|IntegerArgument> $handles
      */
     private function slots(array $handles): CData
     {
@@ -324,8 +331,11 @@ final class NativeBridge
         $ids = $this->api->new("photon_id[$arity]");
         $bytes = '';
         foreach ($handles as $handle) {
-            $bytes .= is_int($handle) ? pack('Q', $handle)
-                : pack($this->type === FloatType::Float32 ? 'gxxxx' : 'e', $handle);
+            $bytes .= match (true) {
+                is_int($handle) => pack('Q', $handle),
+                $handle instanceof IntegerArgument => pack('q', $handle->value),
+                default => pack($this->type === FloatType::Float32 ? 'gxxxx' : 'e', $handle),
+            };
         }
         FFI::memcpy($ids, $bytes, FFI::sizeof($ids));
         return $ids;

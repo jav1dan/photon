@@ -236,14 +236,40 @@ Select `IntegerType::Int64` for the full 64-bit PHP integer range, or
 two's complement bit pattern of a PHP int, so values from 2^63 upward
 appear as negative ints, as with `pack('P')`. Every format supports zero
 allocation, upload, download and release.
-Integer backends reject kernel compilation and mapping. See the
-[storage contract](docs/type-system.md#integer-storage).
+See the [storage contract](docs/type-system.md#integer-storage).
+
+### Integer kernels
+
+Integer backends map kernels with `int` parameters. Bitwise operators,
+shifts, `%` and `intdiv()` follow PHP, and the functions in `Photon\u8`,
+`Photon\u32`, `Photon\u64` and `Photon\mod` wrap modulo 2^n instead of
+overflowing to float. CUDA and the CPU backend agree bit for bit.
+
+```php
+use Photon\u32;
+
+#[Kernel]
+function quarter(int $a, int $b): int
+{
+    // One ChaCha quarter-round step on 32-bit words.
+    $a = u32\add($a, $b);
+    return u32\rotl($a ^ $b, 16);
+}
+
+$words = new Runtime(new CudaBackend(type: \Photon\Memory\IntegerType::UInt32));
+$out = $words->map('quarter', $words->upload([1, 2]), 0x61707865);
+```
+
+`+`, `-` and `*` on ints are rejected, because PHP turns an overflow into
+a float. See [integer kernels](docs/011-integers.md) for the operator rules,
+the wrapping, rotation and modular functions, and the limits.
 
 ### Language and execution limits
 
 - Use trusted, unchanged source files in a single-threaded CLI process.
   Mark a named function with `#[Kernel]` and use required `float` parameters
-  and one final `float` or `bool` return.
+  and one final `float` or `bool` return, or `int` parameters and an `int` or
+  `bool` return on an integer backend.
 - Kernels support arithmetic, [35 math functions](docs/002-frontend.md#checked-subset),
   local variables, branches and non-nested `for` loops of up to 10,000 iterations.
 - Each map produces one result per index. CUDA supports up to 509 inputs.

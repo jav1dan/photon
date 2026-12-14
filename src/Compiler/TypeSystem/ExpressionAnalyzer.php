@@ -8,6 +8,7 @@ use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp as Op;
 use PhpParser\Node\Scalar;
+use Photon\Compiler\Semantic\IntegerFunctions;
 use Photon\Compiler\Semantic\MathFunctions;
 use Photon\Exception\SemanticException;
 use Photon\Exception\TypeMismatchException;
@@ -45,6 +46,7 @@ final readonly class ExpressionAnalyzer
                 => ScalarType::Boolean,
             $expr instanceof Expr\BooleanNot => $this->expect($expr, $this->infer($expr->expr, $scope), ScalarType::Boolean),
             $expr instanceof Expr\UnaryMinus => $this->negate($expr, $this->infer($expr->expr, $scope)),
+            $expr instanceof Expr\BitwiseNot => $this->expect($expr, $this->infer($expr->expr, $scope), ScalarType::Int64),
             $expr instanceof Expr\BinaryOp => $this->binary(
                 $expr,
                 $this->infer($expr->left, $scope),
@@ -80,6 +82,15 @@ final readonly class ExpressionAnalyzer
         if ($expr->expr instanceof Scalar\Int_) {
             return ScalarType::Int64;
         }
+        if ($type === ScalarType::Int64) {
+            // -PHP_INT_MIN is a float in PHP.
+            throw new TypeMismatchException(
+                'PHT2003',
+                $this->file,
+                $expr->getStartLine(),
+                'Integer negation can overflow to float; use Photon\\u64\\sub(0, $x) for wrapping negation',
+            );
+        }
         return $this->expect($expr, $type, ScalarType::Float64);
     }
 
@@ -87,6 +98,13 @@ final readonly class ExpressionAnalyzer
     private function call(Expr\FuncCall $call, array $scope): ScalarType
     {
         $name = $call->getAttribute('photon.builtin');
+        if (is_string($name) && isset(IntegerFunctions::SIGNATURES[$name])) {
+            [$parameters, $result] = IntegerFunctions::SIGNATURES[$name];
+            foreach ($call->getArgs() as $index => $arg) {
+                $this->expect($arg, $this->infer($arg->value, $scope), $parameters[$index]);
+            }
+            return $result;
+        }
         $any = false;
         $all = true;
         foreach ($call->getArgs() as $arg) {
@@ -125,11 +143,25 @@ final readonly class ExpressionAnalyzer
             }
         }
         if ($op instanceof Op\Plus || $op instanceof Op\Minus || $op instanceof Op\Mul || $op instanceof Op\Div) {
-            if ($left === ScalarType::Boolean || $right === ScalarType::Boolean
-                || ($left === ScalarType::Int64 && $right === ScalarType::Int64)) {
+            if ($left === ScalarType::Int64 && $right === ScalarType::Int64) {
+                // PHP turns an overflowing int result into a float.
+                throw new TypeMismatchException(
+                    'PHT2003',
+                    $this->file,
+                    $op->getStartLine(),
+                    'Integer ' . $op->getOperatorSigil() . ' can overflow to float; use the wrapping functions '
+                        . 'in Photon\\u64, Photon\\u32 or Photon\\u8, or intdiv()',
+                );
+            }
+            if ($left === ScalarType::Boolean || $right === ScalarType::Boolean) {
                 throw new TypeMismatchException('PHT2003', $this->file, $op->getStartLine(), 'Expected Float64 arithmetic');
             }
             return ScalarType::Float64;
+        }
+        if ($op instanceof Op\BitwiseAnd || $op instanceof Op\BitwiseOr || $op instanceof Op\BitwiseXor
+            || $op instanceof Op\ShiftLeft || $op instanceof Op\ShiftRight || $op instanceof Op\Mod) {
+            $this->expect($op->left, $left, ScalarType::Int64);
+            return $this->expect($op->right, $right, ScalarType::Int64);
         }
         throw new UnsupportedSyntaxException('PHT1004', $this->file, $op->getStartLine(), 'Unsupported ' . $op->getType());
     }

@@ -8,4 +8,5 @@ enum Unary: string
 {
     case Negate = '-';
     case Not = '!';
+    case BitNot = '~';
 }

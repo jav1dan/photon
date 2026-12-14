@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\CompilationException;
@@ -19,18 +20,23 @@ final class Generator
 
     public function generate(
         KernelFunction $kernel,
-        FloatType $type = FloatType::Float64,
+        FloatType|IntegerType $type = FloatType::Float64,
         string $layout = '',
     ): string {
         // Keep arguments within 4096 bytes including output, length and status.
         [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'out[i] = %s;');
-        $entry = self::entry($type === FloatType::Float32 ? 'photon_map_f32' : 'photon_map', $layout);
+        // The native loader picks the entry by element width.
+        $entry = self::entry(match ($type->width()) {
+            1 => 'photon_map_u8',
+            4 => 'photon_map_f32',
+            8 => 'photon_map',
+        }, $layout);
         $parameters = implode(",\n    ", $signature);
         return <<<CUDA
         $helpers
         extern "C" __global__ void {$entry}(
             $parameters,
-            {$this->scalar($type)}* out,
+            {$this->element($type)}* out,
             unsigned long long n,
             int* status)
         {
@@ -130,8 +136,28 @@ final class Generator
     }
 
     /** @return array{list<string>, string, string, string} */
-    private function parts(KernelFunction $kernel, FloatType $type, string $layout, int $limit, string $result): array
+    private function parts(KernelFunction $kernel, FloatType|IntegerType $type, string $layout, int $limit, string $result): array
     {
+        $integer = $type instanceof IntegerType;
+        foreach ($kernel->parameters as $parameter) {
+            if (($parameter->type === ScalarType::Int64) !== $integer) {
+                throw new CompilationException(
+                    'PHT4002',
+                    $kernel->position->file,
+                    $kernel->position->line,
+                    $integer ? 'Integer buffers require int parameters' : 'Float buffers require float parameters',
+                );
+            }
+        }
+        $returns = $integer ? ScalarType::Int64 : ScalarType::Float64;
+        if ($kernel->returnType !== $returns && $kernel->returnType !== ScalarType::Boolean) {
+            throw new CompilationException(
+                'PHT4002',
+                $kernel->position->file,
+                $kernel->position->line,
+                $integer ? 'Integer buffers require an int or bool return' : 'Float buffers require a float or bool return',
+            );
+        }
         if (!$kernel->parameters || count($kernel->parameters) > $limit) {
             throw new CompilationException(
                 'PHT4002',
@@ -151,12 +177,13 @@ final class Generator
         }
         $symbols = new Symbols($type, $this->php);
         $scalar = $symbols->scalar;
+        $element = $symbols->element;
         $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
         $inputs = [];
         foreach ($kernel->parameters as $parameter) {
             $index = count($inputs);
             $broadcast = ($layout[$index] ?? 'b') === 's';
-            $inputs[] = $broadcast ? "unsigned long long input$index" : "const $scalar* input$index";
+            $inputs[] = $broadcast ? "unsigned long long input$index" : "const $element* input$index";
             $symbols->bind($parameter, $index, $broadcast);
         }
         $body = (new StatementEmitter($symbols, $result))->block($kernel->body);
@@ -182,5 +209,10 @@ final class Generator
     private function scalar(FloatType $type): string
     {
         return $type === FloatType::Float32 ? 'float' : 'double';
+    }
+
+    private function element(FloatType|IntegerType $type): string
+    {
+        return Symbols::element($type);
     }
 }

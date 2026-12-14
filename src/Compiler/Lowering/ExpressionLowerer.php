@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Compiler\Lowering;
 
 use Photon\Compiler\IR;
+use Photon\Compiler\Semantic\IntegerFunctions;
 use Photon\Compiler\TypeSystem\ScalarType;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
@@ -45,12 +46,17 @@ final readonly class ExpressionLowerer
             $expr instanceof Expr\Variable => $this->variable($expr),
             $expr instanceof Scalar\Float_, $expr instanceof Scalar\Int_ => new IR\Constant($at, $expr->value),
             $expr instanceof Expr\ConstFetch => new IR\Constant($at, strtolower((string) $expr->name) === 'true'),
-            $expr instanceof Expr\UnaryMinus, $expr instanceof Expr\BooleanNot => new IR\UnaryOperation(
-                $at,
-                $this->type($expr),
-                $expr instanceof Expr\UnaryMinus ? IR\Unary::Negate : IR\Unary::Not,
-                $this->lower($expr->expr),
-            ),
+            $expr instanceof Expr\UnaryMinus, $expr instanceof Expr\BooleanNot, $expr instanceof Expr\BitwiseNot
+                => new IR\UnaryOperation(
+                    $at,
+                    $this->type($expr),
+                    match (true) {
+                        $expr instanceof Expr\UnaryMinus => IR\Unary::Negate,
+                        $expr instanceof Expr\BooleanNot => IR\Unary::Not,
+                        default => IR\Unary::BitNot,
+                    },
+                    $this->lower($expr->expr),
+                ),
             $expr instanceof Expr\BinaryOp => $this->binary($expr),
             $expr instanceof Expr\FuncCall => $this->call($expr),
             default => throw new \LogicException('Unexpected expression ' . $expr->getType()),
@@ -62,7 +68,7 @@ final readonly class ExpressionLowerer
         return $value->type === ScalarType::Int64 ? new IR\TypeConversion($value->position, $value) : $value;
     }
 
-    private function binary(Expr\BinaryOp $expr): IR\Expression
+    public function binary(Expr\BinaryOp $expr): IR\Expression
     {
         $at = $this->position($expr);
         $left = $this->lower($expr->left);
@@ -76,12 +82,11 @@ final readonly class ExpressionLowerer
         if ($relation !== null) {
             return new IR\Comparison($at, $relation, $left, $right);
         }
-        return new IR\BinaryOperation(
-            $at,
-            IR\Arithmetic::from($symbol),
-            $this->promote($left),
-            $this->promote($right),
-        );
+        $operator = IR\Arithmetic::from($symbol);
+        if ($operator->isInteger()) {
+            return new IR\BinaryOperation($at, $operator, $left, $right);
+        }
+        return new IR\BinaryOperation($at, $operator, $this->promote($left), $this->promote($right));
     }
 
     private function call(Expr\FuncCall $expr): IR\FunctionCall
@@ -90,9 +95,11 @@ final readonly class ExpressionLowerer
         if (!is_string($name)) {
             throw new \LogicException('Expected a resolved math function');
         }
+        $integer = isset(IntegerFunctions::SIGNATURES[$name]);
         $arguments = [];
         foreach ($expr->getArgs() as $arg) {
-            $arguments[] = $this->promote($this->lower($arg->value));
+            $value = $this->lower($arg->value);
+            $arguments[] = $integer ? $value : $this->promote($value);
         }
         $type = $expr->getAttribute('photon.type');
         if (!$type instanceof ScalarType) {

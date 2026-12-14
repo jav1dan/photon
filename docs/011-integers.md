@@ -1,0 +1,90 @@
+# Integer kernels
+
+A backend configured with an `IntegerType` runs kernels whose parameters
+are all `int` and whose result is `int` or `bool`. Every element reaches
+the kernel as a PHP int: UInt8 and UInt32 zero-extend, Int32 sign-extends,
+and Int64 and UInt64 pass the 64-bit pattern unchanged. The result is
+stored in the low bits of the element, as `IntegerType::wrap()` keeps them,
+and a bool result is stored as 1 or 0. Int scalars broadcast as they do for
+float maps.
+
+```php
+use Photon\Attributes\Kernel;
+use Photon\u64;
+
+#[Kernel]
+function splitmix(int $seed): int
+{
+    $z = u64\add($seed, -7046029254386353131);
+    $z = u64\mul($z ^ u64\shr($z, 30), -4658895280553007687);
+    $z = u64\mul($z ^ u64\shr($z, 27), -7723592293110705685);
+    return $z ^ u64\shr($z, 31);
+}
+
+$runtime = new Runtime(new CudaBackend(type: IntegerType::UInt64));
+$random = $runtime->map('splitmix', $runtime->upload(range(0, 999)));
+```
+
+The CPU backend accepts the same type, `new CpuBackend(IntegerType::UInt64)`,
+and runs the PHP functions. CUDA results match it bit for bit.
+
+## Operators
+
+Integer operators keep PHP semantics, so they never produce a float:
+
+| Operator | Behaviour |
+| --- | --- |
+| `&`, `\|`, `^`, `~` | Bitwise on 64 bits. |
+| `<<` | Shifts by 64 or more give 0. A negative shift raises an error. |
+| `>>` | Arithmetic shift. Shifts by 64 or more give 0 or −1. A negative shift raises an error. |
+| `%` | Sign of the dividend. A zero divisor raises an error. `PHP_INT_MIN % -1` is 0. |
+| `intdiv()` | Truncates. A zero divisor and `intdiv(PHP_INT_MIN, -1)` raise errors. |
+| `==`, `===`, `<`, `>`, … | Signed comparison. Use `u64\lt()` for unsigned order. |
+
+The compound assignments `&=`, `|=`, `^=`, `<<=`, `>>=` and `%=` work on
+int locals. Errors throw KernelExecutionException with PHP's message, and
+CUDA adds "in CUDA kernel".
+
+`+`, `-`, `*` and unary minus on ints are rejected: PHP turns an
+overflowing result into a float, which a GPU integer cannot represent.
+Use the wrapping functions below. They are also correct for signed 64-bit
+arithmetic, because two's complement addition, subtraction and
+multiplication do not depend on the sign.
+
+## Wrapping functions
+
+The functions are plain PHP in `src/functions.php`, loaded by Composer.
+Arguments use their low n bits, and results lie in [0, 2^n). The u64
+functions read ints as unsigned and return the 64-bit pattern.
+
+| Namespace | Functions |
+| --- | --- |
+| `Photon\u8` | `add`, `sub`, `mul`, `rotl`, `rotr` |
+| `Photon\u32` | `add`, `sub`, `mul`, `mulhi`, `rotl`, `rotr` |
+| `Photon\u64` | `add`, `sub`, `mul`, `mulhi`, `rotl`, `rotr`, `shr`, `lt` |
+| `Photon\mod` | `add`, `sub`, `mul`, `pow` |
+| `Photon\ct` | `select` |
+
+- `mulhi` returns the high half of the double-width product.
+- `rotl` and `rotr` rotate by the amount modulo the width, so negative
+  amounts rotate the other way. CUDA uses funnel shifts for u32.
+- `u64\shr` is a logical shift with the error rules of `>>`.
+- `u64\lt` compares as unsigned and returns bool.
+- `mod\add`, `mod\sub`, `mod\mul` and `mod\pow` take any nonzero UInt64
+  modulus, including 2^64 − 2^32 + 1, and unreduced operands. The exponent
+  of `pow` is read as UInt64. A zero modulus raises "Modulo by zero".
+  They run a fixed sequence of 64-step double-and-add and square-and-multiply
+  loops, so they are slow: about 8,000 modular additions per `pow`.
+- `ct\select($condition, $a, $b)` returns `$a` when the condition holds and
+  `$b` otherwise. CUDA computes it with a mask instead of a branch.
+
+Import a namespace with `use Photon\u64;` and call `u64\add()`, or import
+single functions with `use function Photon\u64\add;`.
+
+## Limits
+
+Integer backends run maps only. Reduction, compaction, filters and fused
+map-reduce reject integer buffers. Kernels cannot mix float and int
+parameters, because a backend owns one element type. Floats may still
+appear as locals and literals inside an integer kernel, but operators never
+convert between the two kinds.

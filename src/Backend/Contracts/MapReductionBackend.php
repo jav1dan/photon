@@ -15,6 +15,6 @@ interface MapReductionBackend extends ReductionBackend
     public function mapReduce(
         Reduction $operation,
         CompiledKernel|KernelDefinition $kernel,
-        Buffer|float ...$inputs,
+        Buffer|float|int ...$inputs,
     ): Buffer;
 }

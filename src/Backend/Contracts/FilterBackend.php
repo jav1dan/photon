@@ -11,5 +11,5 @@ use Photon\Runtime\KernelDefinition;
 /** Backends that evaluate a bool kernel during compaction, without a mask. */
 interface FilterBackend extends CompactionBackend
 {
-    public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float ...$arguments): Buffer;
+    public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer;
 }

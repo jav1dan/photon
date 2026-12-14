@@ -23,6 +23,16 @@
 - UInt8, UInt32 and UInt64 CUDA storage and transfers. UInt64 keeps the
   64-bit pattern of PHP ints, as `pack('P')` does.
   `photon_context_create_typed` accepts a width of 1.
+- Integer kernels on integer backends, including the CPU backend through
+  `new CpuBackend(IntegerType::UInt64)`. Kernels take int parameters and
+  return int or bool, keep int locals, and use `&`, `|`, `^`, `~`, `<<`,
+  `>>`, `%` and `intdiv()` with PHP semantics. Wrapping functions in
+  `Photon\u8`, `Photon\u32` and `Photon\u64` add, subtract, multiply,
+  take high products, rotate and shift without overflowing to float.
+  `Photon\mod` adds, subtracts, multiplies and exponentiates modulo any
+  nonzero UInt64. CUDA results match the CPU backend bit for bit. Map
+  arguments may be ints. CUDA status words report modulo by zero, negative
+  shifts and `intdiv(PHP_INT_MIN, -1)` as well as division by zero.
 - `examples/mandelbrot.php` renders the Mandelbrot set to a PNG file and
   estimates its area with a fused `mapReduce()`.
 

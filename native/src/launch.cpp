@@ -127,6 +127,20 @@ photon_id Invocation::map(const char *source) const {
   return run(module);
 }
 
+// Kernels report the first error class they hit through the status word.
+static const char *failure_message(int failure) {
+  switch (failure) {
+  case 2:
+    return "Modulo by zero in CUDA kernel";
+  case 3:
+    return "Bit shift by negative number in CUDA kernel";
+  case 4:
+    return "Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel";
+  default:
+    return "Division by zero in CUDA kernel";
+  }
+}
+
 photon_id Invocation::run(const Module &module, float *milliseconds) const {
   require(module.kind == Module::Kind::Map, "Expected map module");
   require(inputs.size() == module.arity, "Kernel input count mismatch");
@@ -156,7 +170,7 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
     int failure = 0;
     check(api.download(&failure, status, sizeof failure));
     if (failure)
-      throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
+      throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
     result->initialized = true;
   }
   return context.buffers.store(std::move(result));
@@ -247,7 +261,7 @@ photon_id Invocation::reduce(const Module &module) const {
   int failure = 0;
   check(api.download(&failure, status, sizeof failure));
   if (failure)
-    throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
+    throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
 }
@@ -290,7 +304,8 @@ photon_id Invocation::compact(const Module &module) const {
   photon_id tail[2] = {};
   check(api.download(tail, offsets + blocks * sizeof(photon_id), sizeof tail));
   if (static_cast<int>(tail[1]))
-    throw Error(PHOTON_EXECUTION_ERROR, "Division by zero in CUDA kernel");
+    throw Error(PHOTON_EXECUTION_ERROR,
+                failure_message(static_cast<int>(tail[1])));
   auto total = tail[0];
   require(total <= count, "Invalid compaction count");
   auto result = std::make_unique<Buffer>(total, context.width, &context.pool);

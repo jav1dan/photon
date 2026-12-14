@@ -6,6 +6,8 @@ namespace Photon\Backend;
 
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
+use Photon\Compiler\IR\KernelFunction;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Backend\Contracts\Backend;
 use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
@@ -100,8 +102,36 @@ final class Resources
     }
 
     /**
-     * @param array<Buffer|float> $inputs
-     * @param \Closure(K, list<B|float>, int): Buffer $launch
+     * Integer buffers run kernels with int parameters and an int or bool
+     * result; float buffers run kernels with float parameters and a float
+     * or bool result.
+     */
+    public function check(KernelFunction $kernel): void
+    {
+        self::signature($kernel, $this->type);
+    }
+
+    public static function signature(KernelFunction $kernel, FloatType|IntegerType $type): void
+    {
+        $integer = $type instanceof IntegerType;
+        foreach ($kernel->parameters as $parameter) {
+            if (($parameter->type === ScalarType::Int64) !== $integer) {
+                throw new BufferException($integer
+                    ? 'Integer buffers require kernels with int parameters'
+                    : 'Floating-point buffers require kernels with float parameters');
+            }
+        }
+        $result = $integer ? ScalarType::Int64 : ScalarType::Float64;
+        if ($kernel->returnType !== $result && $kernel->returnType !== ScalarType::Boolean) {
+            throw new BufferException($integer
+                ? 'Integer buffers require kernels that return int or bool'
+                : 'Floating-point buffers require kernels that return float or bool');
+        }
+    }
+
+    /**
+     * @param array<Buffer|float|int> $inputs
+     * @param \Closure(K, list<B|float|IntegerArgument>, int): Buffer $launch
      */
     public function execute(
         Backend $owner,
@@ -109,8 +139,8 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Integer buffers cannot run floating-point kernels');
+        if ($kernel instanceof KernelDefinition) {
+            $this->check($kernel->ir);
         }
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
@@ -118,8 +148,14 @@ final class Resources
         $length = null;
         $data = [];
         foreach ($inputs as $input) {
-            if (is_float($input)) {
-                $data[] = $input;
+            if (is_int($input) || is_float($input)) {
+                if ($this->type instanceof IntegerType) {
+                    $data[] = is_int($input) ? new IntegerArgument($input)
+                        : throw new BufferException('Integer buffers require int scalar arguments');
+                } else {
+                    // Ints convert to float, as for float parameters.
+                    $data[] = (float) $input;
+                }
                 continue;
             }
             $length ??= $input->count();

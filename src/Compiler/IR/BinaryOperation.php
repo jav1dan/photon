@@ -14,6 +14,6 @@ final readonly class BinaryOperation extends Expression
         public Expression $left,
         public Expression $right,
     ) {
-        parent::__construct($position, ScalarType::Float64);
+        parent::__construct($position, $operator->isInteger() ? ScalarType::Int64 : ScalarType::Float64);
     }
 }

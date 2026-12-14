@@ -1,10 +1,12 @@
 # Type system
 
 The frontend uses Float64 for PHP floats. Boolean locals and conditions stay boolean.
-Int64 supports integer literals and loop counters. An integer operand in
-floating arithmetic is converted explicitly in IR. Use 2.0 instead of 2
-when a floating result is required. Integer-only arithmetic and implicit
-truthiness are rejected.
+Int64 covers integer literals, loop counters, int parameters and int locals.
+An integer operand in floating arithmetic is converted explicitly in IR.
+Use 2.0 instead of 2 when a floating result is required. Integer `+`, `-`,
+`*` and negation are rejected because PHP overflows them to float; bitwise
+operators, shifts, `%`, `intdiv()` and the [wrapping functions](011-integers.md)
+stay integer. Implicit truthiness is rejected.
 
 A local must have the same type at every assignment. After an if statement
 it must be defined on every path before it can be read. In guardedRatio
@@ -54,6 +56,7 @@ bytes per element. The caller supplies the type through the backend. Raw data ca
 no type metadata. Incomplete elements are rejected before transfer.
 
 The existing native transfer API uses element width and copies bytes
-unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. The compiler still
-accepts only floating-point kernel signatures. Integer contexts reject
-compilation before cache lookup and execution before the empty-map shortcut.
+unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. Integer contexts compile
+kernels with int parameters and reject float kernels before cache lookup
+and execution before the empty-map shortcut. Kernels load elements as
+64-bit ints and store the low bits of the result.

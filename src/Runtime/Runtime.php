@@ -46,7 +46,7 @@ final readonly class Runtime
         return $this->backend->compile(new KernelDefinition($function, $this->compiler));
     }
 
-    public function map(string|CompiledKernel $function, Buffer|float ...$inputs): Buffer
+    public function map(string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
         $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
         return $this->backend->execute($kernel, ...array_values($inputs));
@@ -65,7 +65,7 @@ final readonly class Runtime
      * fuse the kernel into the reduction store no intermediate map result.
      * Bool kernels contribute 1.0 or 0.0, so Sum counts matching elements.
      */
-    public function mapReduce(Reduction $operation, string|CompiledKernel $function, Buffer|float ...$inputs): Buffer
+    public function mapReduce(Reduction $operation, string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
         $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
         if ($this->backend instanceof MapReductionBackend) {
@@ -95,7 +95,7 @@ final readonly class Runtime
      * Keep the elements of $values for which a bool kernel returns true. The
      * kernel receives each value first, followed by the remaining arguments.
      */
-    public function filter(string|CompiledKernel $predicate, Buffer $values, Buffer|float ...$arguments): Buffer
+    public function filter(string|CompiledKernel $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer
     {
         $kernel = is_string($predicate) ? new KernelDefinition($predicate, $this->compiler) : $predicate;
         $boolean = $kernel instanceof CompiledKernel

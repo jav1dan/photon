@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Compiler\IR;
 use Photon\Compiler\TypeSystem\ScalarType;
 
@@ -17,17 +18,44 @@ final class Symbols
     private array $declarations = [];
     /** @var array<string, true> */
     private array $helpers = [];
+    /** @var array<string, true> */
+    private array $integers = [];
 
+    /** C type of float values. */
     public readonly string $scalar;
+    /** C type of buffer elements. */
+    public readonly string $element;
 
     /**
      * @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows.
      */
     public function __construct(
-        public readonly FloatType $type = FloatType::Float64,
+        public readonly FloatType|IntegerType $type = FloatType::Float64,
         public readonly int $php = PHP_VERSION_ID,
     ) {
         $this->scalar = $type === FloatType::Float32 ? 'float' : 'double';
+        $this->element = self::element($type);
+    }
+
+    public static function element(FloatType|IntegerType $type): string
+    {
+        return match ($type) {
+            FloatType::Float32 => 'float',
+            FloatType::Float64 => 'double',
+            IntegerType::UInt8 => 'unsigned char',
+            IntegerType::Int32 => 'int',
+            IntegerType::UInt32 => 'unsigned int',
+            IntegerType::Int64, IntegerType::UInt64 => 'long long',
+        };
+    }
+
+    /** Return the device function for an integer operator or intrinsic, emitted once. */
+    public function integer(string $name): string
+    {
+        foreach (IntegerHelpers::dependencies($name) as $helper) {
+            $this->integers[$helper] = true;
+        }
+        return "photon_$name";
     }
 
     /**
@@ -56,6 +84,9 @@ final class Symbols
             'max2' => 'a >= b ? a : b',
         ];
         $code = '';
+        foreach (array_keys($this->integers) as $name) {
+            $code .= "\n" . IntegerHelpers::code($name);
+        }
         foreach (array_keys($this->helpers) as $name) {
             $code .= "\nstatic __device__ __forceinline__ {$this->scalar} photon_$name({$this->scalar} a, {$this->scalar} b)\n"
                 . "{\n    return {$bodies[$name]};\n}\n";
@@ -68,6 +99,12 @@ final class Symbols
         $key = $parameter->type->name . ':' . $parameter->name;
         $name = 'v' . count($this->names);
         $this->names[$key] = $name;
+        if ($parameter->type === ScalarType::Int64) {
+            // Unsigned elements zero-extend and Int32 sign-extends, as decode() does.
+            $value = $broadcast ? "(long long)input$index" : "(long long)input{$index}[i]";
+            $this->declarations[] = "    long long $name = $value;";
+            return;
+        }
         $value = "input{$index}[i]";
         if ($broadcast) {
             $value = $this->type === FloatType::Float32

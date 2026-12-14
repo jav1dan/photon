@@ -6,11 +6,13 @@ use Photon\Backend\Cpu\CpuBackend;
 use Photon\Exception\BufferException;
 use Photon\Exception\CompilationException;
 use Photon\Exception\KernelExecutionException;
+use Photon\Memory\IntegerType;
 use Photon\Runtime\Runtime;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
+require_once __DIR__ . '/../Fixtures/integers.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -66,6 +68,66 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([18.0], $this->runtime->mapReduce(Reduction::Max, 'First\single', $x)->toArray());
         $this->expectException(KernelExecutionException::class);
         $this->runtime->mapReduce(Reduction::Sum, 'Second\divide', $x, 0.0);
+    }
+
+    public function testIntegerKernelsRunAsPhp(): void
+    {
+        $runtime = new Runtime(new CpuBackend(IntegerType::UInt64));
+        $a = $runtime->upload([-1, 5, PHP_INT_MIN]);
+        $b = $runtime->upload([1, 2, 3]);
+        self::assertSame(IntegerType::UInt64, $runtime->map('Bits\identity', $a)->type);
+        self::assertSame([15, 0, 8, -1152921504606846976], $runtime->map('Bits\shift', $runtime->upload([-2, 0, 1, PHP_INT_MIN]), 3)->toArray());
+        self::assertSame([-7, -48, 675341], $runtime->map('Bits\mix', $a, $b)->toArray());
+        self::assertSame([-8635073741451990060, 4795061924546424898], $runtime->map('Bits\counter', $runtime->upload([0, 1]))->toArray());
+        self::assertSame([243], $runtime->map('Bits\power', $runtime->upload([3]), 5, 1000)->toArray());
+        // Unsigned comparison and bool results stored as 1 and 0.
+        self::assertSame([1, 1, 1], $runtime->map('Bits\unsigned', $b, $a)->toArray());
+        self::assertSame([0, 0, 0], $runtime->map('Bits\unsigned', $a, $b)->toArray());
+        self::assertSame([1, 5, 3], $runtime->map('Bits\pick', $a, $b)->toArray());
+    }
+
+    public function testIntegerStoresKeepTheLowBits(): void
+    {
+        $runtime = new Runtime(new CpuBackend(IntegerType::UInt8));
+        // shift(255, 3) is 2023, stored as 231.
+        self::assertSame([231, 8], $runtime->map('Bits\shift', $runtime->upload([255, 1]), 3)->toArray());
+        $signed = new Runtime(new CpuBackend(IntegerType::Int32));
+        self::assertSame([-1, 0], $signed->map('Bits\shift', $signed->upload([-1, 0]), 40)->toArray());
+    }
+
+    public function testIntegerErrors(): void
+    {
+        $runtime = new Runtime(new CpuBackend(IntegerType::Int64));
+        $one = $runtime->upload([1]);
+        foreach ([
+            ['Bits\remainder', [$one, 0], 'Modulo by zero'],
+            ['Bits\quotient', [$one, 0], 'Division by zero'],
+            ['Bits\quotient', [$runtime->upload([PHP_INT_MIN]), -1], 'Division of PHP_INT_MIN by -1 is not an integer'],
+            ['Bits\shift', [$one, -1], 'Bit shift by negative number'],
+            ['Bits\power', [$one, 1, 0], 'Modulo by zero'],
+        ] as [$kernel, $arguments, $message]) {
+            try {
+                $runtime->map($kernel, ...$arguments);
+                self::fail("$kernel succeeded");
+            } catch (KernelExecutionException $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
+        self::assertSame([0], $runtime->map('Bits\remainder', $runtime->upload([PHP_INT_MIN]), -1)->toArray());
+        foreach ([
+            fn () => $runtime->map('Bits\float', $one),
+            fn () => $runtime->map('Bits\shift', $one, 1.0),
+            fn () => $runtime->reduce(Reduction::Sum, $one),
+            fn () => $this->runtime->map('Bits\identity', $this->runtime->upload([1.0])),
+            fn () => $runtime->compile('Bits\float'),
+        ] as $call) {
+            try {
+                $call();
+                self::fail('Type mismatch accepted');
+            } catch (BufferException) {
+                self::addToAssertionCount(1);
+            }
+        }
     }
 
     public function testPredicateMapsProduceOnesAndZeros(): void

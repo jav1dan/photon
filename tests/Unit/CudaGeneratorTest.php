@@ -6,6 +6,7 @@ use Photon\Codegen\Cuda\Generator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Compiler\IR;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -14,6 +15,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
+require_once __DIR__ . '/../Fixtures/integers.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -35,6 +37,43 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringEqualsFile(__DIR__ . "/../Fixtures/$snapshot.cu", $source);
         $generator->generate($compiler->compile('First\add'));
         self::assertSame($source, $generator->generate($kernel));
+    }
+
+    public function testIntegerKernelsUseTheElementType(): void
+    {
+        $compiler = new Compiler();
+        $generator = new Generator();
+        $mix = $compiler->compile('Bits\mix');
+        $bytes = $generator->generate($mix, IntegerType::UInt8);
+        self::assertStringContainsString('photon_map_u8(', $bytes);
+        self::assertStringContainsString('const unsigned char* input0', $bytes);
+        self::assertStringContainsString('unsigned char* out', $bytes);
+        self::assertStringContainsString('long long v0 = (long long)input0[i];', $bytes);
+        self::assertStringContainsString('photon_shl(', $bytes);
+        self::assertStringContainsString('photon_mod(', $bytes);
+        self::assertStringNotContainsString('photon_u64_add', $bytes);
+        $words = $generator->generate($compiler->compile('Bits\words'), IntegerType::UInt32, 'bs');
+        self::assertStringContainsString('photon_map_f32_bs(', $words);
+        self::assertStringContainsString('const unsigned int* input0', $words);
+        self::assertStringContainsString('long long v1 = (long long)input1;', $words);
+        self::assertStringContainsString('__funnelshift_l', $words);
+        $signed = $generator->generate($compiler->compile('Bits\power'), IntegerType::Int32);
+        self::assertStringContainsString('const int* input0', $signed);
+        // Dependencies precede the helpers that call them.
+        self::assertLessThan(strpos($signed, 'photon_mod_pow('), (int) strpos($signed, 'photon_mod_times('));
+        self::assertStringContainsString('photon_map(', $generator->generate($mix, IntegerType::UInt64));
+        self::assertSame(
+            $generator->generate($mix, IntegerType::Int64),
+            $generator->generate($mix, IntegerType::UInt64),
+        );
+        try {
+            $generator->generate($mix);
+            self::fail('Float buffers accepted an integer kernel');
+        } catch (CompilationException $error) {
+            self::assertStringContainsString('Float buffers require float parameters', $error->getMessage());
+        }
+        $this->expectExceptionMessage('Integer buffers require int parameters');
+        $generator->generate($compiler->compile('Bits\float'), IntegerType::Int64);
     }
 
     public function testFilterFusesThePredicateIntoCompaction(): void

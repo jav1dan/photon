@@ -10,7 +10,7 @@
         "phpstan/phpstan": "^2.1",
         "friendsofphp/php-cs-fixer": "^3.75"
     },
-    "autoload": {"psr-4": {"Photon\\": "src/"}},
+    "autoload": {"psr-4": {"Photon\\": "src/"}, "files": ["src/functions.php"]},
     "scripts": {
         "test": "phpunit --testsuite unit,cpu",
         "analyse": "phpstan analyse",

@@ -9,7 +9,6 @@ use PhpParser\Node\Expr\AssignOp;
 use PhpParser\Node\Stmt;
 use Photon\Compiler\Semantic\LoopBounds;
 use Photon\Exception\SemanticException;
-use Photon\Exception\TypeMismatchException;
 use Photon\Exception\UnsupportedSyntaxException;
 
 final readonly class FlowAnalyzer
@@ -85,12 +84,41 @@ final readonly class FlowAnalyzer
         return $loop->iterations > 0 ? $after : $scope;
     }
 
+    /** The binary operation that a compound assignment applies, or null for another expression. */
+    private static function operation(Expr $assignment): ?Expr\BinaryOp
+    {
+        if (!$assignment instanceof AssignOp) {
+            return null;
+        }
+        $class = match (true) {
+            $assignment instanceof AssignOp\Plus => Expr\BinaryOp\Plus::class,
+            $assignment instanceof AssignOp\Minus => Expr\BinaryOp\Minus::class,
+            $assignment instanceof AssignOp\Mul => Expr\BinaryOp\Mul::class,
+            $assignment instanceof AssignOp\Div => Expr\BinaryOp\Div::class,
+            $assignment instanceof AssignOp\Mod => Expr\BinaryOp\Mod::class,
+            $assignment instanceof AssignOp\BitwiseAnd => Expr\BinaryOp\BitwiseAnd::class,
+            $assignment instanceof AssignOp\BitwiseOr => Expr\BinaryOp\BitwiseOr::class,
+            $assignment instanceof AssignOp\BitwiseXor => Expr\BinaryOp\BitwiseXor::class,
+            $assignment instanceof AssignOp\ShiftLeft => Expr\BinaryOp\ShiftLeft::class,
+            $assignment instanceof AssignOp\ShiftRight => Expr\BinaryOp\ShiftRight::class,
+            default => null,
+        };
+        if ($class === null) {
+            return null;
+        }
+        $operation = $assignment->getAttribute('photon.operation');
+        if (!$operation instanceof Expr\BinaryOp) {
+            $operation = new $class($assignment->var, $assignment->expr, $assignment->getAttributes());
+            $assignment->setAttribute('photon.operation', $operation);
+        }
+        return $operation;
+    }
+
     /** @param array<string, ScalarType> $scope */
     private function assign(Expr $assignment, array &$scope, ?string $counter): void
     {
-        if (!$assignment instanceof Expr\Assign && !$assignment instanceof AssignOp\Plus
-            && !$assignment instanceof AssignOp\Minus && !$assignment instanceof AssignOp\Mul
-            && !$assignment instanceof AssignOp\Div) {
+        $operation = self::operation($assignment);
+        if (!$assignment instanceof Expr\Assign && !$assignment instanceof AssignOp || (!$assignment instanceof Expr\Assign && $operation === null)) {
             throw new UnsupportedSyntaxException(
                 'PHT1004',
                 $this->file,
@@ -103,17 +131,12 @@ final readonly class FlowAnalyzer
         if ($name === $counter) {
             throw new SemanticException('PHT3003', $this->file, $line, 'Loop counter is read-only');
         }
-        $type = $this->expressions->infer($assignment->expr, $scope);
-        if ($assignment instanceof AssignOp) {
-            $target = $this->expressions->infer($assignment->var, $scope);
-            $this->expressions->expect($assignment, $target, ScalarType::Float64);
-            if ($type === ScalarType::Boolean) {
-                throw new TypeMismatchException('PHT2003', $this->file, $line, 'Expected numeric operand');
-            }
-            $type = ScalarType::Float64;
-        }
-        if ($type === ScalarType::Int64) {
-            throw new TypeMismatchException('PHT2003', $this->file, $line, 'Integer locals are limited to loop counters');
+        if ($operation !== null) {
+            // $x op= $y has the type of $x op $y, which must keep the type of $x.
+            $type = $this->expressions->infer($operation, $scope);
+            $this->expressions->expect($assignment, $type, $scope[$name] ?? $type);
+        } else {
+            $type = $this->expressions->infer($assignment->expr, $scope);
         }
         if (isset($scope[$name])) {
             $this->expressions->expect($assignment, $type, $scope[$name]);

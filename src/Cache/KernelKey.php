@@ -9,6 +9,7 @@ use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Compiler\IR\FunctionCall;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Position;
@@ -23,7 +24,7 @@ final readonly class KernelKey
         KernelFunction|Reduction|Builtin $kernel,
         string $target,
         string $nvrtc,
-        FloatType $type = FloatType::Float64,
+        FloatType|IntegerType $type = FloatType::Float64,
         string $layout = '',
         bool $filter = false,
         ?Reduction $fused = null,

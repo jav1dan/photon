@@ -10,6 +10,7 @@ use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Compiler\Lowering\Compiler;
+use Photon\Memory\IntegerType;
 use Photon\Exception\CacheException;
 use PHPUnit\Framework\TestCase;
 
@@ -72,6 +73,19 @@ final class KernelCacheTest extends TestCase
         self::assertArrayNotHasKey('minmax', $this->key('pi()')->metadata);
         self::assertSame(PHP_VERSION_ID >= 80500 ? 'php85' : 'php84', $this->key('min($x, 1.0)')->metadata['minmax']);
         self::assertNotSame($this->key('min($x, 1.0)')->hash, $this->key('max($x, 1.0)')->hash);
+    }
+
+    public function testIntegerTypesHaveTheirOwnKeys(): void
+    {
+        $file = "$this->dir/integer.php";
+        file_put_contents($file, "<?php #[\\Photon\\Attributes\\Kernel] function bits(int \$x): int { return \$x & 3; }");
+        $kernel = (new Compiler())->compileFile($file, 'bits');
+        $keys = array_map(
+            static fn (IntegerType $type): string => (new KernelKey($kernel, 'compute_86', '13.5', $type))->hash,
+            IntegerType::cases(),
+        );
+        self::assertCount(5, array_unique($keys));
+        self::assertSame('UInt8', (new KernelKey($kernel, 'compute_86', '13.5', IntegerType::UInt8))->metadata['precision']);
     }
 
     public function testCacheFlagsFollowNvrtcSupport(): void

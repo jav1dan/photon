@@ -44,18 +44,15 @@ final readonly class StatementLowerer
         }
         $at = $this->expressions->position($expr);
         $target = $this->expressions->variable($expr->var);
-        $value = $this->expressions->lower($expr->expr);
         if ($expr instanceof Expr\AssignOp) {
-            $operator = match (true) {
-                $expr instanceof Expr\AssignOp\Plus => IR\Arithmetic::Add,
-                $expr instanceof Expr\AssignOp\Minus => IR\Arithmetic::Subtract,
-                $expr instanceof Expr\AssignOp\Mul => IR\Arithmetic::Multiply,
-                $expr instanceof Expr\AssignOp\Div => IR\Arithmetic::Divide,
-                default => throw new \LogicException('Unexpected assignment operator'),
-            };
-            $value = new IR\BinaryOperation($at, $operator, $target, $this->expressions->promote($value));
+            // The type checker records the binary operation that $x op= $y applies.
+            $operation = $expr->getAttribute('photon.operation');
+            if (!$operation instanceof Expr\BinaryOp) {
+                throw new \LogicException('Expected a typed compound assignment');
+            }
+            return new IR\Assignment($at, $target, $this->expressions->binary($operation));
         }
-        return new IR\Assignment($at, $target, $value);
+        return new IR\Assignment($at, $target, $this->expressions->lower($expr->expr));
     }
 
     private function branch(Stmt\If_ $stmt): IR\IfStatement

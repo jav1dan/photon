@@ -24,7 +24,7 @@ interface Backend
 
     public function compile(KernelDefinition $kernel): CompiledKernel;
 
-    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float ...$inputs): Buffer;
+    public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float|int ...$inputs): Buffer;
 
     public function synchronize(): void;
 }

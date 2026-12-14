@@ -122,7 +122,7 @@ final class LoweringTest extends TestCase
     public function testIntegerReturnTypeIsRejected(): void
     {
         $this->expectException(CompilationException::class);
-        $this->expectExceptionMessage('Expected float or bool return type');
+        $this->expectExceptionMessage('Expected a float or bool return type for these parameters');
         (new Compiler())->compile('Predicate\integer');
     }
 
