@@ -145,6 +145,27 @@ The [methodology](docs/benchmark-methodology.md) describes the six modes,
 CUDA Events, memory requirements and timing boundaries. See also
 [ADR 008](docs/008-benchmarks.md).
 
+### RTX 3060 measurements
+
+On the Core i7-13700 and GeForce RTX 3060 (compute 8.6, NVRTC 13.5,
+PHP 8.5.13), the following ratios compare median PHP time with median
+PHoton time over 20 repetitions. Both start and end with binary Float64
+buffers. PHoton includes transfers and excludes compilation. Values below
+1× favor PHP. See the [measurement protocol](docs/benchmark-methodology.md).
+
+| Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
+|---|---:|---:|---:|---:|---:|
+| add | 0.58× | 4.55× | 15.65× | 7.92× | 7.67× |
+| multiply | 0.61× | 4.82× | 17.30× | 6.31× | 8.46× |
+| norm | 0.62× | 5.27× | 17.71× | 9.16× | 9.06× |
+| polynomial | 1.29× | 5.39× | 17.85× | 8.36× | 10.02× |
+| trig | 0.80× | 5.99× | 17.85× | 10.36× | 9.58× |
+| iterate | 4.25× | 27.43× | 58.18× | 42.32× | 41.01× |
+
+All six workloads beat plain PHP at 10,000 elements in this run. The
+sampled sizes do not establish an exact crossover. The separate 100M
+memory-intensive run is outside this sweep.
+
 ### CPU measurements
 
 Measured on 2026-12-14 on an Intel Core i7-13700 under Linux x86-64
