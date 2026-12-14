@@ -41,3 +41,16 @@ handle removes its binding. The context retains modules until teardown.
 Disk cleanup does not evict another process's in-memory programs or modules.
 Long-running workers compiling many distinct kernels must account for this
 retained memory. Destroy the backend and its outstanding handles to reclaim it.
+
+## Offline compilation and the NVRTC cache
+
+NVRTC 13.5 loaded the CUDA driver during explicit-target PTX compilation.
+LeakSanitizer reported 183 bytes in four allocations under cuInit in each
+of eight separate test processes. A standalone NVRTC call also loaded
+the driver. Passing the [NVRTC 12.9 option --no-cache](https://docs.nvidia.com/cuda/archive/12.9.0/nvrtc/index.html)
+avoided that load on the tested toolkit. Use this option from NVRTC 12.9
+onward and record it in KernelKey. Older versions retain the original flags.
+
+PHoton continues to cache generated CUDA and PTX. The driver's separate
+PTX-to-device-code cache remains under driver control. Cold compilation
+timings collected before this change may include NVRTC cache hits.

@@ -23,7 +23,8 @@ final readonly class KernelKey
             'abi' => '2',
             'target' => $target,
             'nvrtc' => $nvrtc,
-            'flags' => "--gpu-architecture=$target --fmad=false",
+            'flags' => "--gpu-architecture=$target --fmad=false"
+                . (version_compare($nvrtc, '12.9', '>=') ? ' --no-cache' : ''),
             'function' => hash('sha256', serialize(self::normalize($kernel))),
         ];
         $this->hash = hash('sha256', json_encode($this->metadata, JSON_THROW_ON_ERROR));

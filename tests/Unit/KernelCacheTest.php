@@ -38,6 +38,14 @@ final class KernelCacheTest extends TestCase
         return new KernelKey((new Compiler())->compileFile($file, 'example'), $target, $version);
     }
 
+    public function testCacheFlagsFollowNvrtcSupport(): void
+    {
+        $base = '--gpu-architecture=compute_86 --fmad=false';
+        self::assertSame($base, $this->key(version: '12.8')->metadata['flags']);
+        self::assertSame("$base --no-cache", $this->key(version: '12.9')->metadata['flags']);
+        self::assertSame("$base --no-cache", $this->key(version: '13.0')->metadata['flags']);
+    }
+
     public function testKeyTracksCodeAndToolchainButIgnoresLocations(): void
     {
         self::assertSame($this->key->hash, $this->key("\n1.50")->hash);
