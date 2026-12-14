@@ -5,17 +5,22 @@ declare(strict_types=1);
 namespace Photon\Benchmark;
 
 use Photon\Backend\Cuda\CudaBackend;
+use Photon\Memory\FloatType;
 use Photon\Runtime\Runtime;
 
 final class Execution
 {
+    public function __construct(private readonly FloatType $type = FloatType::Float64)
+    {
+    }
+
     /** @param callable-string $function */
     public function measure(string $function, int $size, int $repeats): Statistics
     {
-        $backend = new CudaBackend();
+        $backend = new CudaBackend(type: $this->type);
         $runtime = new Runtime($backend);
         $kernel = $runtime->compile($function);
-        $data = new Inputs($size);
+        $data = new Inputs($size, $this->type);
         $stats = new Statistics();
         for ($i = -1; $i < $repeats; ++$i) {
             memory_reset_peak_usage();

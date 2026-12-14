@@ -10,12 +10,31 @@ use Photon\Compiler\Frontend;
 use Photon\Compiler\Lowering\Compiler;
 use Photon\Compiler\Timings;
 use Photon\Exception\PhotonException;
+use Photon\Memory\FloatType;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
 final class BenchmarkTest extends TestCase
 {
+    public function testSinglePrecisionPeriods(): void
+    {
+        $inputs = new Inputs(1000, FloatType::Float32);
+        self::assertSame(4000, strlen($inputs->x));
+        self::assertSame(4000, strlen($inputs->y));
+        $identity = static fn (float $x, float $y): float => $x;
+        $inputs->validate($inputs->x, $identity);
+        $this->expectException(PhotonException::class);
+        $inputs->validate(substr_replace($inputs->x, pack('g', NAN), -4), $identity);
+    }
+
+    public function testPrecisionComparisonRequiresCuda(): void
+    {
+        $this->expectException(PhotonException::class);
+        $this->expectExceptionMessage('requires CUDA');
+        (new Application())->run(['benchmark', '--compare-precision', '--cpu']);
+    }
+
     public function testMedianAndNearestRank(): void
     {
         $stats = new Statistics();

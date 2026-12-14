@@ -18,7 +18,7 @@ final class Application
 {
     private const USAGE = <<<'HELP'
         photon doctor | devices | cache:clear
-        photon benchmark [--cpu] [--case=norm] [--size=1000] [--repeat=10]
+        photon benchmark [--cpu|--compare-precision] [--case=norm] [--size=1000] [--repeat=10]
         photon compile FILE FUNCTION [--arch=compute_86]
         photon inspect FILE FUNCTION --ast|--ir|--cuda|--ptx [--arch=compute_86 for PTX]
         HELP;

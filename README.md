@@ -130,7 +130,7 @@ echo $out->sizeInBytes(); // 8
 Float32 uses four bytes per element and rounds inputs and arithmetic to
 single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
-the same backend. The CLI and benchmarks still use Float64.
+the same backend. CLI inspection and default benchmarks use Float64.
 
 ### Language and execution limits
 
@@ -201,6 +201,9 @@ square-root updates on 100,000 elements.
 | iterate | 445.622 | 340.807 | 87.315 | 22.560 | 5.665 | 10.530 |
 
 ### Reproduce the sweep
+
+Add `--compare-precision` to include a CUDA `photon_f32` row alongside
+the default Float64 `photon` row. See the [comparison protocol](docs/benchmark-methodology.md#precision-comparison).
 
 Enable OpenMP and the optional benchmark executable. PHP JIT requires
 OPcache with JIT support.

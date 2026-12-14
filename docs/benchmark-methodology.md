@@ -26,7 +26,7 @@ The CLI checks PHP memory limits and, at 100M, Linux available RAM,
 the visible cgroup v2 limit and free CUDA memory. The checks are estimates
 and cannot reserve memory against competing processes.
 
-Each workload takes two contiguous little-endian Float64 vectors and produces
+By default each workload takes two contiguous little-endian Float64 vectors and produces
 one. For element i, j is i modulo 250, x is (j − 125) / 64 and y is
 (j + 1) / 128. The repeated pattern bounds validation memory. The data is
 deterministic and excludes exceptional inputs, which have separate tests.
@@ -112,3 +112,25 @@ allocating a host buffer and copying into a PHP string. Individual medians
 need not sum to the median total. The observed 9.13× speedup over PHP
 excludes compilation. Cold compilation took 8.334 ms at the median, disk
 reuse 0.784 ms and in-process reuse 0.570 ms. This run sampled only one size.
+
+## Precision comparison
+
+Run from the benchmark-enabled build with a CUDA device.
+
+```sh
+OMP_NUM_THREADS=4 XDEBUG_MODE=off php -d ffi.enable=1 -d memory_limit=1G \
+    bin/photon benchmark --compare-precision --case=norm --size=1000000 --repeat=20
+```
+
+The extra `photon_f32` row uses single precision for transfers and arithmetic.
+Both input sequences are exactly representable in either format. Packing
+happens before timing. Each precision has its own warmup and compiled kernel.
+The validator uses the same PHP reference with a tolerance of
+`1e-5 + 1e-5 * abs(reference)` for Float32 to allow rounding across the
+32 iterative updates. The two inputs and output total 12 bytes per index
+for Float32 and 24 for Float64.
+
+Divide the `photon` median by the `photon_f32` median for the same metric.
+Use `total` for end-to-end speedup and `kernel` for device execution.
+All reference modes, compilation statistics and `first_faster_size` retain
+their Float64 definitions. Both speedup_vs_php fields use plain PHP.

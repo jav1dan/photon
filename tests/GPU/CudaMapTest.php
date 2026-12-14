@@ -77,6 +77,19 @@ final class CudaMapTest extends TestCase
         self::assertSame($original, $buffer->toBinary());
     }
 
+    public function testPrecisionComparison(): void
+    {
+        $this->runtime();
+        $json = (new Application())->run([
+            'benchmark', '--compare-precision', '--case=norm', '--size=1000', '--repeat=3',
+        ]);
+        /** @var array{results: array{norm: array<int, array<string, array{payload_bytes: int}>>}} $report */
+        $report = json_decode($json, true, flags: JSON_THROW_ON_ERROR);
+        $rows = $report['results']['norm'][1000];
+        self::assertSame(24000, $rows['photon']['payload_bytes']);
+        self::assertSame(12000, $rows['photon_f32']['payload_bytes']);
+    }
+
     public function testBenchmarkCompilationAndTiming(): void
     {
         $this->runtime();

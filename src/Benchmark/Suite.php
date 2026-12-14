@@ -6,6 +6,7 @@ namespace Photon\Benchmark;
 
 use Photon\Backend\Cuda\NativeBridge;
 use Photon\Exception\PhotonException;
+use Photon\Memory\FloatType;
 
 final class Suite
 {
@@ -18,10 +19,13 @@ final class Suite
         $cases = self::CASES;
         $sizes = self::SIZES;
         $cpu = false;
+        $compare = false;
         $repeats = 10;
         foreach ($options as $option) {
             if ($option === '--cpu') {
                 $cpu = true;
+            } elseif ($option === '--compare-precision') {
+                $compare = true;
             } elseif (str_starts_with($option, '--case=') && in_array(substr($option, 7), self::CASES, true)) {
                 $cases = [substr($option, 7)];
             } elseif (preg_match('/^--size=(10{3,8})$/D', $option, $match)) {
@@ -31,6 +35,9 @@ final class Suite
             } else {
                 throw new PhotonException("Invalid benchmark option $option");
             }
+        }
+        if ($compare && $cpu) {
+            throw new PhotonException('--compare-precision requires CUDA');
         }
         require_once dirname(__DIR__, 2) . '/benchmarks/kernels.php';
         $bridge = $cpu ? null : new NativeBridge(0);
@@ -49,6 +56,9 @@ final class Suite
         if (!$cpu) {
             array_push($modes, 'cuda', 'photon');
         }
+        if ($compare) {
+            $modes[] = 'photon_f32';
+        }
         foreach ($cases as $case) {
             $function = 'Photon\\Benchmarks\\' . $case;
             if (!$cpu) {
@@ -57,9 +67,11 @@ final class Suite
             foreach ($sizes as $size) {
                 $baseline = null;
                 foreach ($modes as $mode) {
-                    $stats = $mode === 'photon'
-                        ? (new Execution())->measure($function, $size, $repeats)
-                        : (new Reference())->measure($mode, $case, $size, $repeats);
+                    $type = $mode === 'photon_f32' ? FloatType::Float32 : FloatType::Float64;
+                    $stats = match ($mode) {
+                        'photon', 'photon_f32' => (new Execution($type))->measure($function, $size, $repeats),
+                        default => (new Reference())->measure($mode, $case, $size, $repeats),
+                    };
                     $row = $stats->summary();
                     $ms = $row['total']['median'];
                     if ($ms <= 0) {
@@ -69,7 +81,7 @@ final class Suite
                     $report['results'][$case][$size][$mode] = $row + [
                         'elements_per_second' => 1000 * $size / $ms,
                         'speedup_vs_php' => $baseline / $ms,
-                        'payload_bytes' => 24 * $size,
+                        'payload_bytes' => 3 * $type->bytes($size),
                     ];
                     if ($mode === 'photon' && $ms < $baseline) {
                         $report['first_faster_size'][$case] ??= $size;
