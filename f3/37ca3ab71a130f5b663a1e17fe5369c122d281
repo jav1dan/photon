@@ -1,0 +1,27 @@
+native/tests/ptx.cmake
+  s_ee185ceeab580e::t_1b7eddaf39aef8 4
+src/Cache/KernelKey.php
+  s_ee185ceeab580e::t_1b7eddaf39aef8 26-27
+tests/Unit/KernelCacheTest.php
+  s_ee185ceeab580e::t_1b7eddaf39aef8 41-48
+docs/007-cache-cli.md
+  s_ee185ceeab580e::t_2e1d8dd9613a56 44-56
+native/src/compiler.cpp
+  s_ee185ceeab580e::t_1b7eddaf39aef8 26-34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "f337ca3ab71a130f5b663a1e17fe5369c122d281",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
