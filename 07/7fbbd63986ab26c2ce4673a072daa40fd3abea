@@ -1,0 +1,23 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_78061cc7e6ae7a 23-24
+README.md
+  s_b78d39dcf8f6bf::t_f46e49a63121e8 269-290
+examples/mandelbrot.php
+  s_b78d39dcf8f6bf::t_5d8d6abcff6a86 1-153
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "077fbbd63986ab26c2ce4673a072daa40fd3abea",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
