@@ -1,0 +1,53 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_76ddba6ac0fb2d 3-12
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_74dbe14d7a37e2 30-42
+docs/004-cuda.md
+  s_b78d39dcf8f6bf::t_6f8b093e388e5d 15-28
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_5309f575c3bc14 12,30,51-55,59-72
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_931512eed1591e 49-73
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_b22f6264998fc8 14-18,112,134
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_2e21afbd1e4a7f 18-19,23-29,33-65
+src/Compiler/IR/FunctionCall.php
+  s_b78d39dcf8f6bf::t_5ee3422a75c031 18,20
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_d5e4766c34d92e 97-101
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_47b9e61df1843b 60,64-65
+src/Compiler/Semantic/MathFunctions.php
+  s_b78d39dcf8f6bf::t_54895630021414 1-36
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_3105cfb928a6a2 11,89-91,97-98,100,103-106
+tests/Fixtures/functions.php
+  s_b78d39dcf8f6bf::t_a729079fcaa3fe 113-179,219-230
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_a0016f1c3d08c9 515-591
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_add6386001bae8 37-48
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_7f3d854e565e65 79-90,100-130
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_533e80803401d0 5,7,84-101,148-155
+tests/Unit/KernelCacheTest.php
+  s_b78d39dcf8f6bf::t_3e382077ca3eab 56-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "43d269147766164ecf6e6e890862af67a441bc51",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
