@@ -1,0 +1,26 @@
+native/tests/gpu.cpp
+  s_ee185ceeab580e::t_fbad4ef76bb50f 99-109
+native/src/runtime.cpp
+  s_ee185ceeab580e::t_fbad4ef76bb50f 1,4,102-133
+  s_ee185ceeab580e::t_509737d6b7a3ce 134
+native/tests/native.cpp
+  s_ee185ceeab580e::t_fbad4ef76bb50f 11-17,80-82
+native/include/photon.h
+  s_ee185ceeab580e::t_fbad4ef76bb50f 40-44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "ce5a28837df786334d32047f6db94dfc4fe68a11",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
