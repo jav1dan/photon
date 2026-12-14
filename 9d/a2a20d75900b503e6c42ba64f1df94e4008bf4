@@ -1,0 +1,20 @@
+README.md
+  s_ee185ceeab580e::t_6b3e9a4537db15 171,180,203-218
+  s_ee185ceeab580e::t_2f27f7a8c19593 219
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9da2a20d75900b503e6c42ba64f1df94e4008bf4",
+  "prompts": {},
+  "sessions": {
+    "s_ee185ceeab580e": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a271d4-b491-7c52-995a-9c2dd93ec010",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
