@@ -1,0 +1,101 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_2804a80a21a8dc 26-35
+README.md
+  s_b78d39dcf8f6bf::t_5f76a4df834c68 239-265,271-272
+composer.json
+  s_b78d39dcf8f6bf::t_b458a646a3d434 13
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_48276054807d54 24-27,30-34
+docs/011-integers.md
+  s_b78d39dcf8f6bf::t_d0dec8ca02fe1e 1-90
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_eb6ef4030a1e79 5-7
+docs/type-system.md
+  s_b78d39dcf8f6bf::t_62035a9ebb5b29 4-9,59-62
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_6002a51c0e7800 130-143,173,264,307-308
+src/Backend/Contracts/Backend.php
+  s_b78d39dcf8f6bf::t_95b46b27dc54b8 27
+src/Backend/Contracts/FilterBackend.php
+  s_b78d39dcf8f6bf::t_56a3e244eb56bf 14
+src/Backend/Contracts/MapReductionBackend.php
+  s_b78d39dcf8f6bf::t_ef03416c2e515c 18
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_7ca3a4a076ef33 16-18,26,29-30,32,51,56,62,74-75,84,90-91,95-97,103-104,120-147,151-153,235-237
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_18c78c226b5497 14,80,100,107,115,120,125,127-130,143,172,174-176
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_7d0f3cc9c0869e 28-29,167-171,186-187,189-192,226,253,305,326,334-338
+src/Backend/IntegerArgument.php
+  s_b78d39dcf8f6bf::t_7706ee8a492571 1-13
+src/Backend/Resources.php
+  s_b78d39dcf8f6bf::t_742f80a41c3eb0 9-10,105-134,142-143,151-158
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_7f8a3053176321 12,27
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_15b46b1b878f2f 9,39-47,60-67
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_3bb27932646ff1 8,23,28-33,39,139,141-160,180,186,213-217
+src/Codegen/Cuda/IntegerHelpers.php
+  s_b78d39dcf8f6bf::t_5d3c36edda4eaa 1-138
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_2906b10a2e447e 8,21-22,24,26-27,33,37-58,87-89,102-107
+src/Compiler/IR/Arithmetic.php
+  s_b78d39dcf8f6bf::t_9402ffdb0818e9 13-25
+src/Compiler/IR/BinaryOperation.php
+  s_b78d39dcf8f6bf::t_f0ca9d88dd0386 17
+src/Compiler/IR/Unary.php
+  s_b78d39dcf8f6bf::t_75fce7a43879e7 11
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_628a05aadde54b 42
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_0ae244a8f0a5f5 8,49-59,71,85-89,98,101-102
+src/Compiler/Lowering/StatementLowerer.php
+  s_b78d39dcf8f6bf::t_a6430d5759d8ec 48-53,55
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_d70f6f6b8e71b0 30,57-66,70,74-81
+src/Compiler/Semantic/IntegerFunctions.php
+  s_b78d39dcf8f6bf::t_3300e9bcf718a3 1-46
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_062b4550edd0aa 11,49,85-93,101-107,146-156,161-165
+src/Compiler/TypeSystem/FlowAnalyzer.php
+  s_b78d39dcf8f6bf::t_3bf80bd462d75a 87-116,120-121,134-139
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_f769856efc507c 20-22,24-25,28-41,52,56,60-67
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_3be793ebdbcfc3 49,68,98
+src/functions.php
+  s_b78d39dcf8f6bf::t_3260a04d109a69 1-269
+tests/Fixtures/integers.php
+  s_b78d39dcf8f6bf::t_9ef7c69243ace3 1-109
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_705783af0bd398 23,418-498
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_35145f68ae3a70 9,15,73-132
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_438506a4451187 9,18,42-78
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_7f443c7be451fe 134,138-139,156-157,178-194,210-231
+tests/Unit/IntrinsicsTest.php
+  s_b78d39dcf8f6bf::t_792ca15920a8a2 1-117
+tests/Unit/KernelCacheTest.php
+  s_b78d39dcf8f6bf::t_4a70b7ea81b9a3 13,78-90
+tests/Unit/LoweringTest.php
+  s_b78d39dcf8f6bf::t_2773bb4e2f131f 125
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1a75437bf6303e669f3cb0a968030fe6265dee6",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
