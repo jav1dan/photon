@@ -5,11 +5,12 @@ declare(strict_types=1);
 namespace Photon\Compiler\Lowering;
 
 use Photon\Compiler\Frontend;
-use Photon\Compiler\IR\Float64Addition;
-use Photon\Exception\CompilationException;
-use PhpParser\Node\Expr\BinaryOp\Plus;
+use Photon\Compiler\IR\KernelFunction;
+use Photon\Compiler\IR\Parameter;
+use Photon\Compiler\IR\Position;
+use Photon\Compiler\Source\KernelSource;
+use Photon\Compiler\TypeSystem\ScalarType;
 use PhpParser\Node\Expr\Variable;
-use PhpParser\Node\Stmt\Return_;
 
 final readonly class Compiler
 {
@@ -17,30 +18,37 @@ final readonly class Compiler
     {
     }
 
-    public function compile(string $name): Float64Addition
+    public function compile(string $name): KernelFunction
     {
-        $source = $this->frontend->analyze($name);
-        $node = $source->function;
-        $file = $source->file;
-        $stmt = $node->stmts[0];
-        if (count($node->params) !== 2) {
-            throw new CompilationException('PHT1003', $file, $node->getStartLine(), 'CUDA prototype requires two inputs');
-        }
-        if (count($node->stmts) !== 1 || !$stmt instanceof Return_ || !$stmt->expr instanceof Plus
-            || !$stmt->expr->left instanceof Variable || !$stmt->expr->right instanceof Variable) {
-            throw new CompilationException('PHT1004', $file, $stmt->getStartLine(), 'CUDA prototype supports only addition');
-        }
-        $sum = $stmt->expr;
+        return $this->lower($this->frontend->analyze($name));
+    }
+
+    public function compileFile(string $file, string $name): KernelFunction
+    {
+        return $this->lower($this->frontend->analyzeFile($file, $name));
+    }
+
+    private function lower(KernelSource $source): KernelFunction
+    {
+        $function = $source->function;
         $parameters = [];
-        foreach ($node->params as $param) {
-            if ($param->var instanceof Variable) {
-                $parameters[] = $param->var->name;
+        foreach ($function->params as $parameter) {
+            if (!$parameter->var instanceof Variable || !is_string($parameter->var->name)) {
+                throw new \LogicException('Expected a validated parameter');
             }
+            $parameters[] = new Parameter(
+                new Position($source->file, $parameter->getStartLine()),
+                $parameter->var->name,
+                ScalarType::Float64,
+            );
         }
-        $order = [$stmt->expr->left->name, $stmt->expr->right->name];
-        if ($order !== $parameters && $order !== array_reverse($parameters)) {
-            throw new CompilationException('PHT1005', $file, $sum->getStartLine(), 'Add each parameter exactly once');
-        }
-        return new Float64Addition((string) $node->namespacedName, $file, $sum->getStartLine(), $order !== $parameters);
+        $statements = new StatementLowerer(new ExpressionLowerer($source->file));
+        return new KernelFunction(
+            new Position($source->file, $function->getStartLine()),
+            (string) $function->namespacedName,
+            $parameters,
+            ScalarType::Float64,
+            $statements->block($function->stmts),
+        );
     }
 }

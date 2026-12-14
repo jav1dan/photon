@@ -46,8 +46,8 @@ escape only if the loop is guaranteed to run.
 
 The AST is annotated with `photon.type` (ScalarType), `photon.builtin`
 (canonical global function name) and `photon.loop` (LoopBounds). Treat it
-as read-only after analysis. Lowering still enforces the narrower grammar
-of the existing Float64Addition IR. Analysis performs no numerical execution.
+as read-only after analysis. Analysis performs no numerical execution.
+[ADR 003](003-ir.md) describes how lowering consumes these annotations.
 
 Catch CompilationException to read `id`, `sourceFile` and `sourceLine`.
 SourceResolutionException covers missing or ambiguous source and parse

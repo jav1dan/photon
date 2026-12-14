@@ -20,7 +20,21 @@ $source = $frontend->analyzeFile('tests/Fixtures/functions.php', 'Second\norm');
 echo $source->function->namespacedName;
 ```
 
-Analysis of this norm succeeds. Execution still requires the two-input
+## Typed intermediate representation
+
+Compile the same declaration into an immutable [IR tree](docs/003-ir.md)
+and print it without a CUDA installation.
+
+```php
+require 'vendor/autoload.php';
+
+$compiler = new Photon\Compiler\Lowering\Compiler();
+$kernel = $compiler->compileFile('tests/Fixtures/functions.php', 'Second\norm');
+echo (new Photon\Compiler\IR\Printer())->print($kernel);
+```
+
+Use `$compiler->compile($name)` for an already loaded function. Both paths
+validate the source first. CUDA execution still requires the two-input
 addition form described above.
 
 ## Quick start

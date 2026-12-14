@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Backend\Contracts;
 
-use Photon\Compiler\IR\Float64Addition;
+use Photon\Compiler\IR\KernelFunction;
 use Photon\Memory\Buffer;
 
 interface Backend
@@ -12,5 +12,5 @@ interface Backend
     /** @param list<float> $values */
     public function upload(array $values): Buffer;
 
-    public function execute(Float64Addition $kernel, Buffer $a, Buffer $b): Buffer;
+    public function execute(KernelFunction $kernel, Buffer $a, Buffer $b): Buffer;
 }

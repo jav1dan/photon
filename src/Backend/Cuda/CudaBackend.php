@@ -8,7 +8,7 @@ use FFI;
 use FFI\CData;
 use Photon\Backend\Contracts\Backend;
 use Photon\Codegen\Cuda\Generator;
-use Photon\Compiler\IR\Float64Addition;
+use Photon\Compiler\IR\KernelFunction;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\PhotonException;
 use Photon\Memory\Buffer;
@@ -79,7 +79,7 @@ final class CudaBackend implements Backend
         return $this->buffer($out, count($values));
     }
 
-    public function execute(Float64Addition $kernel, Buffer $a, Buffer $b): Buffer
+    public function execute(KernelFunction $kernel, Buffer $a, Buffer $b): Buffer
     {
         $length = $a->count();
         if ($length !== $b->count() || !isset($this->handles[$a], $this->handles[$b])) {

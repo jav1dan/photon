@@ -1,0 +1,20 @@
+function Analysis\series(%x:Float64, %y:Float64, %z:Float64) -> Float64 {
+  %value:Float64 = -(%x:Float64):Float64
+  %ok:Boolean = &&(!==(%y:Float64, 0:Float64):Boolean, !(<(%x:Float64, %z:Float64):Boolean):Boolean):Boolean
+  if ===(%x:Float64, 0:Float64):Boolean {
+    %ok:Boolean = false:Boolean
+  }
+  if ||(%ok:Boolean, >(%z:Float64, %x:Float64):Boolean):Boolean {
+    %value:Float64 = /(%value:Float64, %y:Float64):Float64
+  } else {
+    if <=(%y:Float64, %z:Float64):Boolean {
+      %value:Float64 = *(%value:Float64, convert(2:Int64):Float64):Float64
+    } else {
+      %value:Float64 = -(%value:Float64, 1:Float64):Float64
+    }
+  }
+  for %i:Int64 from 2 step -1 count 4 {
+    %value:Float64 = +(%value:Float64, sin(*(%z:Float64, convert(%i:Int64):Float64):Float64):Float64):Float64
+  }
+  return +(sqrt(%value:Float64):Float64, pow(%x:Float64, convert(2:Int64):Float64):Float64):Float64
+}

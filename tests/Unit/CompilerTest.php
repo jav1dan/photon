@@ -18,8 +18,8 @@ final class CompilerTest extends TestCase
         $compiler = new Compiler();
         $generator = new Generator();
         $sum = $compiler->compile('First\add');
-        self::assertSame('First\add', $sum->function);
-        self::assertSame(12, $sum->line);
+        self::assertSame('First\add', $sum->name);
+        self::assertSame(12, $sum->body[0]->position->line);
         $source = $generator->generate($sum);
         self::assertSame($source, $generator->generate($compiler->compile('First\ADD')));
         self::assertStringContainsString('if (i >= n) return;', $source);
@@ -43,7 +43,7 @@ final class CompilerTest extends TestCase
     {
         $this->expectException(CompilationException::class);
         $this->expectExceptionMessageMatches("~PHT$code .*functions.php:[1-9]~");
-        (new Compiler())->compile($name);
+        (new Generator())->generate((new Compiler())->compile($name));
     }
 
     public function testFrontendAcceptanceDoesNotEnableUnsupportedExecution(): void
@@ -54,7 +54,7 @@ final class CompilerTest extends TestCase
 
         $this->expectException(CompilationException::class);
         $this->expectExceptionMessage('CUDA prototype supports only addition');
-        (new Compiler($frontend))->compile('Second\norm');
+        (new Generator())->generate((new Compiler($frontend))->compile('Second\norm'));
     }
 
     public function testMissingSource(): void

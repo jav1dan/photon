@@ -12,8 +12,12 @@ use Photon\Exception\SemanticException;
 
 final readonly class LoopBounds
 {
-    public function __construct(public string $counter, public int $iterations)
-    {
+    private function __construct(
+        public string $counter,
+        public int $first,
+        public int $step,
+        public int $iterations,
+    ) {
     }
 
     public static function analyze(For_ $loop, string $file): self
@@ -41,7 +45,7 @@ final readonly class LoopBounds
         if ($distance > 10000 - (int) $inclusive || ($ascending && $inclusive && $last === PHP_INT_MAX)) {
             throw new SemanticException('PHT3002', $file, $loop->getStartLine(), 'Counter overflow or over 10000 iterations');
         }
-        return new self($start->var->name, $distance < 0 ? 0 : $distance + (int) $inclusive);
+        return new self($start->var->name, $first, $ascending ? 1 : -1, $distance < 0 ? 0 : $distance + (int) $inclusive);
     }
 
     private static function literal(Expr $expr, string $file): int
