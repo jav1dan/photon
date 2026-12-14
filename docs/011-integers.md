@@ -45,11 +45,52 @@ The compound assignments `&=`, `|=`, `^=`, `<<=`, `>>=` and `%=` work on
 int locals. Errors throw KernelExecutionException with PHP's message, and
 CUDA adds "in CUDA kernel".
 
-`+`, `-`, `*` and unary minus on ints are rejected: PHP turns an
-overflowing result into a float, which a GPU integer cannot represent.
-Use the wrapping functions below. They are also correct for signed 64-bit
-arithmetic, because two's complement addition, subtraction and
-multiplication do not depend on the sign.
+## Range analysis
+
+PHP turns an int `+`, `-`, `*` or negation that overflows into a float,
+which a GPU integer cannot represent. The compiler therefore tracks an
+interval for every int value and accepts these operators only when the
+result provably fits in 64 bits. Otherwise compilation fails with PHT2004.
+
+Parameters start with their declared range or with the full int range:
+
+| Attribute | Range |
+| --- | --- |
+| `#[UInt8]` | 0 through 255 |
+| `#[UInt16]` | 0 through 65535 |
+| `#[UInt32]` | 0 through 4294967295 |
+| `#[Int32]` | −2147483648 through 2147483647 |
+| `#[Range(min, max)]` | int literals `min` through `max` |
+
+Literals, loop counters, `&` with a nonnegative mask, `|`, `^`, shifts by
+known amounts, `%`, `intdiv()` and the wrapping functions narrow ranges.
+Branches join the ranges of their paths, and loops repeat until ranges stop
+changing; a range that keeps growing widens to the full int range. So
+32-bit code can use plain operators as long as it masks:
+
+```php
+#[Kernel]
+function mix(#[UInt32] int $a, #[UInt32] int $b): int
+{
+    for ($round = 0; $round < 20; ++$round) {
+        $a = ($a + $b) & 0xFFFFFFFF;
+        $b = ((($b << 7) | ($b >> 25)) & 0xFFFFFFFF) ^ $a;
+    }
+    return $a;
+}
+```
+
+`$a * $b` for two `#[UInt32]` values can reach 2^64 and is rejected; mask
+to 16 bits or call `u32\mul()` or `u64\mul()`.
+
+A declared range is checked at run time: both backends throw
+KernelExecutionException "Kernel argument outside its declared range"
+when an argument lies outside it. CUDA skips the check when the buffer type
+already implies the range, such as `#[UInt32]` on a UInt32 buffer.
+
+Where no proof is possible, use the wrapping functions below. They are
+also correct for signed 64-bit arithmetic, because two's complement
+addition, subtraction and multiplication do not depend on the sign.
 
 ## Wrapping functions
 

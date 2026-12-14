@@ -465,6 +465,38 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testRangeTypedKernelsMatchTheWrappingFunctions(): void
+    {
+        mt_srand(13);
+        $columns = [];
+        for ($k = 0; $k < 4; ++$k) {
+            $column = [];
+            for ($i = 0; $i < 3000; ++$i) {
+                $column[] = $i < 16 ? [0, 1, 0x7FFFFFFF, 0xFFFFFFFF][$i % 4] : mt_rand(0, 0xFFFFFFFF);
+            }
+            $columns[] = $column;
+        }
+        foreach ([IntegerType::UInt32, IntegerType::UInt64] as $type) {
+            $cpu = new Runtime(new CpuBackend($type));
+            $expected = $cpu->map('Bits\\quarter', ...array_map($cpu->upload(...), array_map(static fn (array $c): array => array_slice($c, 0, 200), $columns)))->toArray();
+            $gpu = $this->runtime($type);
+            $inputs = array_map($gpu->upload(...), $columns);
+            $plain = $gpu->map('Bits\\quarter', ...$inputs)->toArray();
+            self::assertSame($gpu->map('Bits\\quarterWrapping', ...$inputs)->toArray(), $plain, $type->name);
+            self::assertSame($expected, array_slice($plain, 0, 200), $type->name);
+        }
+        $gpu = $this->runtime(IntegerType::Int64);
+        self::assertSame([8000, -65017000, -281000], $gpu->map('Bits\\affine', $gpu->upload([0, 255, 17]), -1000)->toArray());
+        foreach ([[[256], 5], [[3], 1001], [[-1], 0]] as [$values, $k]) {
+            try {
+                $gpu->map('Bits\\affine', $gpu->upload($values), $k);
+                self::fail('Out-of-range argument accepted');
+            } catch (KernelExecutionException $error) {
+                self::assertSame('Kernel argument outside its declared range in CUDA kernel', $error->getMessage());
+            }
+        }
+    }
+
     public function testIntegerKernelErrors(): void
     {
         $runtime = $this->runtime(IntegerType::Int64);

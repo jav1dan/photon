@@ -1,20 +1,31 @@
 # Constant-time kernels
 
-`#[ConstantTime]` asks the compiler to prove that a kernel's CUDA code does
-not branch on, index memory with, or divide secret data. Every parameter
-is secret unless the attribute lists it as public:
+A constant-time kernel asks the compiler to prove that its CUDA code does
+not branch on, index memory with, or divide secret data. Mark the secret
+parameters with `#[Secret]`; the others are public:
 
 ```php
-use Photon\Attributes\ConstantTime;
 use Photon\Attributes\Kernel;
+use Photon\Attributes\Secret;
 use Photon\mod;
 
-#[Kernel, ConstantTime(public: ['modulus'])]
-function exponent(int $base, int $secret, int $modulus): int
+#[Kernel]
+function exponent(int $base, #[Secret] int $exponent, int $modulus): int
 {
-    return mod\pow($base, $secret, $modulus);
+    return mod\pow($base, $exponent, $modulus);
 }
 ```
+
+Or mark the kernel `#[ConstantTime]`, which makes every parameter secret,
+and mark the public ones with `#[NotSecret]`:
+
+```php
+#[Kernel, ConstantTime]
+function exponent(int $base, int $exponent, #[NotSecret] int $modulus): int
+```
+
+`#[NotSecret]` without `#[ConstantTime]` or a `#[Secret]` parameter is an
+error, because it would have no effect.
 
 ## Source check
 

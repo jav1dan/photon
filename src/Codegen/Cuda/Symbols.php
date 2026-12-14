@@ -103,6 +103,13 @@ final class Symbols
             // Unsigned elements zero-extend and Int32 sign-extends, as decode() does.
             $value = $broadcast ? "(long long)input$index" : "(long long)input{$index}[i]";
             $this->declarations[] = "    long long $name = $value;";
+            $range = $parameter->range;
+            $stored = $this->type instanceof IntegerType && !$broadcast ? $this->type->range() : null;
+            // Skip the check when the element type already implies the range.
+            if ($range !== null && ($stored === null || $stored[0] < $range[0] || $stored[1] > $range[1])) {
+                $this->declarations[] = "    if ($name < {$this->integerLiteral($range[0])} || $name > {$this->integerLiteral($range[1])}) {"
+                    . " atomicExch(status, 5); return; }";
+            }
             return;
         }
         $value = "input{$index}[i]";
@@ -112,6 +119,12 @@ final class Symbols
                 : "__longlong_as_double(input$index)";
         }
         $this->declarations[] = "    {$this->scalar} $name = $value;";
+    }
+
+    private function integerLiteral(int $value): string
+    {
+        // -9223372036854775808LL does not parse as one literal.
+        return $value === PHP_INT_MIN ? '(-9223372036854775807LL - 1)' : "{$value}LL";
     }
 
     public function variable(IR\Variable $variable): string

@@ -83,8 +83,8 @@ final readonly class ExpressionLowerer
             return new IR\Comparison($at, $relation, $left, $right);
         }
         $operator = IR\Arithmetic::from($symbol);
-        if ($operator->isInteger()) {
-            return new IR\BinaryOperation($at, $operator, $left, $right);
+        if ($operator->isInteger() || $this->type($expr) === ScalarType::Int64) {
+            return new IR\BinaryOperation($at, $operator, $left, $right, ScalarType::Int64);
         }
         return new IR\BinaryOperation($at, $operator, $this->promote($left), $this->promote($right));
     }

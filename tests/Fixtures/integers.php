@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace Bits;
 
 use Photon\Attributes\Kernel;
+use Photon\Attributes\Range;
+use Photon\Attributes\UInt32;
+use Photon\Attributes\UInt8;
 use Photon\ct;
 use Photon\mod;
 use Photon\u32;
@@ -106,4 +109,48 @@ function identity(int $a): int
 function float(float $a): float
 {
     return $a;
+}
+
+/** ChaCha quarter rounds with plain operators: #[UInt32] proves that nothing overflows. */
+#[Kernel]
+function quarter(#[UInt32] int $a, #[UInt32] int $b, #[UInt32] int $c, #[UInt32] int $d): int
+{
+    for ($round = 0; $round < 20; ++$round) {
+        $a = ($a + $b) & 0xFFFFFFFF;
+        $d ^= $a;
+        $d = (($d << 16) | ($d >> 16)) & 0xFFFFFFFF;
+        $c = ($c + $d) & 0xFFFFFFFF;
+        $b ^= $c;
+        $b = (($b << 12) | ($b >> 20)) & 0xFFFFFFFF;
+        $a = ($a + $b) & 0xFFFFFFFF;
+        $d ^= $a;
+        $d = (($d << 8) | ($d >> 24)) & 0xFFFFFFFF;
+        $c = ($c + $d) & 0xFFFFFFFF;
+        $b ^= $c;
+        $b = (($b << 7) | ($b >> 25)) & 0xFFFFFFFF;
+    }
+    return $a ^ ($b << 8) ^ ($c << 16) ^ ($d << 24);
+}
+
+/** The same rounds with the wrapping functions. */
+#[Kernel]
+function quarterWrapping(int $a, int $b, int $c, int $d): int
+{
+    for ($round = 0; $round < 20; ++$round) {
+        $a = u32\add($a, $b);
+        $d = u32\rotl($d ^ $a, 16);
+        $c = u32\add($c, $d);
+        $b = u32\rotl($b ^ $c, 12);
+        $a = u32\add($a, $b);
+        $d = u32\rotl($d ^ $a, 8);
+        $c = u32\add($c, $d);
+        $b = u32\rotl($b ^ $c, 7);
+    }
+    return $a ^ ($b << 8) ^ ($c << 16) ^ ($d << 24);
+}
+
+#[Kernel]
+function affine(#[UInt8] int $x, #[Range(-1000, 1000)] int $k): int
+{
+    return $x * $x * $k - $k * 7 + -$k;
 }

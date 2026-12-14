@@ -6,6 +6,7 @@ namespace Secret;
 
 use Photon\Attributes\ConstantTime;
 use Photon\Attributes\Kernel;
+use Photon\Attributes\NotSecret;
 use Photon\ct;
 use Photon\mod;
 use Photon\u32;
@@ -33,8 +34,8 @@ function chacha(int $ab, int $cd): int
     return ($a ^ $b ^ $c) | ($d << 32);
 }
 
-#[Kernel, ConstantTime(public: ['modulus'])]
-function exponent(int $base, int $secret, int $modulus): int
+#[Kernel, ConstantTime]
+function exponent(int $base, int $secret, #[NotSecret] int $modulus): int
 {
     return mod\pow($base, $secret, $modulus);
 }

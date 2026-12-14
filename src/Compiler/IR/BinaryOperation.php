@@ -13,7 +13,9 @@ final readonly class BinaryOperation extends Expression
         public Arithmetic $operator,
         public Expression $left,
         public Expression $right,
+        ?ScalarType $type = null,
     ) {
-        parent::__construct($position, $operator->isInteger() ? ScalarType::Int64 : ScalarType::Float64);
+        // + - * are integer when the frontend proved that they cannot overflow.
+        parent::__construct($position, $type ?? ($operator->isInteger() ? ScalarType::Int64 : ScalarType::Float64));
     }
 }

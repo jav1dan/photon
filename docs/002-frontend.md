@@ -27,13 +27,17 @@ as `\sqrt($x)` for standalone analysis.
   expression has the same type.
 - Float64 arithmetic with `+`, `-`, `*`, `/`, unary minus and the corresponding
   compound assignments. Integer literals and counters may participate in
-  float arithmetic. Integer-only `+`, `-`, `*` and negation are rejected.
+  float arithmetic. Integer-only `+`, `-`, `*` and negation compile only
+  when the [range analysis](011-integers.md#range-analysis) proves that they
+  cannot overflow; otherwise PHT2004.
 - Int64 locals with `&`, `|`, `^`, `~`, `<<`, `>>`, `%`, their compound
   assignments, `intdiv()` and the functions of `Photon\u8`, `Photon\u32`,
   `Photon\u64`, `Photon\mod` and `Photon\ct`, called by qualified or
   imported name. See [integer kernels](011-integers.md).
-- An optional `#[ConstantTime]` or `#[ConstantTime(public: ['name'])]`
-  attribute next to Kernel. Its kernels pass the
+- An optional argument-free `#[ConstantTime]` attribute next to Kernel,
+  and parameter attributes: `#[Secret]` or `#[NotSecret]`, and one range
+  attribute `#[UInt8]`, `#[UInt16]`, `#[UInt32]`, `#[Int32]` or
+  `#[Range(min, max)]` on an int parameter. Constant-time kernels pass the
   [constant-time checks](012-constant-time.md).
 - Math functions with float results:
   - powers and logarithms: abs, sqrt, exp, expm1, log, log10, log1p, pow;

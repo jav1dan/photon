@@ -74,6 +74,20 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         $this->resources->check($kernel->ir);
         /** @var \Closure(float|int...): (float|int|bool) $call */
         $call = \Closure::fromCallable($function);
+        $ranges = array_map(static fn ($parameter): ?array => $parameter->range, $kernel->ir->parameters);
+        if (array_filter($ranges) !== []) {
+            $inner = $call;
+            // CUDA checks declared ranges before the kernel body runs.
+            $call = static function (float|int ...$arguments) use ($inner, $ranges): float|int|bool {
+                foreach ($arguments as $index => $value) {
+                    $range = $ranges[$index] ?? null;
+                    if ($range !== null && ($value < $range[0] || $value > $range[1])) {
+                        throw new KernelExecutionException('Kernel argument outside its declared range');
+                    }
+                }
+                return $inner(...$arguments);
+            };
+        }
         return $this->resources->kernel(
             $kernel->arity,
             $call,

@@ -4,9 +4,10 @@ The frontend uses Float64 for PHP floats. Boolean locals and conditions stay boo
 Int64 covers integer literals, loop counters, int parameters and int locals.
 An integer operand in floating arithmetic is converted explicitly in IR.
 Use 2.0 instead of 2 when a floating result is required. Integer `+`, `-`,
-`*` and negation are rejected because PHP overflows them to float; bitwise
-operators, shifts, `%`, `intdiv()` and the [wrapping functions](011-integers.md)
-stay integer. Implicit truthiness is rejected.
+`*` and negation compile only when a [range analysis](011-integers.md#range-analysis)
+proves that PHP would not overflow them to float. Integer `/` is rejected;
+use `intdiv()`. Bitwise operators, shifts, `%`, `intdiv()` and the wrapping
+functions stay integer. Implicit truthiness is rejected.
 
 A local must have the same type at every assignment. After an if statement
 it must be defined on every path before it can be read. In guardedRatio

@@ -41,7 +41,7 @@ enum IntegerType
     }
 
     /** @return array{int, int}|null Inclusive range accepted by encode(), or null for any int. */
-    private function range(): ?array
+    public function range(): ?array
     {
         return match ($this) {
             self::UInt8 => [0, 0xFF],

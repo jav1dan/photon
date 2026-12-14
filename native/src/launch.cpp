@@ -136,6 +136,8 @@ static const char *failure_message(int failure) {
     return "Bit shift by negative number in CUDA kernel";
   case 4:
     return "Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel";
+  case 5:
+    return "Kernel argument outside its declared range in CUDA kernel";
   default:
     return "Division by zero in CUDA kernel";
   }

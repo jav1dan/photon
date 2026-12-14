@@ -40,6 +40,7 @@ final readonly class Compiler
                 new Position($source->file, $parameter->getStartLine()),
                 $parameter->var->name,
                 TypeAnalyzer::parameterType($parameter->type) ?? throw new \LogicException('Expected a validated parameter type'),
+                self::range($parameter->getAttribute('photon.range')),
             );
         }
         $statements = new StatementLowerer(new ExpressionLowerer($source->file));
@@ -51,6 +52,12 @@ final readonly class Compiler
             $statements->block($function->stmts),
             self::publicNames($function->getAttribute('photon.public')),
         );
+    }
+
+    /** @return array{int, int}|null */
+    private static function range(mixed $range): ?array
+    {
+        return is_array($range) && is_int($range[0] ?? null) && is_int($range[1] ?? null) ? [$range[0], $range[1]] : null;
     }
 
     /** @return list<string>|null */

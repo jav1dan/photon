@@ -246,28 +246,36 @@ shifts, `%` and `intdiv()` follow PHP, and the functions in `Photon\u8`,
 overflowing to float. CUDA and the CPU backend agree bit for bit.
 
 ```php
-use Photon\u32;
+use Photon\Attributes\UInt32;
 
 #[Kernel]
-function quarter(int $a, int $b): int
+function quarter(#[UInt32] int $a, #[UInt32] int $b): int
 {
     // One ChaCha quarter-round step on 32-bit words.
-    $a = u32\add($a, $b);
-    return u32\rotl($a ^ $b, 16);
+    $a = ($a + $b) & 0xFFFFFFFF;
+    $d = $a ^ $b;
+    return (($d << 16) | ($d >> 16)) & 0xFFFFFFFF;
 }
 
 $words = new Runtime(new CudaBackend(type: \Photon\Memory\IntegerType::UInt32));
 $out = $words->map('quarter', $words->upload([1, 2]), 0x61707865);
 ```
 
-`+`, `-` and `*` on ints are rejected, because PHP turns an overflow into
-a float. See [integer kernels](docs/011-integers.md) for the operator rules,
-the wrapping, rotation and modular functions, and the limits.
+PHP turns an int `+`, `-` or `*` that overflows into a float, so the
+compiler accepts them only when it can prove that they stay within 64 bits.
+Range attributes such as `#[UInt8]`, `#[UInt32]`, `#[Int32]` and
+`#[Range(min, max)]` give it the parameter ranges, and masks, shifts and
+`%` narrow them. Both backends reject an argument outside its declared
+range. Where a proof is impossible, the wrapping functions such as
+`u64\mul()` compute modulo 2^n. See [integer kernels](docs/011-integers.md)
+for the operator rules, the range analysis, the wrapping, rotation and
+modular functions, and the limits.
 
-Add `#[ConstantTime]` to a kernel that handles secrets. The compiler then
-rejects branches, short-circuit operators, division and shift amounts that
-depend on secret parameters, and checks the generated PTX for branches and
-memory accesses on secret data. Use `Photon\ct\select()` instead of `if`.
+Mark parameters that hold secrets with `#[Secret]`, or the whole kernel
+with `#[ConstantTime]` and the public parameters with `#[NotSecret]`. The
+compiler then rejects branches, short-circuit operators, division and shift
+amounts that depend on secrets, and checks the generated PTX for branches
+and memory accesses on secret data. Use `Photon\ct\select()` instead of `if`.
 The guarantee covers the generated code, not the GPU hardware, and the CPU
 backend makes none. See [constant-time kernels](docs/012-constant-time.md).
 

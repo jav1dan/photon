@@ -21,6 +21,9 @@ final class TypeAnalyzer
             if ($type === null || !$param->var instanceof Variable) {
                 throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float or int parameter');
             }
+            if ($type !== ScalarType::Int64 && $param->getAttribute('photon.range') !== null) {
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Range attributes require an int parameter');
+            }
             $scope[$expressions->variable($param->var)] = $type;
             $param->var->setAttribute('photon.type', $type);
         }
@@ -47,6 +50,7 @@ final class TypeAnalyzer
         $flow = new FlowAnalyzer($source->file, $expressions);
         $scope = $flow->block($body, $scope);
         $expressions->expect($return, $expressions->infer($return->expr, $scope), $returns);
+        (new RangeAnalyzer($source->file))->check($function);
     }
 
     public static function parameterType(?\PhpParser\Node $type): ?ScalarType

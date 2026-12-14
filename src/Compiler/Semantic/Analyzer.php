@@ -10,6 +10,13 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use Photon\Attributes\ConstantTime;
+use Photon\Attributes\Int32;
+use Photon\Attributes\NotSecret;
+use Photon\Attributes\Range;
+use Photon\Attributes\Secret;
+use Photon\Attributes\UInt16;
+use Photon\Attributes\UInt32;
+use Photon\Attributes\UInt8;
 use Photon\Attributes\Kernel;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Exception\SemanticException;
@@ -17,19 +24,28 @@ use Photon\Exception\UnsupportedSyntaxException;
 
 final class Analyzer
 {
+    /** Range attribute class => its inclusive bounds. */
+    private const RANGES = [
+        UInt8::class => [0, 0xFF],
+        UInt16::class => [0, 0xFFFF],
+        UInt32::class => [0, 0xFFFFFFFF],
+        Int32::class => [-0x80000000, 0x7FFFFFFF],
+    ];
+
     public function validate(KernelSource $source): void
     {
         $function = $source->function;
         $file = $source->file;
         $line = $function->getStartLine();
         $kernel = 0;
-        $public = null;
+        $constant = false;
         foreach ($function->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
-                if (strcasecmp((string) $attribute->name, Kernel::class) === 0 && $attribute->args === []) {
+                $name = (string) $attribute->name;
+                if (strcasecmp($name, Kernel::class) === 0 && $attribute->args === []) {
                     ++$kernel;
-                } elseif (strcasecmp((string) $attribute->name, ConstantTime::class) === 0 && $public === null) {
-                    $public = $this->publicNames($source, $attribute);
+                } elseif (strcasecmp($name, ConstantTime::class) === 0 && $attribute->args === [] && !$constant) {
+                    $constant = true;
                 } else {
                     $kernel = 2;
                 }
@@ -42,22 +58,33 @@ final class Analyzer
             throw new SemanticException('PHT1003', $file, $line, 'Expected parameters and a value return');
         }
         $names = [];
-        foreach ($public ?? [] as $name) {
-            $known = array_filter($function->params, static fn ($param): bool
-                => $param->var instanceof Variable && $param->var->name === $name);
-            if ($known === []) {
-                throw new SemanticException('PHT1002', $file, $line, "Unknown public parameter \$$name");
-            }
-        }
-        if ($public !== null) {
-            $function->setAttribute('photon.public', $public);
-        }
+        $secret = [];
+        $public = [];
         foreach ($function->params as $param) {
-            if ($param->byRef || $param->variadic || $param->default !== null || $param->attrGroups !== []
+            if ($param->byRef || $param->variadic || $param->default !== null
                 || !$param->var instanceof Variable || !is_string($param->var->name) || isset($names[$param->var->name])) {
                 throw new SemanticException('PHT1003', $file, $param->getStartLine(), 'Expected distinct plain parameters');
             }
-            $names[$param->var->name] = true;
+            $name = $param->var->name;
+            $names[$name] = true;
+            [$secrecy, $range] = $this->parameterAttributes($source, $param);
+            if ($secrecy === Secret::class) {
+                $secret[] = $name;
+            } elseif ($secrecy === NotSecret::class) {
+                $public[] = $name;
+            }
+            if ($range !== null) {
+                $param->setAttribute('photon.range', $range);
+            }
+        }
+        if ($constant || $secret !== []) {
+            // #[ConstantTime] makes every parameter secret unless marked
+            // #[NotSecret]. Without it, only #[Secret] parameters are secret.
+            $function->setAttribute('photon.public', $constant
+                ? $public
+                : array_values(array_diff(array_keys($names), $secret)));
+        } elseif ($public !== []) {
+            throw new SemanticException('PHT1002', $file, $line, '#[NotSecret] requires #[ConstantTime] or a #[Secret] parameter');
         }
         $last = $function->stmts[array_key_last($function->stmts)] ?? null;
         if (!$last instanceof Return_ || !$last->expr) {
@@ -68,29 +95,62 @@ final class Analyzer
         }
     }
 
-    /** @return list<string> Parameter names that ConstantTime lists as public. */
-    private function publicNames(KernelSource $source, \PhpParser\Node\Attribute $attribute): array
+    /**
+     * @return array{?string, ?array{int, int}} The secrecy attribute class and the declared range.
+     */
+    private function parameterAttributes(KernelSource $source, \PhpParser\Node\Param $param): array
     {
-        $line = $attribute->getStartLine();
-        if ($attribute->args === []) {
-            return [];
-        }
-        $argument = $attribute->args[0];
-        $names = [];
-        if (count($attribute->args) === 1 && ($argument->name === null || $argument->name->toString() === 'public')
-            && $argument->value instanceof \PhpParser\Node\Expr\Array_) {
-            foreach ($argument->value->items as $item) {
-                if ($item->key !== null || $item->byRef || $item->unpack
-                    || !$item->value instanceof \PhpParser\Node\Scalar\String_) {
-                    break;
+        $secrecy = null;
+        $range = null;
+        $line = $param->getStartLine();
+        foreach ($param->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                $name = ltrim((string) $attribute->name, '\\');
+                $class = null;
+                foreach ([Secret::class, NotSecret::class, Range::class, ...array_keys(self::RANGES)] as $candidate) {
+                    if (strcasecmp($name, $candidate) === 0) {
+                        $class = $candidate;
+                    }
                 }
-                $names[] = $item->value->value;
-            }
-            if (count($names) === count($argument->value->items)) {
-                return array_values(array_unique($names));
+                if ($class === Secret::class || $class === NotSecret::class) {
+                    if ($secrecy !== null || $attribute->args !== []) {
+                        throw new SemanticException('PHT1003', $source->file, $line, 'Expected one #[Secret] or #[NotSecret] without arguments');
+                    }
+                    $secrecy = $class;
+                } elseif ($class !== null && $range === null) {
+                    $range = $class === Range::class ? $this->rangeArguments($source, $attribute) : self::RANGES[$class];
+                    if ($class !== Range::class && $attribute->args !== []) {
+                        throw new SemanticException('PHT1003', $source->file, $line, 'Expected a range attribute without arguments');
+                    }
+                } else {
+                    throw new SemanticException('PHT1003', $source->file, $line, "Unsupported parameter attribute $name");
+                }
             }
         }
-        throw new SemanticException('PHT1002', $source->file, $line, 'Expected #[ConstantTime(public: [names])] with string literals');
+        return [$secrecy, $range];
+    }
+
+    /** @return array{int, int} */
+    private function rangeArguments(KernelSource $source, \PhpParser\Node\Attribute $attribute): array
+    {
+        $values = [];
+        foreach ($attribute->args as $index => $argument) {
+            $key = $argument->name?->toString() ?? ($index === 0 ? 'min' : 'max');
+            $value = $argument->value;
+            $negative = $value instanceof \PhpParser\Node\Expr\UnaryMinus;
+            if ($negative) {
+                $value = $value->expr;
+            }
+            if (!in_array($key, ['min', 'max'], true) || isset($values[$key]) || !$value instanceof \PhpParser\Node\Scalar\Int_) {
+                break;
+            }
+            $values[$key] = $negative ? -$value->value : $value->value;
+        }
+        if (count($values) !== 2 || count($attribute->args) !== 2 || !isset($values['min'], $values['max'])
+            || $values['min'] > $values['max']) {
+            throw new SemanticException('PHT1003', $source->file, $attribute->getStartLine(), 'Expected #[Range(min, max)] with int literals and min <= max');
+        }
+        return [$values['min'], $values['max']];
     }
 
     private function resolveCall(KernelSource $source, FuncCall $call): void

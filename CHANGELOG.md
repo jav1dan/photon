@@ -26,14 +26,18 @@
 - Integer kernels on integer backends, including the CPU backend through
   `new CpuBackend(IntegerType::UInt64)`. Kernels take int parameters and
   return int or bool, keep int locals, and use `&`, `|`, `^`, `~`, `<<`,
-  `>>`, `%` and `intdiv()` with PHP semantics. Wrapping functions in
+  `>>`, `%` and `intdiv()` with PHP semantics. A range analysis accepts
+  int `+`, `-`, `*` and negation when they provably stay within 64 bits.
+  `#[UInt8]`, `#[UInt16]`, `#[UInt32]`, `#[Int32]` and `#[Range(min, max)]`
+  declare parameter ranges, which both backends check at run time. Wrapping functions in
   `Photon\u8`, `Photon\u32` and `Photon\u64` add, subtract, multiply,
   take high products, rotate and shift without overflowing to float.
   `Photon\mod` adds, subtracts, multiplies and exponentiates modulo any
   nonzero UInt64. CUDA results match the CPU backend bit for bit. Map
   arguments may be ints. CUDA status words report modulo by zero, negative
   shifts and `intdiv(PHP_INT_MIN, -1)` as well as division by zero.
-- `#[ConstantTime]` kernels. The frontend rejects branches, short-circuit
+- Constant-time kernels, marked by `#[Secret]` parameters or by
+  `#[ConstantTime]` with `#[NotSecret]` parameters. The frontend rejects branches, short-circuit
   operators, division, float math functions, shift amounts and moduli that
   depend on secret parameters, and a taint analysis of the PTX rejects
   branches, memory accesses and divisions on secret data.

@@ -6,8 +6,8 @@ declare(strict_types=1);
  * Integer kernels for cryptographic building blocks.
  *
  * 1. Diffie-Hellman public keys g^x mod p for a batch of secret exponents,
- *    over the 64-bit prime p = 2^64 - 2^32 + 1. The kernel is constant-time:
- *    the compiler checks that nothing branches on the secret exponent.
+ *    over the 64-bit prime p = 2^64 - 2^32 + 1. The #[Secret] exponent makes
+ *    the kernel constant-time: the compiler checks that nothing branches on it.
  * 2. SplitMix64, a counter-based generator built from wrapping 64-bit
  *    multiplication, shifts and xor. It is fast but not cryptographically
  *    secure: use it for simulations, not for keys.
@@ -18,8 +18,8 @@ declare(strict_types=1);
  * php -d extension=ffi -d ffi.enable=1 examples/crypto.php [--count=N] [--cpu]
  */
 
-use Photon\Attributes\ConstantTime;
 use Photon\Attributes\Kernel;
+use Photon\Attributes\Secret;
 use Photon\Backend\Cpu\CpuBackend;
 use Photon\Backend\Cuda\CudaBackend;
 use Photon\Memory\IntegerType;
@@ -32,8 +32,8 @@ require __DIR__ . '/../vendor/autoload.php';
 /** 2^64 - 2^32 + 1 as a UInt64 bit pattern. */
 const PRIME = -4294967295;
 
-#[Kernel, ConstantTime(public: ['generator', 'prime'])]
-function publicKey(int $secret, int $generator, int $prime): int
+#[Kernel]
+function publicKey(#[Secret] int $secret, int $generator, int $prime): int
 {
     return mod\pow($generator, $secret, $prime);
 }

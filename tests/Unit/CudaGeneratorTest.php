@@ -76,6 +76,25 @@ final class CudaGeneratorTest extends TestCase
         $generator->generate($compiler->compile('Bits\float'), IntegerType::Int64);
     }
 
+    public function testDeclaredRangesAreCheckedUnlessTheElementTypeImpliesThem(): void
+    {
+        $compiler = new Compiler();
+        $generator = new Generator();
+        $checks = static fn (string $source): int => substr_count($source, 'atomicExch(status, 5)');
+        $affine = $compiler->compile('Bits\\affine');
+        self::assertSame([0, 255], $affine->parameters[0]->range);
+        self::assertSame(2, $checks($generator->generate($affine, IntegerType::Int64)));
+        // UInt8 elements satisfy both declared ranges; a broadcast scalar is not stored as UInt8.
+        self::assertSame(0, $checks($generator->generate($affine, IntegerType::UInt8)));
+        self::assertSame(1, $checks($generator->generate($affine, IntegerType::UInt8, 'bs')));
+        self::assertStringContainsString('if (v1 < -1000LL || v1 > 1000LL)', $generator->generate($affine, IntegerType::UInt8, 'bs'));
+        $quarter = $compiler->compile('Bits\\quarter');
+        self::assertSame(0, $checks($generator->generate($quarter, IntegerType::UInt32)));
+        self::assertSame(4, $checks($generator->generate($quarter, IntegerType::Int32)));
+        // Proven integer arithmetic compiles to plain 64-bit operators.
+        self::assertStringContainsString('((v0 + v1) & 4294967295LL)', $generator->generate($quarter, IntegerType::UInt32));
+    }
+
     public function testFilterFusesThePredicateIntoCompaction(): void
     {
         $compiler = new Compiler();

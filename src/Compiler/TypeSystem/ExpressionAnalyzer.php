@@ -83,13 +83,8 @@ final readonly class ExpressionAnalyzer
             return ScalarType::Int64;
         }
         if ($type === ScalarType::Int64) {
-            // -PHP_INT_MIN is a float in PHP.
-            throw new TypeMismatchException(
-                'PHT2003',
-                $this->file,
-                $expr->getStartLine(),
-                'Integer negation can overflow to float; use Photon\\u64\\sub(0, $x) for wrapping negation',
-            );
+            // The range analysis proves that the operand is not PHP_INT_MIN.
+            return ScalarType::Int64;
         }
         return $this->expect($expr, $type, ScalarType::Float64);
     }
@@ -144,14 +139,12 @@ final readonly class ExpressionAnalyzer
         }
         if ($op instanceof Op\Plus || $op instanceof Op\Minus || $op instanceof Op\Mul || $op instanceof Op\Div) {
             if ($left === ScalarType::Int64 && $right === ScalarType::Int64) {
-                // PHP turns an overflowing int result into a float.
-                throw new TypeMismatchException(
-                    'PHT2003',
-                    $this->file,
-                    $op->getStartLine(),
-                    'Integer ' . $op->getOperatorSigil() . ' can overflow to float; use the wrapping functions '
-                        . 'in Photon\\u64, Photon\\u32 or Photon\\u8, or intdiv()',
-                );
+                if ($op instanceof Op\Div) {
+                    // PHP returns a float unless the division is exact.
+                    throw new TypeMismatchException('PHT2003', $this->file, $op->getStartLine(), 'Integer / returns a float in PHP; use intdiv()');
+                }
+                // The range analysis proves that the result stays an int.
+                return ScalarType::Int64;
             }
             if ($left === ScalarType::Boolean || $right === ScalarType::Boolean) {
                 throw new TypeMismatchException('PHT2003', $this->file, $op->getStartLine(), 'Expected Float64 arithmetic');

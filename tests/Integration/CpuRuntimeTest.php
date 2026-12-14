@@ -86,6 +86,20 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([1, 5, 3], $runtime->map('Bits\pick', $a, $b)->toArray());
     }
 
+    public function testDeclaredRanges(): void
+    {
+        $runtime = new Runtime(new CpuBackend(IntegerType::Int64));
+        self::assertSame([8000, -65017000, -281000], $runtime->map('Bits\\affine', $runtime->upload([0, 255, 17]), -1000)->toArray());
+        foreach ([[[256], 5], [[3], 1001], [[-1], 0]] as [$values, $k]) {
+            try {
+                $runtime->map('Bits\\affine', $runtime->upload($values), $k);
+                self::fail('Out-of-range argument accepted');
+            } catch (KernelExecutionException $error) {
+                self::assertSame('Kernel argument outside its declared range', $error->getMessage());
+            }
+        }
+    }
+
     public function testIntegerStoresKeepTheLowBits(): void
     {
         $runtime = new Runtime(new CpuBackend(IntegerType::UInt8));

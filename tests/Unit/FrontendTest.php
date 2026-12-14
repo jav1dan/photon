@@ -130,8 +130,8 @@ final class FrontendTest extends TestCase
         yield 'no early return' => ['if (true) {return $x;} return $x;', '1004'];
         yield 'no final return' => ['$x += 1;', '1004'];
         yield 'invalid return' => ['return $x > 1.0;', '2003'];
-        yield 'integer arithmetic' => ['return $x + (2 * 3);', '2003'];
-        yield 'integer addition' => ['$i = 1; $i = $i + $i; return $x;', '2003'];
+        yield 'integer division' => ['return $x + 2 / 3;', '2003'];
+        yield 'integer overflow' => ['$i = 4611686018427387904; $i = $i + $i; return $x;', '2004'];
         yield 'compound read' => ['$y += $x; return $x;', '2002'];
         yield 'compound bool' => ['$x += true; return $x;', '2003'];
         yield 'strict comparison' => ['$b = $x === 1; return $x;', '2003'];
@@ -176,9 +176,13 @@ final class FrontendTest extends TestCase
         yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
         yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
         $int = '(int $x): int';
-        yield 'integer sum' => ['return $x + 1;', '2003', '', $int];
-        yield 'integer product' => ['$x *= 3; return $x;', '2003', '', $int];
-        yield 'integer negation' => ['return -$x;', '2003', '', $int];
+        yield 'integer sum' => ['return $x + 1;', '2004', '', $int];
+        yield 'integer product' => ['$x *= 3; return $x;', '2004', '', $int];
+        yield 'integer negation' => ['return -$x;', '2004', '', $int];
+        yield 'float range' => ['return $x;', '2001', '', '(#[\\Photon\\Attributes\\UInt8] float $x): float'];
+        yield 'word product' => ['return $x * $x;', '2004', '', '(#[\\Photon\\Attributes\\UInt32] int $x): int'];
+        yield 'growing loop' => ['for ($i = 0; $i < 9999; ++$i) { $x = $x * 2; } return $x;', '2004', '', '(#[\\Photon\\Attributes\\UInt8] int $x): int'];
+        yield 'unmasked chain' => ['$y = $x + $x; return $y + ($y << 31);', '2004', '', '(#[\\Photon\\Attributes\\UInt32] int $x): int'];
         yield 'float bitwise' => ['return $x & 1;', '2003'];
         yield 'bool bitwise' => ['return (int) true;', '1004', '', $int];
         yield 'bool xor' => ['return true ^ $x;', '2003', '', $int];
@@ -251,38 +255,88 @@ final class FrontendTest extends TestCase
         yield 'secret compound shift' => ['$m >>= $y; return $m;', '5003'];
         yield 'secret logical shift' => ['return \\Photon\\u64\\shr($m, $x);', '5003'];
         yield 'secret modulus' => ['return \\Photon\\mod\\mul($m, $m, $x);', '5003'];
-        yield 'float math' => ['return sqrt($a) * $b;', '5002', '(float $a, float $b, float $m): float'];
-        yield 'float division' => ['return $a / 2.0;', '5002', '(float $a, float $b, float $m): float'];
+        yield 'float math' => ['return sqrt($a) * $b;', '5002', '(float $a, float $b): float'];
+        yield 'float division' => ['return $a / 2.0;', '5002', '(float $a, float $b): float'];
     }
 
     #[DataProvider('constantTime')]
-    public function testConstantTime(string $body, ?string $code, string $signature = '(int $x, int $y, int $m): int'): void
+    public function testConstantTime(string $body, ?string $code, string $signature = '(int $x, int $y, #[\Photon\Attributes\NotSecret] int $m): int'): void
     {
         try {
-            $this->analyze($body, "#[\\Photon\\Attributes\\ConstantTime(public: ['m'])]", $signature);
+            $this->analyze($body, '#[\\Photon\\Attributes\\ConstantTime]', $signature);
             self::assertNull($code);
         } catch (CompilationException $error) {
             self::assertSame('PHT' . $code, $error->id, $error->getMessage());
         }
     }
 
-    /** @return iterable<string, array{string}> */
-    public static function constantTimeAttributes(): iterable
+    /** @return iterable<string, array{string, string}> */
+    public static function parameterAttributes(): iterable
     {
-        yield 'unknown parameter' => ["#[\\Photon\\Attributes\\ConstantTime(public: ['z'])]"];
-        yield 'not a list' => ["#[\\Photon\\Attributes\\ConstantTime(public: 'x')]"];
-        yield 'variable name' => ["#[\\Photon\\Attributes\\ConstantTime(public: [PHP_EOL])]"];
-        yield 'other argument' => ["#[\\Photon\\Attributes\\ConstantTime(secret: ['x'])]"];
-        yield 'twice' => ["#[\\Photon\\Attributes\\ConstantTime, \\Photon\\Attributes\\ConstantTime]"];
-        yield 'second kernel' => ["#[\\Photon\\Attributes\\ConstantTime, GPU]"];
+        $a = '\\Photon\\Attributes\\';
+        yield 'constant-time arguments' => ["#[{$a}ConstantTime(['x'])]", '(int $x): int'];
+        yield 'twice' => ["#[{$a}ConstantTime, {$a}ConstantTime]", '(int $x): int'];
+        yield 'second kernel' => ["#[{$a}ConstantTime, GPU]", '(int $x): int'];
+        yield 'public without secrets' => ['', "(#[{$a}NotSecret] int \$x): int"];
+        yield 'secret and public' => ['', "(#[{$a}Secret, {$a}NotSecret] int \$x): int"];
+        yield 'secret argument' => ['', "(#[{$a}Secret(1)] int \$x): int"];
+        yield 'unknown' => ['', "(#[\\Other] int \$x): int"];
+        yield 'two ranges' => ['', "(#[{$a}UInt8, {$a}UInt32] int \$x): int"];
+        yield 'range order' => ['', "(#[{$a}Range(5, 1)] int \$x): int"];
+        yield 'range expression' => ['', "(#[{$a}Range(0, 1 << 8)] int \$x): int"];
+        yield 'range arity' => ['', "(#[{$a}Range(0)] int \$x): int"];
+        yield 'alias argument' => ['', "(#[{$a}UInt8(0, 3)] int \$x): int"];
     }
 
-    #[DataProvider('constantTimeAttributes')]
-    public function testConstantTimeAttribute(string $attribute): void
+    #[DataProvider('parameterAttributes')]
+    public function testParameterAttributeErrors(string $prefix, string $signature): void
     {
-        $this->expectException(CompilationException::class);
-        $this->expectExceptionMessage('PHT1002');
-        $this->analyze('return $x;', $attribute, '(int $x): int');
+        try {
+            $this->analyze('return $x;', $prefix, $signature);
+            self::fail('Expected rejection');
+        } catch (CompilationException $error) {
+            self::assertContains($error->id, ['PHT1002', 'PHT1003']);
+        }
+    }
+
+    public function testSecretParametersMakeAKernelConstantTime(): void
+    {
+        $kernel = $this->analyze(
+            'return $key ^ $nonce;',
+            '',
+            '(#[\Photon\Attributes\Secret] int $key, #[\Photon\Attributes\Range(-3, 7)] int $nonce): int',
+        );
+        self::assertSame(['nonce'], $kernel->function->getAttribute('photon.public'));
+        self::assertSame([-3, 7], $kernel->function->params[1]->getAttribute('photon.range'));
+        $kernel = $this->analyze('return $x ^ $y;', '#[\Photon\Attributes\ConstantTime]', '(int $x, #[\Photon\Attributes\NotSecret] int $y): int');
+        self::assertSame(['y'], $kernel->function->getAttribute('photon.public'));
+        self::assertNull($this->analyze('return $x;')->function->getAttribute('photon.public'));
+        $this->expectExceptionMessage('PHT5001');
+        $this->analyze('$r = 0; if ($key > 0) { $r = 1; } return $r;', '', '(#[\Photon\Attributes\Secret] int $key): int');
+    }
+
+    /** @return iterable<string, array{string, string}> */
+    public static function provenRanges(): iterable
+    {
+        $u32 = '(#[\Photon\Attributes\UInt32] int $x, #[\Photon\Attributes\UInt32] int $y): int';
+        yield 'word sum' => ['return ($x + $y) & 0xFFFFFFFF;', $u32];
+        yield 'word difference' => ['return ($x - $y) & 0xFFFFFFFF;', $u32];
+        yield 'rotation' => ['return (($x << 7) | ($x >> 25)) & 0xFFFFFFFF;', $u32];
+        yield 'masked product' => ['return ($x & 0xFFFF) * ($y & 0xFFFF) + $x;', $u32];
+        yield 'loop carried mask' => ['for ($i = 0; $i < 20; ++$i) { $x = ($x + $y + $i) & 0xFFFFFFFF; } return $x;', $u32];
+        yield 'loop local' => ['for ($i = 0; $i < 3; ++$i) { $t = $x >> 1; } return $t + $t;', $u32];
+        yield 'bytes' => ['return $x * $y * 255 + -$x;', '(#[\Photon\Attributes\UInt8] int $x, #[\Photon\Attributes\UInt8] int $y): int'];
+        yield 'signed words' => ['return $x * $y - $x;', '(#[\Photon\Attributes\Int32] int $x, #[\Photon\Attributes\Int32] int $y): int'];
+        yield 'remainder' => ['return ($x % 1000) * ($x % 1000) + intdiv($x, 1 << 40) * 7;', '(int $x): int'];
+        yield 'intrinsics' => ['return \Photon\u32\mul($x, $x) * \Photon\u8\add($x, 1) + \Photon\u64\shr($x, 40);', '(int $x): int'];
+        yield 'counter' => ['$s = 0; for ($i = 0; $i < 100; ++$i) { $s = $i * $i + 5; } return $s * 2;', '(int $x): int'];
+        yield 'branches' => ['if ($x > 0) { $t = $x & 3; } else { $t = 7; } return $t * 100;', '(int $x): int'];
+    }
+
+    #[DataProvider('provenRanges')]
+    public function testRangesProveIntegerArithmetic(string $body, string $signature): void
+    {
+        self::assertSame('compute', $this->analyze($body, '', $signature)->function->name->toString());
     }
 
     public function testDiagnosticPointsToFailingExpression(): void
