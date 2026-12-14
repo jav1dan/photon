@@ -20,6 +20,8 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- `examples/mandelbrot.php` renders the Mandelbrot set to a PNG file and
+  estimates its area with a fused `mapReduce()`.
 
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 

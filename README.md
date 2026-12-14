@@ -266,6 +266,28 @@ PHoton caches CUDA and PTX in `~/.cache/photon`. To override it, set
 Clearing the [disk cache](docs/007-cache-cli.md) leaves loaded modules
 in running processes intact.
 
+## Demo: the Mandelbrot set
+
+[mandelbrot.php](examples/mandelbrot.php) renders the Mandelbrot set to a PNG
+file. One `#[Kernel]` function computes a smooth escape time for each pixel,
+with up to 1,000 iterations. A fused `mapReduce()` then counts the pixels
+inside the set to estimate its area. The count never leaves the GPU until
+the final number is read.
+
+```sh
+php -d ffi.enable=1 examples/mandelbrot.php
+php -d ffi.enable=1 examples/mandelbrot.php --float32 \
+    --center=-0.7436447860,0.1318252536 --scale=0.00003 --out=valley.png
+```
+
+<img src="docs/images/mandelbrot.png" alt="Seahorse valley of the Mandelbrot set, rendered by examples/mandelbrot.php" width="760">
+
+On the RTX 3060, the 1600×1000 default view computes in about 90 ms in
+Float64 and 9 ms in Float32. The CPU backend needs about 4.3 s for 320×200.
+The Float64 run estimates the area as 1.5104. The accepted value is about
+1.5066, and a higher iteration limit moves the estimate closer. Without a
+CUDA device, or with `--cpu`, the demo uses the CPU backend at 320×200.
+
 ## Benchmarks
 
 For **one million coordinate pairs**, the median time for `norm` was
