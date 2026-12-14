@@ -66,6 +66,8 @@ public:
   const Kind kind;
   unsigned arity = 0;
   unsigned threads = 0;
+  // Map output element width; zero selects the context width.
+  unsigned width = 0;
   Module(const std::string &ptx, const photon_device &device, const char *entry,
          const std::string &layout = "", Kind kind = Kind::Map);
   Module(const Module &) = delete;
@@ -90,12 +92,13 @@ public:
   CUdeviceptr workspace(photon_id count);
 
   const unsigned width;
-  const char *entry() const {
-    // The name encodes the element width: integer kernels share it.
+  // The name encodes the output width: integer kernels share it.
+  static const char *entry(unsigned width) {
     return width == 1 ? "photon_map_u8"
            : width == 4 ? "photon_map_f32"
                         : "photon_map";
   }
+  const char *entry() const { return entry(width); }
   Context(int ordinal, unsigned width);
   Context(const Context &) = delete;
   ~Context();

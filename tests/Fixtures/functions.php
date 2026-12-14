@@ -18,9 +18,9 @@ function plain(float $a, float $b): float
 }
 
 #[Kernel]
-function wrong(int $a, float $b): float
+function wrong(bool $a, float $b): float
 {
-    return $a + $b;
+    return $b;
 }
 
 #[Kernel]

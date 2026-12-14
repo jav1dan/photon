@@ -20,6 +20,14 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- Mixed element types. `upload()`, `uploadBinary()` and `allocate()` take an
+  optional `FloatType` or `IntegerType`, so one map can read buffers of
+  different types, and kernels may mix `int` and `float` parameters. Int
+  results on float backends are Int64 and float results on integer
+  backends Float64. CUDA compiles one module per combination of element
+  types and matches the CPU backend bit for bit. ABI 3 adds
+  `photon_upload_typed`, `photon_buffer_zeros_typed` and `photon_map_load`.
+  Rebuild `libphoton.so`.
 - UInt8, UInt32 and UInt64 CUDA storage and transfers. UInt64 keeps the
   64-bit pattern of PHP ints, as `pack('P')` does.
   `photon_context_create_typed` accepts a width of 1.
@@ -53,6 +61,10 @@
 - `IntegerType` is no longer a backed enum, because widths repeat across
   signed and unsigned cases. Use `IntegerType::width()` instead of `->value`.
   `FloatType::width()` returns the same width as `FloatType->value`.
+- The native ABI is version 3. PHP refuses a version 2 library.
+- `Backend` implementations take an optional element type in `upload()`,
+  `uploadBinary()` and `allocate()`. Integer backends no longer reject
+  float kernels: their float parameters read Float64 buffers by default.
 
 ## [0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)
 

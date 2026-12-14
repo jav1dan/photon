@@ -94,8 +94,10 @@ final class Symbols
         return $code;
     }
 
-    public function bind(IR\Parameter $parameter, int $index, bool $broadcast = false): void
+    /** @param FloatType|IntegerType|null $element Element type of a buffer parameter; the backend type by default. */
+    public function bind(IR\Parameter $parameter, int $index, bool $broadcast = false, FloatType|IntegerType|null $element = null): void
     {
+        $element ??= $this->type;
         $key = $parameter->type->name . ':' . $parameter->name;
         $name = 'v' . count($this->names);
         $this->names[$key] = $name;
@@ -104,7 +106,7 @@ final class Symbols
             $value = $broadcast ? "(long long)input$index" : "(long long)input{$index}[i]";
             $this->declarations[] = "    long long $name = $value;";
             $range = $parameter->range;
-            $stored = $this->type instanceof IntegerType && !$broadcast ? $this->type->range() : null;
+            $stored = $element instanceof IntegerType && !$broadcast ? $element->range() : null;
             // Skip the check when the element type already implies the range.
             if ($range !== null && ($stored === null || $stored[0] < $range[0] || $stored[1] > $range[1])) {
                 $this->declarations[] = "    if ($name < {$this->integerLiteral($range[0])} || $name > {$this->integerLiteral($range[1])}) {"
@@ -113,6 +115,10 @@ final class Symbols
             return;
         }
         $value = "input{$index}[i]";
+        if (self::element($element) !== $this->scalar) {
+            // Float64 buffers round to float in Float32 kernels, and Float32 buffers widen exactly.
+            $value = "({$this->scalar})$value";
+        }
         if ($broadcast) {
             $value = $this->type === FloatType::Float32
                 ? "__uint_as_float(static_cast<unsigned int>(input$index))"

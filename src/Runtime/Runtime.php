@@ -13,6 +13,8 @@ use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 final readonly class Runtime
 {
@@ -25,20 +27,26 @@ final readonly class Runtime
         return $this->backend->getDeviceInfo();
     }
 
-    /** @param list<float>|list<int> $values */
-    public function upload(array $values): Buffer
+    /**
+     * Without a type, buffers have the backend's element type. Kernels take
+     * integer buffers for int parameters and floating-point buffers for
+     * float parameters, so one call may mix element types.
+     *
+     * @param list<float>|list<int> $values
+     */
+    public function upload(array $values, FloatType|IntegerType|null $type = null): Buffer
     {
-        return $this->backend->upload($values);
+        return $this->backend->upload($values, $type);
     }
 
-    public function uploadBinary(string $bytes): Buffer
+    public function uploadBinary(string $bytes, FloatType|IntegerType|null $type = null): Buffer
     {
-        return $this->backend->uploadBinary($bytes);
+        return $this->backend->uploadBinary($bytes, $type);
     }
 
-    public function allocate(int $length): Buffer
+    public function allocate(int $length, FloatType|IntegerType|null $type = null): Buffer
     {
-        return $this->backend->allocate($length);
+        return $this->backend->allocate($length, $type);
     }
 
     public function compile(string $function): CompiledKernel

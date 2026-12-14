@@ -238,9 +238,38 @@ appear as negative ints, as with `pack('P')`. Every format supports zero
 allocation, upload, download and release.
 See the [storage contract](docs/type-system.md#integer-storage).
 
+### Mixed element types
+
+Each buffer has its own element type. The backend type is only the default
+for `upload()`, `uploadBinary()` and `allocate()`, so one map can read 8-bit
+samples, Float32 gains and Int32 offsets:
+
+```php
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
+
+#[Kernel]
+function scale(int $sample, float $gain): float
+{
+    return $sample * $gain - 0.5;
+}
+
+$runtime = new Runtime(new CudaBackend());
+$samples = $runtime->upload([0, 7, 255], IntegerType::UInt8);
+$gains = $runtime->upload([1.5, -0.25, 2.0], FloatType::Float32);
+$out = $runtime->map('scale', $samples, $gains); // Float64: [-0.5, -2.25, 509.5]
+```
+
+`int` parameters take integer buffers and `float` parameters take
+floating-point buffers. The result has the backend type when the result
+kind matches it, otherwise Float64 for `float` and Int64 for `int`; bool
+results take the backend type. Kernels compute floats in the precision of
+the backend. CUDA compiles one variant per combination of element types.
+See [mixed element types](docs/type-system.md#mixed-element-types).
+
 ### Integer kernels
 
-Integer backends map kernels with `int` parameters. Bitwise operators,
+Kernels with `int` parameters read integer buffers. Bitwise operators,
 shifts, `%` and `intdiv()` follow PHP, and the functions in `Photon\u8`,
 `Photon\u32`, `Photon\u64` and `Photon\mod` wrap modulo 2^n instead of
 overflowing to float. CUDA and the CPU backend agree bit for bit.

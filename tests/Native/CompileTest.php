@@ -10,6 +10,7 @@ use Photon\Compiler\Timings;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Exception\BufferException;
+use Photon\Exception\CompilationException;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
@@ -85,12 +86,18 @@ final class CompileTest extends TestCase
         }
     }
 
-    public function testIntegerStorageRejectsFloatKernelsBeforeCompilation(): void
+    public function testElementTypesSelectTheProgram(): void
     {
         $bridge = new NativeBridge(type: IntegerType::Int64);
         $ir = (new Compiler())->compileFile(__DIR__ . '/../Fixtures/functions.php', 'Second\norm');
-        $this->expectException(BufferException::class);
-        $bridge->compile($ir, 'compute_86');
+        // Float parameters default to Float64 buffers on integer backends.
+        $default = $bridge->compile($ir, 'compute_86');
+        self::assertStringContainsString('const double* input0', $default->cuda);
+        $narrow = $bridge->compile($ir, 'compute_86', types: [FloatType::Float32, FloatType::Float64]);
+        self::assertStringContainsString('const float* input0', $narrow->cuda);
+        self::assertNotSame($default->key->hash, $narrow->key->hash);
+        $this->expectException(CompilationException::class);
+        $bridge->compile($ir, 'compute_86', types: [IntegerType::UInt8, FloatType::Float64]);
     }
 
     public function testBroadcastPtxAndCacheKeys(): void

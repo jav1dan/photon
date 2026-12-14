@@ -7,7 +7,7 @@
 
 namespace {
 void test_abi() {
-  CHECK(photon_abi_version() == 2);
+  CHECK(photon_abi_version() == 3);
   int major, minor;
   CHECK(photon_nvrtc_version(&major, &minor) == PHOTON_OK);
   CHECK(major > 0 && minor >= 0);

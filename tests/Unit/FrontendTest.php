@@ -188,8 +188,6 @@ final class FrontendTest extends TestCase
         yield 'bool xor' => ['return true ^ $x;', '2003', '', $int];
         yield 'float shift' => ['return $x << 1.0;', '2003', '', $int];
         yield 'integer compound type' => ['$y = 1.0; $y &= $x; return $x;', '2003', '', $int];
-        yield 'mixed parameters' => ['return $x;', '2001', '', '(int $x, float $y): int'];
-        yield 'mixed return' => ['return 1.0;', '2001', '', '(int $x): float'];
         yield 'intrinsic type' => ['return \\Photon\\u32\\add($x, 1.0);', '2003', '', $int];
         yield 'intrinsic bool' => ['return \\Photon\\ct\\select($x, $x, $x);', '2003', '', $int];
         yield 'intrinsic arity' => ['return \\Photon\\u64\\rotl($x);', '1011', '', $int];

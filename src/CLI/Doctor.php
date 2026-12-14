@@ -23,7 +23,7 @@ final class Doctor
         $report = 'PHP ' . PHP_VERSION . ' (requires 8.4+)';
         try {
             $bridge = new NativeBridge();
-            $report .= "\nFFI available, libphoton ABI 2";
+            $report .= "\nFFI available, libphoton ABI 3";
             $report .= "\nNVRTC " . $bridge->nvrtcVersion();
             $report .= "\n" . $this->devices($bridge);
             $runtime = new Runtime(new CudaBackend());

@@ -7,6 +7,7 @@
 #include <memory>
 
 namespace {
+int info_major = 0, info_minor = 0;
 using Owner =
     std::unique_ptr<photon_context, decltype(&photon_context_destroy)>;
 
@@ -154,6 +155,37 @@ void exercise(const std::string &source) {
   CHECK(photon_synchronize(replacement.get()) == PHOTON_OK);
 }
 
+// Buffers carry their own element width, independent of the context width.
+void widths(const std::string &source) {
+  auto owner = create();
+  auto ctx = owner.get();
+  const unsigned char bytes[3] = {1, 2, 255};
+  photon_id narrow = 0, zeros = 0, module = 0;
+  CHECK(photon_upload_typed(ctx, reinterpret_cast<const char *>(bytes), 3, 1,
+                            &narrow) == PHOTON_OK);
+  unsigned char back[3] = {};
+  CHECK(photon_buffer_download(ctx, narrow, reinterpret_cast<char *>(back),
+                               3) == PHOTON_OK);
+  CHECK(back[0] == 1 && back[1] == 2 && back[2] == 255);
+  CHECK(photon_buffer_zeros_typed(ctx, 3, 2, &zeros) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_buffer_zeros_typed(ctx, 3, 4, &zeros) == PHOTON_OK);
+  unsigned int words[3] = {7, 7, 7};
+  CHECK(photon_buffer_download(ctx, zeros, reinterpret_cast<char *>(words),
+                               3) == PHOTON_OK);
+  CHECK(!words[0] && !words[1] && !words[2]);
+  auto ptx = photon_compile_target(source.c_str(), info_major, info_minor);
+  CHECK(ptx);
+  std::string text(ptx);
+  CHECK(photon_map_load(ctx, text.c_str(), "", 2, &module) ==
+        PHOTON_INVALID_ARGUMENT);
+  // The fixture's entry is photon_map, so only width 8 finds it.
+  CHECK(photon_map_load(ctx, text.c_str(), "", 4, &module) ==
+        PHOTON_INVALID_ARGUMENT);
+  CHECK(photon_map_load(ctx, text.c_str(), "", 8, &module) == PHOTON_OK);
+  CHECK(photon_release(ctx, narrow) == PHOTON_OK);
+  CHECK(photon_release(ctx, zeros) == PHOTON_OK);
+}
 } // namespace
 
 int main(int argc, char **argv) try {
@@ -174,7 +206,10 @@ int main(int argc, char **argv) try {
   CHECK(info.name[0] && info.memory_bytes && info.major > 0 &&
         info.max_grid_x > 0);
   std::cout << info.name << " compute_" << info.major << info.minor << '\n';
+  info_major = info.major;
+  info_minor = info.minor;
   exercise(source);
+  widths(source);
   return 0;
 } catch (const std::exception &error) {
   std::cerr << error.what() << '\n';

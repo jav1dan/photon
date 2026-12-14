@@ -54,7 +54,7 @@ void output(photon_id *out) {
 }
 } // namespace
 
-int photon_abi_version() { return 2; }
+int photon_abi_version() { return 3; }
 const char *photon_last_error() { return fallback ? fallback : error.c_str(); }
 
 int photon_device_count(int *out) {
@@ -280,29 +280,42 @@ int photon_module_load_ptx(photon_context *token, const char *ptx,
   return photon_module_load_layout(token, ptx, "", module);
 }
 
+namespace {
+photon_id load_map(Context &ctx, const char *ptx, const char *layout,
+                   unsigned width) {
+  require(ptx && *ptx, "Missing PTX");
+  require(layout, "Missing argument layout");
+  require(width == 1 || width == 4 || width == 8, "Invalid element width");
+  std::string kinds(layout);
+  check_layout(kinds);
+  std::string entry(Context::entry(width));
+  if (!kinds.empty())
+    entry += "_" + kinds;
+  std::string text(ptx);
+  require(text.find(".version ") != std::string::npos &&
+              text.find(std::string(".entry ") + entry + "(") !=
+                  std::string::npos,
+          "Expected PHoton PTX text");
+  auto module =
+      std::make_unique<Module>(text, ctx.device, entry.c_str(), kinds);
+  module->width = width;
+  return ctx.modules.store(std::move(module));
+}
+} // namespace
+
 int photon_module_load_layout(photon_context *token, const char *ptx,
                               const char *layout, photon_id *module) {
   return active(token, [&](Context &ctx) {
     output(module);
-    require(ptx && *ptx, "Missing PTX");
-    require(layout, "Missing argument layout");
-    std::string kinds(layout);
-    require(kinds.empty() ||
-                (kinds.size() <= max_inputs &&
-                 kinds.find_first_not_of("bs") == std::string::npos &&
-                 kinds.find('b') != std::string::npos &&
-                 kinds.find('s') != std::string::npos),
-            "Invalid argument layout");
-    std::string entry(ctx.entry());
-    if (!kinds.empty())
-      entry += "_" + kinds;
-    std::string text(ptx);
-    require(text.find(".version ") != std::string::npos &&
-                text.find(std::string(".entry ") + entry + "(") !=
-                    std::string::npos,
-            "Expected PHoton PTX text");
-    *module = ctx.modules.store(
-        std::make_unique<Module>(text, ctx.device, entry.c_str(), kinds));
+    *module = load_map(ctx, ptx, layout, ctx.width);
+  });
+}
+
+int photon_map_load(photon_context *token, const char *ptx, const char *layout,
+                    unsigned width, photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    *module = load_map(ctx, ptx, layout, width);
   });
 }
 
@@ -351,6 +364,31 @@ int photon_buffer_zeros(photon_context *token, photon_id count,
     if (count)
       check(driver().clear_bytes(buffer->ptr, 0, buffer->bytes()));
     buffer->initialized = true;
+    *out = ctx.buffers.store(std::move(buffer));
+  });
+}
+
+int photon_buffer_zeros_typed(photon_context *token, photon_id count,
+                              unsigned width, photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    require(width == 1 || width == 4 || width == 8, "Invalid element width");
+    auto buffer = std::make_unique<Buffer>(count, width, &ctx.pool);
+    if (count)
+      check(driver().clear_bytes(buffer->ptr, 0, buffer->bytes()));
+    buffer->initialized = true;
+    *out = ctx.buffers.store(std::move(buffer));
+  });
+}
+
+int photon_upload_typed(photon_context *token, const char *bytes,
+                        photon_id count, unsigned width, photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    require(width == 1 || width == 4 || width == 8, "Invalid element width");
+    require(bytes || !count, "Missing input data");
+    auto buffer = std::make_unique<Buffer>(count, width, &ctx.pool);
+    buffer->upload(bytes, count);
     *out = ctx.buffers.store(std::move(buffer));
   });
 }

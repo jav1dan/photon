@@ -149,7 +149,8 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
   auto blocks = (count + module.threads - 1) / module.threads;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Grid too large");
-  auto result = std::make_unique<Buffer>(count, context.width, &context.pool);
+  auto result = std::make_unique<Buffer>(
+      count, module.width ? module.width : context.width, &context.pool);
   if (count) {
     const auto &api = driver();
     // The status word lives in the context workspace: a fresh small

@@ -119,11 +119,9 @@ final class LoweringTest extends TestCase
         (new Compiler())->compile('Predicate\mismatch');
     }
 
-    public function testIntegerReturnTypeIsRejected(): void
+    public function testKernelsMayMixIntAndFloat(): void
     {
-        $this->expectException(CompilationException::class);
-        $this->expectExceptionMessage('Expected a float or bool return type for these parameters');
-        (new Compiler())->compile('Predicate\integer');
+        self::assertSame(ScalarType::Int64, (new Compiler())->compile('Predicate\integer')->returnType);
     }
 
     public function testInvalidSourceCannotBypassAnalysis(): void

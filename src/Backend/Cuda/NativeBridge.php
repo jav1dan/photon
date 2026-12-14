@@ -23,6 +23,7 @@ use Photon\Exception\KernelExecutionException;
 use Photon\Exception\MemoryException;
 use Photon\Exception\PhotonException;
 use Photon\Runtime\Reduction;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Backend\IntegerArgument;
@@ -90,7 +91,7 @@ final class NativeBridge
         } catch (FFI\Exception $error) {
             throw new BackendUnavailableException('Cannot load libphoton.so: ' . $error->getMessage(), 0, $error);
         }
-        if ($api->photon_abi_version() !== 2) {
+        if ($api->photon_abi_version() !== 3) {
             throw new BackendUnavailableException('Incompatible PHoton ABI, rebuild libphoton.so');
         }
         return $binding = $api;
@@ -158,18 +159,28 @@ final class NativeBridge
         );
     }
 
+    /**
+     * @param list<FloatType|IntegerType|null> $types Element types of buffer parameters; empty selects the defaults.
+     */
     public function compile(
         KernelFunction|Reduction|Builtin $kernel,
         ?string $target = null,
         string $layout = '',
         bool $filter = false,
         ?Reduction $fused = null,
+        array $types = [],
     ): Program {
         if ($this->type instanceof IntegerType && (!$kernel instanceof KernelFunction || $filter || $fused !== null)) {
             throw new BufferException('Integer buffers support only maps');
         }
         if ($kernel instanceof KernelFunction) {
-            Resources::signature($kernel, $this->type);
+            $types = $types === [] ? Resources::defaults($kernel, $this->type) : $types;
+            if ($fused !== null && $kernel->returnType === ScalarType::Int64) {
+                throw new BufferException('Reduction requires a kernel that returns float or bool');
+            }
+            if ($filter && ($types[0] ?? null) !== $this->type) {
+                throw new BufferException("Filters require {$this->type->name} values");
+            }
             if ($kernel->public !== null && ($filter || $fused !== null)) {
                 // Compaction and reduction combine values with data-dependent control flow.
                 $at = $kernel->position;
@@ -186,17 +197,17 @@ final class NativeBridge
         }
         $filter = $filter && $kernel instanceof KernelFunction;
         $fused = $kernel instanceof KernelFunction && !$filter ? $fused : null;
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused): Program {
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types);
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types): Program {
             $this->timings?->begin();
             // Integer contexts reach only the map generator.
             $float = $type instanceof FloatType ? $type : FloatType::Float64;
             $source = match (true) {
                 $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $float),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate($float),
-                $filter => $this->generator->filter($kernel, $float, $layout),
-                $fused !== null => $this->generator->mapReduce($kernel, $fused, $float, $layout),
-                default => $this->generator->generate($kernel, $type, $layout),
+                $filter => $this->generator->filter($kernel, $float, $layout, $types),
+                $fused !== null => $this->generator->mapReduce($kernel, $fused, $float, $layout, $types),
+                default => $this->generator->generate($kernel, $type, $layout, $types),
             };
             $this->timings?->end('codegen');
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
@@ -224,10 +235,14 @@ final class NativeBridge
         });
     }
 
-    /** Load the fused filter variant of a bool kernel for one argument layout. */
-    public function loadFilter(KernelDefinition $kernel, string $layout = ''): int
+    /**
+     * Load the fused filter variant of a bool kernel for one argument layout.
+     *
+     * @param list<FloatType|IntegerType|null> $types
+     */
+    public function loadFilter(KernelDefinition $kernel, string $layout = '', array $types = []): int
     {
-        $program = $this->compile($kernel->ir, layout: $layout, filter: true);
+        $program = $this->compile($kernel->ir, layout: $layout, filter: true, types: $types);
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
@@ -252,10 +267,14 @@ final class NativeBridge
         return [$this->id($out), $this->id($count)];
     }
 
-    /** Load the fused map-reduce variant of a kernel for one argument layout. */
-    public function loadMapReduce(KernelDefinition $kernel, Reduction $operation, string $layout = ''): int
+    /**
+     * Load the fused map-reduce variant of a kernel for one argument layout.
+     *
+     * @param list<FloatType|IntegerType|null> $types
+     */
+    public function loadMapReduce(KernelDefinition $kernel, Reduction $operation, string $layout = '', array $types = []): int
     {
-        $program = $this->compile($kernel->ir, layout: $layout, fused: $operation);
+        $program = $this->compile($kernel->ir, layout: $layout, fused: $operation, types: $types);
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
@@ -275,14 +294,20 @@ final class NativeBridge
         return $this->id($out);
     }
 
-    public function load(KernelDefinition $kernel, string $layout = ''): int
+    /**
+     * Load a map whose output has the preferred type for the kernel's result.
+     *
+     * @param list<FloatType|IntegerType|null> $types
+     */
+    public function load(KernelDefinition $kernel, string $layout = '', array $types = []): int
     {
-        $program = $this->compile($kernel->ir, layout: $layout);
+        $program = $this->compile($kernel->ir, layout: $layout, types: $types);
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
             $this->timings?->begin();
-            $this->check($this->api->photon_module_load_layout($this->context, $program->ptx, $layout, $module));
+            $width = Resources::preferred($kernel->ir->returnType, $this->type)->width();
+            $this->check($this->api->photon_map_load($this->context, $program->ptx, $layout, $width, $module));
             $this->timings?->end('module');
             $this->modules[$key] = $this->id($module);
         }
@@ -358,23 +383,26 @@ final class NativeBridge
         return $ids;
     }
 
-    public function allocate(int $length): int
+    public function allocate(int $length, FloatType|IntegerType|null $type = null): int
     {
-        $this->type->bytes($length);
+        $type ??= $this->type;
+        $type->bytes($length);
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_buffer_zeros($this->context, $length, $out));
+        $this->check($this->api->photon_buffer_zeros_typed($this->context, $length, $type->width(), $out));
         return $this->id($out);
     }
 
-    public function upload(string $bytes): int
+    public function upload(string $bytes, FloatType|IntegerType|null $type = null): int
     {
+        $type ??= $this->type;
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_upload($this->context, $bytes, $this->type->length($bytes), $out));
+        $this->check($this->api->photon_upload_typed($this->context, $bytes, $type->length($bytes), $type->width(), $out));
         return $this->id($out);
     }
 
-    public function download(int $id, int $length): string
+    public function download(int $id, int $length, FloatType|IntegerType|null $type = null): string
     {
+        $type ??= $this->type;
         if ($length === 0) {
             return '';
         }
@@ -382,7 +410,7 @@ final class NativeBridge
         // to the string's own bytes. The driver writes straight into a fresh,
         // unshared local string, which avoids a staging buffer and a copy.
         // Never pass a string that another variable may share.
-        $bytes = str_repeat("\0", $this->type->bytes($length));
+        $bytes = str_repeat("\0", $type->bytes($length));
         $this->check($this->api->photon_buffer_download($this->context, $id, $bytes, $length));
         return $bytes;
     }

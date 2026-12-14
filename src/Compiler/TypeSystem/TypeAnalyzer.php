@@ -29,19 +29,6 @@ final class TypeAnalyzer
         }
         $returns = self::returnType($function->returnType)
             ?? throw new TypeMismatchException('PHT2001', $source->file, $function->getStartLine(), 'Expected float, int or bool return type');
-        // A backend owns buffers of one element type, so kernels are float or integer throughout.
-        $kinds = array_unique(array_map(static fn (ScalarType $type): string => $type->name, $scope));
-        if (count($kinds) > 1) {
-            throw new TypeMismatchException('PHT2001', $source->file, $function->getStartLine(), 'Expected all float or all int parameters');
-        }
-        if ($returns !== ScalarType::Boolean && $kinds !== [] && $returns->name !== reset($kinds)) {
-            throw new TypeMismatchException(
-                'PHT2001',
-                $source->file,
-                $function->getStartLine(),
-                'Expected a ' . ($returns === ScalarType::Int64 ? 'float' : 'int') . ' or bool return type for these parameters',
-            );
-        }
         $body = $function->stmts;
         $return = array_pop($body);
         if (!$return instanceof \PhpParser\Node\Stmt\Return_ || !$return->expr) {

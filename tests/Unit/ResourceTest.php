@@ -18,7 +18,7 @@ final class ResourceTest extends TestCase
             $freed[] = $id;
         };
         $buffer = $resources->buffer(0, 11, static fn (): string => '', $free);
-        $kernel = $resources->kernel(1, 12, $free);
+        $kernel = $resources->kernel((new Photon\Compiler\Lowering\Compiler())->compile('First\add'), 12, $free);
         $copy = $buffer;
         unset($resources, $buffer);
         self::assertSame([], $freed);

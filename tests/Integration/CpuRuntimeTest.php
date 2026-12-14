@@ -6,6 +6,7 @@ use Photon\Backend\Cpu\CpuBackend;
 use Photon\Exception\BufferException;
 use Photon\Exception\CompilationException;
 use Photon\Exception\KernelExecutionException;
+use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Runtime\Runtime;
 use Photon\Runtime\Reduction;
@@ -13,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
+require_once __DIR__ . '/../Fixtures/mixed.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -86,6 +88,53 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([1, 5, 3], $runtime->map('Bits\pick', $a, $b)->toArray());
     }
 
+    public function testMixedElementTypes(): void
+    {
+        $runtime = $this->runtime;
+        $samples = $runtime->upload([0, 7, 255], IntegerType::UInt8);
+        $gains = $runtime->upload([1.5, -0.25, 2.0], FloatType::Float32);
+        self::assertSame(IntegerType::UInt8, $samples->type);
+        self::assertSame(3, $samples->sizeInBytes());
+        $scaled = $runtime->map('Mixed\\scale', $samples, $gains);
+        self::assertSame(FloatType::Float64, $scaled->type);
+        self::assertSame([-0.5, -2.25, 509.5], $scaled->toArray());
+        $x = $runtime->upload([0.25, 0.75, 0.9]);
+        $levels = $runtime->upload([1, 2, 255], IntegerType::UInt8);
+        $offsets = $runtime->upload([-5, 0x12345, -0x80000000], IntegerType::Int32);
+        $buckets = $runtime->map('Mixed\\bucket', $x, $levels, $offsets);
+        // Int results on a float backend are Int64.
+        self::assertSame(IntegerType::Int64, $buckets->type);
+        self::assertSame([-5, 32 + 0x2345, 4080], $buckets->toArray());
+        self::assertSame([0.0, 1.0, 1.0], $runtime->map('Mixed\\above', $x, 50)->toArray());
+        self::assertSame([0.75, 0.9], $runtime->filter('Mixed\\above', $x, $runtime->upload([60, 60, 89], IntegerType::UInt8))->toArray());
+        self::assertSame([506.75], $runtime->mapReduce(Reduction::Sum, 'Mixed\\scale', $samples, $gains)->toArray());
+        $zeros = $runtime->allocate(2, IntegerType::UInt8);
+        self::assertSame([[0, 0], IntegerType::UInt8], [$zeros->toArray(), $zeros->type]);
+
+        // Integer backends store int results in their own type.
+        $bytes = new Runtime(new CpuBackend(IntegerType::UInt8));
+        $buckets = $bytes->map('Mixed\\bucket', $bytes->upload([0.75], FloatType::Float64), $bytes->upload([255]), 0);
+        self::assertSame([[0xF0], IntegerType::UInt8], [$buckets->toArray(), $buckets->type]);
+        self::assertSame(FloatType::Float64, $bytes->map('Mixed\\scale', $bytes->upload([2]), 0.5)->type);
+
+        foreach ([
+            [fn () => $runtime->map('Mixed\\scale', $gains, $gains), 'Argument 1 requires an int or an integer buffer'],
+            [fn () => $runtime->map('Mixed\\scale', $samples, $samples), 'Argument 2 requires a float or a floating-point buffer'],
+            [fn () => $runtime->map('Mixed\\bucket', $x, $levels, 1.0), 'Argument 3 requires an int or an integer buffer'],
+            [fn () => $runtime->reduce(Reduction::Sum, $gains), 'Reduction requires Float64 buffers'],
+            [fn () => $runtime->compact($samples, $x), 'Compaction requires Float64 buffers'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Accepted: $message");
+            } catch (BufferException $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
+        $this->expectExceptionMessage('Kernel argument outside its declared range');
+        $runtime->map('Mixed\\bucket', $x, $runtime->upload([0, 0, 256], IntegerType::Int32), 0);
+    }
+
     public function testDeclaredRanges(): void
     {
         $runtime = new Runtime(new CpuBackend(IntegerType::Int64));
@@ -133,7 +182,6 @@ final class CpuRuntimeTest extends TestCase
             fn () => $runtime->map('Bits\shift', $one, 1.0),
             fn () => $runtime->reduce(Reduction::Sum, $one),
             fn () => $this->runtime->map('Bits\identity', $this->runtime->upload([1.0])),
-            fn () => $runtime->compile('Bits\float'),
         ] as $call) {
             try {
                 $call();

@@ -25,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/constant.php';
+require_once __DIR__ . '/../Fixtures/mixed.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -463,6 +464,81 @@ final class CudaMapTest extends TestCase
                 "$type->name broadcast",
             );
         }
+    }
+
+    public function testMixedElementTypesMatchTheCpu(): void
+    {
+        mt_srand(17);
+        $columns = array_fill(0, 5, []);
+        for ($i = 0; $i < 5000; ++$i) {
+            $columns[0][] = mt_rand(0, 255);
+            // Float32 values, which the Float64 kernel widens exactly.
+            $columns[1][] = FloatType::Float32->decode(FloatType::Float32->encode([mt_rand() / mt_getrandmax() * 4 - 2]))[0];
+            $columns[2][] = mt_rand() / mt_getrandmax();
+            $columns[3][] = mt_rand(0, 255);
+            $columns[4][] = mt_rand(-0x80000000, 0x7FFFFFFF);
+        }
+        $types = [IntegerType::UInt8, FloatType::Float32, FloatType::Float64, IntegerType::UInt8, IntegerType::Int32];
+        foreach ([FloatType::Float64, IntegerType::UInt8, IntegerType::Int32, IntegerType::UInt64] as $backend) {
+            $results = [];
+            foreach ([$this->runtime($backend), new Runtime(new CpuBackend($backend instanceof IntegerType ? $backend : null))] as $runtime) {
+                [$samples, $gains, $x, $levels, $offsets] = array_map(
+                    static fn (array $values, FloatType|IntegerType $type) => $runtime->upload($values, $type),
+                    $columns,
+                    $types,
+                );
+                $outputs = [
+                    $runtime->map('Mixed\\scale', $samples, $gains),
+                    $runtime->map('Mixed\\bucket', $x, $levels, $offsets),
+                    $runtime->map('Mixed\\bucket', $x, $levels, -7),
+                    $runtime->map('Mixed\\above', $x, 50),
+                ];
+                $result = array_map(static fn ($buffer): array => [$buffer->type, $buffer->toArray()], $outputs);
+                if ($backend === FloatType::Float64) {
+                    $scaled = $runtime->upload(array_map(static fn (float $v): float => $v * 3, $columns[2]));
+                    $result[] = $runtime->mapReduce(Reduction::Sum, 'Mixed\\scale', $samples, $gains)->toArray();
+                    $result[] = $runtime->filter('Mixed\\above', $scaled, $levels)->toArray();
+                    $result[] = $runtime->filter('Mixed\\above', $scaled, 150)->toArray();
+                }
+                $results[] = $result;
+            }
+            self::assertSame($results[1], $results[0], $backend->name);
+        }
+        $gpu = $this->runtime();
+        $x = $gpu->upload([0.25, 0.75]);
+        // #[UInt8] holds for UInt8 buffers and is checked for others.
+        $source = (new NativeBridge(type: FloatType::Float64))->compile(
+            (new Compiler())->compile('Mixed\\bucket'),
+            'compute_86',
+            types: [FloatType::Float64, IntegerType::UInt8, IntegerType::Int32],
+        )->cuda;
+        self::assertStringNotContainsString('atomicExch(status, 5)', $source);
+        try {
+            $gpu->map('Mixed\\bucket', $x, $gpu->upload([1, 256], IntegerType::Int32), 0);
+            self::fail('Out-of-range level accepted');
+        } catch (KernelExecutionException $error) {
+            self::assertSame('Kernel argument outside its declared range in CUDA kernel', $error->getMessage());
+        }
+        $bytes = $gpu->upload([1, 2], IntegerType::UInt8);
+        foreach ([
+            [fn () => $gpu->map('Mixed\\scale', $x, $x), 'Argument 1 requires an int or an integer buffer'],
+            [fn () => $gpu->map('Mixed\\above', $x, 0.5), 'Argument 2 requires an int or an integer buffer'],
+            [fn () => $gpu->reduce(Reduction::Sum, $gpu->upload([1.0], FloatType::Float32)), 'Reduction requires Float64 buffers'],
+            [fn () => $gpu->filter('Mixed\\above', $gpu->upload([1.0, 2.0], FloatType::Float32), 1), 'Filters require Float64 values'],
+            [fn () => $gpu->mapReduce(Reduction::Sum, 'Mixed\\bucket', $x, $bytes, 1), 'Reduction requires a kernel that returns float or bool'],
+            [fn () => $gpu->compact($x, $bytes), 'Compaction requires Float64 buffers'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Accepted: $message");
+            } catch (BufferException $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
+        // Float32 kernels compute in float and store Float32 results.
+        $single = $this->runtime(FloatType::Float32);
+        $out = $single->map('Mixed\\scale', $single->upload([3, 200], IntegerType::UInt8), $single->upload([0.5, 1.25], FloatType::Float64));
+        self::assertSame([FloatType::Float32, [1.0, 249.5]], [$out->type, $out->toArray()]);
     }
 
     public function testRangeTypedKernelsMatchTheWrappingFunctions(): void

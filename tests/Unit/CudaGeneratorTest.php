@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
+require_once __DIR__ . '/../Fixtures/mixed.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -66,14 +67,38 @@ final class CudaGeneratorTest extends TestCase
             $generator->generate($mix, IntegerType::Int64),
             $generator->generate($mix, IntegerType::UInt64),
         );
+        // Int parameters default to Int64 buffers on float backends.
+        self::assertSame($generator->generate($mix, IntegerType::Int64), $generator->generate($mix));
         try {
-            $generator->generate($mix);
-            self::fail('Float buffers accepted an integer kernel');
+            $generator->generate($mix, FloatType::Float64, '', [FloatType::Float64, IntegerType::Int64]);
+            self::fail('A float buffer reached an int parameter');
         } catch (CompilationException $error) {
-            self::assertStringContainsString('Float buffers require float parameters', $error->getMessage());
+            self::assertStringContainsString('Int parameter $a requires integer buffers', $error->getMessage());
         }
-        $this->expectExceptionMessage('Integer buffers require int parameters');
-        $generator->generate($compiler->compile('Bits\float'), IntegerType::Int64);
+        $this->expectExceptionMessage('Float parameter $a requires floating-point buffers');
+        $generator->generate($compiler->compile('Bits\float'), IntegerType::Int64, '', [IntegerType::Int64]);
+    }
+
+    public function testParametersAndOutputsHaveTheirOwnElementTypes(): void
+    {
+        $generator = new Generator();
+        $scale = (new Compiler())->compile('Mixed\\scale');
+        $source = $generator->generate($scale, FloatType::Float64, '', [IntegerType::UInt8, FloatType::Float32]);
+        self::assertStringContainsString('const unsigned char* input0', $source);
+        self::assertStringContainsString('double v1 = (double)input1[i];', $source);
+        self::assertStringContainsString('double* out,', $source);
+        $single = $generator->generate($scale, FloatType::Float32, 'bs', [IntegerType::Int32, null]);
+        self::assertStringContainsString('photon_map_f32_bs(', $single);
+        self::assertStringContainsString('const int* input0', $single);
+        self::assertStringContainsString('float v1 = __uint_as_float(', $single);
+        // Int results on a float backend default to Int64; an explicit output may narrow them.
+        $bucket = (new Compiler())->compile('Mixed\\bucket');
+        self::assertStringContainsString('long long* out,', $generator->generate($bucket));
+        $narrow = $generator->generate($bucket, FloatType::Float64, '', [], IntegerType::UInt8);
+        self::assertStringContainsString('photon_map_u8(', $narrow);
+        self::assertStringContainsString('unsigned char* out,', $narrow);
+        $this->expectExceptionMessage('Int results require an integer output');
+        $generator->generate($bucket, FloatType::Float64, '', [], FloatType::Float64);
     }
 
     public function testDeclaredRangesAreCheckedUnlessTheElementTypeImpliesThem(): void

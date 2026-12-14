@@ -12,7 +12,6 @@ use Photon\Backend\Resources;
 use Photon\Exception\BufferException;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
-use Photon\Memory\Float64;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Backend\IntegerArgument;
@@ -46,22 +45,26 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         return new DeviceInfo('cpu', 'PHP ' . PHP_VERSION);
     }
 
-    public function upload(array $values): Buffer
+    public function upload(array $values, FloatType|IntegerType|null $type = null): Buffer
     {
-        return $this->uploadBinary($this->type?->encode($values) ?? Float64::encode($values));
+        $type ??= $this->type ?? FloatType::Float64;
+        return $this->uploadBinary($type->encode($values), $type);
     }
 
-    public function allocate(int $length): Buffer
+    public function allocate(int $length, FloatType|IntegerType|null $type = null): Buffer
     {
-        return $this->uploadBinary(str_repeat("\0", $this->type?->bytes($length) ?? Float64::bytes($length)));
+        $type ??= $this->type ?? FloatType::Float64;
+        return $this->uploadBinary(str_repeat("\0", $type->bytes($length)), $type);
     }
 
-    public function uploadBinary(string $bytes): Buffer
+    public function uploadBinary(string $bytes, FloatType|IntegerType|null $type = null): Buffer
     {
+        $type ??= $this->type ?? FloatType::Float64;
         return $this->resources->buffer(
-            $this->type?->length($bytes) ?? Float64::length($bytes),
+            $type->length($bytes),
             $bytes,
             static fn (string $data): string => $data,
+            type: $type,
         );
     }
 
@@ -71,7 +74,6 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         if (!is_callable($function)) {
             throw new KernelExecutionException("Unavailable function $function");
         }
-        $this->resources->check($kernel->ir);
         /** @var \Closure(float|int...): (float|int|bool) $call */
         $call = \Closure::fromCallable($function);
         $ranges = array_map(static fn ($parameter): ?array => $parameter->range, $kernel->ir->parameters);
@@ -88,11 +90,7 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
                 return $inner(...$arguments);
             };
         }
-        return $this->resources->kernel(
-            $kernel->arity,
-            $call,
-            predicate: $kernel->ir->returnType === ScalarType::Boolean,
-        );
+        return $this->resources->kernel($kernel->ir, $call);
     }
 
     public function execute(CompiledKernel|KernelDefinition $kernel, Buffer|float|int ...$inputs): Buffer
@@ -101,62 +99,37 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
     }
 
     /**
-     * @param \Closure(float|int...): (float|int|bool) $call
-     * @param list<string|float|IntegerArgument> $columns
-     */
-    private function run(\Closure $call, array $columns, int $length): Buffer
-    {
-        if ($this->type !== null) {
-            return $this->integers($call, $columns, $length, $this->type);
-        }
-        $result = '';
-        try {
-            for ($i = 0; $i < $length; ++$i) {
-                $args = [];
-                foreach ($columns as $column) {
-                    if (!is_string($column)) {
-                        $args[] = is_float($column) ? $column : (float) $column->value;
-                        continue;
-                    }
-                    /** @var array{1: float} $value */
-                    $value = unpack('e', $column, $i * 8);
-                    $args[] = $value[1];
-                }
-                // Predicates store true and false as 1.0 and 0.0, like CUDA.
-                $result .= pack('e', (float) $call(...$args));
-            }
-        } catch (\ArithmeticError | \ValueError $error) {
-            throw new KernelExecutionException($error->getMessage(), 0, $error);
-        }
-        return $this->uploadBinary($result);
-    }
-
-    /**
-     * Stores keep the low bits of the result, as CUDA conversions do.
+     * Integer stores keep the low bits of the result, as CUDA conversions do,
+     * and bool results store 1 or 0.
      *
      * @param \Closure(float|int...): (float|int|bool) $call
      * @param list<string|float|IntegerArgument> $columns
+     * @param list<FloatType|IntegerType|null> $types
      */
-    private function integers(\Closure $call, array $columns, int $length, IntegerType $type): Buffer
+    private function run(\Closure $call, array $columns, int $length, array $types, FloatType|IntegerType $output): Buffer
     {
-        $width = $type->width();
+        $arguments = [];
+        foreach ($columns as $index => $column) {
+            $arguments[] = match (true) {
+                is_string($column) => ($types[$index] ?? throw new \LogicException('Missing buffer type'))->decode($column),
+                $column instanceof IntegerArgument => $column->value,
+                default => $column,
+            };
+        }
         $result = [];
         try {
             for ($i = 0; $i < $length; ++$i) {
                 $args = [];
-                foreach ($columns as $column) {
-                    $args[] = match (true) {
-                        is_string($column) => $type->decode(substr($column, $i * $width, $width))[0],
-                        $column instanceof IntegerArgument => $column->value,
-                        default => throw new \LogicException('Unexpected float argument'),
-                    };
+                foreach ($arguments as $argument) {
+                    $args[] = is_array($argument) ? $argument[$i] : $argument;
                 }
-                $result[] = $type->wrap((int) $call(...$args));
+                $value = $call(...$args);
+                $result[] = $output instanceof IntegerType ? $output->wrap((int) $value) : (float) $value;
             }
         } catch (\ArithmeticError | \ValueError $error) {
             throw new KernelExecutionException($error->getMessage(), 0, $error);
         }
-        return $this->uploadBinary($type->encode($result));
+        return $this->uploadBinary($output->encode($result), $output);
     }
 
     public function reduce(Reduction $operation, Buffer $input): Buffer
@@ -164,6 +137,9 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         $data = $this->resources->data($input);
         if ($this->type !== null) {
             throw new BufferException('Reduction requires floating-point buffers');
+        }
+        if ($input->type !== FloatType::Float64) {
+            throw new BufferException('Reduction requires Float64 buffers');
         }
         if ($input->count() === 0) {
             if ($operation !== Reduction::Sum) {
@@ -248,6 +224,9 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         [$data, $flags] = $this->resources->pair($values, $mask);
         if ($this->type !== null) {
             throw new BufferException('Compaction requires floating-point buffers');
+        }
+        if ($values->type !== FloatType::Float64 || $mask->type !== FloatType::Float64) {
+            throw new BufferException('Compaction requires Float64 buffers');
         }
         $result = '';
         foreach (str_split($flags, 8) as $index => $flag) {

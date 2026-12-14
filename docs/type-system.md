@@ -27,18 +27,48 @@ to single precision. Loop counters and predicates keep their original types.
 Rounding can change branches, overflow to infinity or turn a small divisor
 into zero. The explicit PHP CPU backend retains double precision.
 
-A context owns one element width so allocation, transfers and output
-buffers agree even for empty maps. The additive ABI 2 constructor
-`photon_context_create_typed` accepts 1, 4 or 8 bytes. Legacy constructors
-select 8. Rebuild older libraries to expose the new symbol. Precision is
-part of the cache key. The loader requests `photon_map_f32` for four-byte
-contexts and `photon_map` otherwise because CUDA pointer sizes alone
-cannot distinguish the two layouts.
+A context has a default element width, which `photon_context_create_typed`
+selects from 1, 4 or 8 bytes. Legacy constructors select 8. Buffers created
+with `photon_upload_typed` and `photon_buffer_zeros_typed` have their own
+width, and `photon_map_load` gives a map module its output width. The
+loader requests `photon_map_u8`, `photon_map_f32` or `photon_map` by output
+width because CUDA pointer sizes alone cannot distinguish the layouts.
+Precision, element types and layout are part of the cache key.
+
+## Mixed element types
+
+Every buffer has an element type, a `FloatType` or `IntegerType`. The
+backend type is the default for uploads and allocations and selects the
+float precision of kernels: Float32 backends compute in single precision,
+all others in double precision.
+
+| Value | Element type |
+| --- | --- |
+| `int` parameter | any `IntegerType` buffer, or an int scalar |
+| `float` parameter | any `FloatType` buffer, or a float or int scalar |
+| `int` result | the backend type if it is an `IntegerType`, otherwise Int64 |
+| `float` result | the backend type if it is a `FloatType`, otherwise Float64 |
+| `bool` result | the backend type, storing 1 and 0 |
+
+Elements of integer buffers reach the kernel as PHP ints, and elements of
+float buffers convert to the kernel precision: Float32 widens exactly in
+double kernels, and Float64 rounds to nearest in Float32 kernels. Results
+convert to the output type as integer and float stores do. A buffer of the
+wrong kind throws BufferException "Argument N requires …".
+
+CUDA compiles one module per combination of layout and element types on
+first use; `compile()` loads the default combination. A range attribute
+such as `#[UInt8]` is not checked at run time for buffers whose type
+implies it. Fused filters keep values of the backend type, and reductions,
+compaction and fused map-reduce produce it; their other inputs may mix
+types. The CPU backend follows the same rules, computing in double
+precision.
 
 ## Integer storage
 
-A CUDA backend configured with an `IntegerType` owns buffers of that type.
-Array uploads require lists of PHP integers in the range of the type:
+A CUDA backend configured with an `IntegerType` uses it as the default
+buffer type. Array uploads require lists of PHP integers in the range of
+the type:
 
 | Type | Bytes | Accepted values |
 | --- | --- | --- |
@@ -53,11 +83,9 @@ downloads as the negative int with the same bits, as `unpack('P')` returns
 it. Values that differ only in that reading are the same element.
 
 Binary transfers use little-endian two's complement, one, four or eight
-bytes per element. The caller supplies the type through the backend. Raw data carries
-no type metadata. Incomplete elements are rejected before transfer.
+bytes per element. The caller supplies the type, or the backend supplies
+its own. Raw data carries no type metadata. Incomplete elements are rejected before transfer.
 
 The existing native transfer API uses element width and copies bytes
-unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. Integer contexts compile
-kernels with int parameters and reject float kernels before cache lookup
-and execution before the empty-map shortcut. Kernels load elements as
+unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. Kernels load integer elements as
 64-bit ints and store the low bits of the result.

@@ -1,6 +1,6 @@
 #pragma once
 
-/* ABI 2. Single-threaded Linux x86-64 CLI. All sizes are element counts
+/* ABI 3. Single-threaded Linux x86-64 CLI. All sizes are element counts
  * unless named bytes. IDs are opaque and belong to their creating context. */
 typedef struct photon_context photon_context;
 typedef unsigned long long photon_id;
@@ -33,10 +33,12 @@ int photon_device_count(int *out);
 int photon_device_info(int ordinal, photon_device *out);
 int photon_context_create(photon_context **out);
 int photon_context_create_on(int ordinal, photon_context **out);
-/* Element width in bytes: 1, 4 or 8. Map entries are photon_map_u8,
- * photon_map_f32 and photon_map; the names encode the width, not the
- * element type. All host buffers must match this width. Legacy
- * constructors select 8. */
+/* Default element width in bytes: 1, 4 or 8. Map entries are photon_map_u8,
+ * photon_map_f32 and photon_map; the names encode the output width, not the
+ * element type. Buffers, outputs of reductions and compactions, and map
+ * outputs of photon_module_load_layout use this width; the _typed
+ * functions and photon_map_load choose another. Legacy constructors
+ * select 8. */
 int photon_context_create_typed(int ordinal, unsigned width,
                                 photon_context **out);
 int photon_context_destroy(photon_context *ctx);
@@ -83,6 +85,10 @@ int photon_map_reduce_load(photon_context *ctx, const char *ptx,
 int photon_map_reduce(photon_context *ctx, photon_id module,
                       const photon_id *inputs, unsigned int arity,
                       photon_id *out);
+/* A map module whose output elements have width bytes (1, 4 or 8). The
+ * entry name follows that width. Input buffers may have any width. */
+int photon_map_load(photon_context *ctx, const char *ptx, const char *layout,
+                    unsigned width, photon_id *module);
 int photon_module_load_ptx(photon_context *ctx, const char *ptx,
                            photon_id *module);
 int photon_compile(photon_context *ctx, const char *source, photon_id *code);
@@ -94,6 +100,11 @@ int photon_module_unload(photon_context *ctx, photon_id module);
 int photon_buffer_alloc(photon_context *ctx, photon_id count, photon_id *out);
 /* Allocate and initialize entirely on the device. */
 int photon_buffer_zeros(photon_context *ctx, photon_id count, photon_id *out);
+/* As photon_buffer_zeros and photon_upload, with elements of width bytes. */
+int photon_buffer_zeros_typed(photon_context *ctx, photon_id count,
+                              unsigned width, photon_id *out);
+int photon_upload_typed(photon_context *ctx, const char *bytes,
+                        photon_id count, unsigned width, photon_id *out);
 int photon_buffer_upload(photon_context *ctx, photon_id buffer,
                          const char *bytes, photon_id count);
 int photon_buffer_download(photon_context *ctx, photon_id buffer, char *bytes,

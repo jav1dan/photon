@@ -41,8 +41,13 @@ final class Resources
      * @param \Closure(B, int): string $read
      * @param (\Closure(B): void)|null $free
      */
-    public function buffer(int $length, int|string $data, \Closure $read, ?\Closure $free = null): Buffer
-    {
+    public function buffer(
+        int $length,
+        int|string $data,
+        \Closure $read,
+        ?\Closure $free = null,
+        FloatType|IntegerType|null $type = null,
+    ): Buffer {
         $buffer = new Buffer(
             $length,
             fn (Buffer $key): string => $read($this->buffers[$key], $length),
@@ -52,7 +57,7 @@ final class Resources
                 }
                 unset($this->buffers[$key]);
             },
-            $this->type,
+            $type ?? $this->type,
         );
         $this->buffers[$buffer] = $data;
         return $buffer;
@@ -62,16 +67,48 @@ final class Resources
      * @param K $data
      * @param (\Closure(K): void)|null $free
      */
-    public function kernel(int $arity, int|\Closure $data, ?\Closure $free = null, bool $predicate = false): CompiledKernel
+    public function kernel(KernelFunction $ir, int|\Closure $data, ?\Closure $free = null): CompiledKernel
     {
-        $kernel = new CompiledKernel($arity, function (CompiledKernel $key) use ($free): void {
-            if ($free !== null) {
-                $free($this->kernels[$key]);
-            }
-            unset($this->kernels[$key]);
-        }, $predicate);
+        $kernel = new CompiledKernel(
+            count($ir->parameters),
+            function (CompiledKernel $key) use ($free): void {
+                if ($free !== null) {
+                    $free($this->kernels[$key]);
+                }
+                unset($this->kernels[$key]);
+            },
+            $ir->returnType === ScalarType::Boolean,
+            array_map(static fn ($parameter): ScalarType => $parameter->type, $ir->parameters),
+            $ir->returnType,
+        );
         $this->kernels[$kernel] = $data;
         return $kernel;
+    }
+
+    /**
+     * The element type for a value of this kind: the backend type when the
+     * kinds match, otherwise Float64 or Int64. Bool results take the
+     * backend type. Outputs and buffers that a call does not supply, such
+     * as those compiled ahead of a call, use it.
+     */
+    public static function preferred(ScalarType $kind, FloatType|IntegerType $backend): FloatType|IntegerType
+    {
+        return match ($kind) {
+            ScalarType::Int64 => $backend instanceof IntegerType ? $backend : IntegerType::Int64,
+            ScalarType::Float64 => $backend instanceof FloatType ? $backend : FloatType::Float64,
+            ScalarType::Boolean => $backend,
+        };
+    }
+
+    public function output(ScalarType $result): FloatType|IntegerType
+    {
+        return self::preferred($result, $this->type);
+    }
+
+    /** @return list<FloatType|IntegerType> */
+    public static function defaults(KernelFunction $kernel, FloatType|IntegerType $backend): array
+    {
+        return array_map(static fn ($parameter) => self::preferred($parameter->type, $backend), $kernel->parameters);
     }
 
     /** @return B */
@@ -102,36 +139,11 @@ final class Resources
     }
 
     /**
-     * Integer buffers run kernels with int parameters and an int or bool
-     * result; float buffers run kernels with float parameters and a float
-     * or bool result.
-     */
-    public function check(KernelFunction $kernel): void
-    {
-        self::signature($kernel, $this->type);
-    }
-
-    public static function signature(KernelFunction $kernel, FloatType|IntegerType $type): void
-    {
-        $integer = $type instanceof IntegerType;
-        foreach ($kernel->parameters as $parameter) {
-            if (($parameter->type === ScalarType::Int64) !== $integer) {
-                throw new BufferException($integer
-                    ? 'Integer buffers require kernels with int parameters'
-                    : 'Floating-point buffers require kernels with float parameters');
-            }
-        }
-        $result = $integer ? ScalarType::Int64 : ScalarType::Float64;
-        if ($kernel->returnType !== $result && $kernel->returnType !== ScalarType::Boolean) {
-            throw new BufferException($integer
-                ? 'Integer buffers require kernels that return int or bool'
-                : 'Floating-point buffers require kernels that return float or bool');
-        }
-    }
-
-    /**
+     * Int parameters take integer buffers and int arguments. Float
+     * parameters take floating-point buffers and float or int arguments.
+     *
      * @param array<Buffer|float|int> $inputs
-     * @param \Closure(K, list<B|float|IntegerArgument>, int): Buffer $launch
+     * @param \Closure(K, list<B|float|IntegerArgument>, int, list<FloatType|IntegerType|null>, FloatType|IntegerType): Buffer $launch
      */
     public function execute(
         Backend $owner,
@@ -139,44 +151,55 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
-        if ($kernel instanceof KernelDefinition) {
-            $this->check($kernel->ir);
-        }
+        [$kinds, $result] = $kernel instanceof KernelDefinition
+            ? [array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters), $kernel->ir->returnType]
+            : [$kernel->parameters, $kernel->result];
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }
         $length = null;
         $data = [];
-        foreach ($inputs as $input) {
+        $types = [];
+        foreach (array_values($inputs) as $index => $input) {
+            $integer = ($kinds[$index] ?? null) === ScalarType::Int64;
+            $argument = $index + 1;
             if (is_int($input) || is_float($input)) {
-                if ($this->type instanceof IntegerType) {
+                if ($integer) {
                     $data[] = is_int($input) ? new IntegerArgument($input)
-                        : throw new BufferException('Integer buffers require int scalar arguments');
+                        : throw new BufferException("Argument $argument requires an int or an integer buffer");
                 } else {
                     // Ints convert to float, as for float parameters.
                     $data[] = (float) $input;
                 }
+                $types[] = null;
                 continue;
+            }
+            if ($input->type instanceof IntegerType !== $integer) {
+                throw new BufferException($integer
+                    ? "Argument $argument requires an int or an integer buffer"
+                    : "Argument $argument requires a float or a floating-point buffer");
             }
             $length ??= $input->count();
             if ($input->count() !== $length) {
                 throw new BufferException('Input lengths differ');
             }
             $data[] = $this->data($input);
+            $types[] = $input->type;
         }
         if ($length === null) {
             throw new BufferException('At least one input buffer is required');
         }
+        $output = $this->output($result);
         if ($kernel instanceof CompiledKernel) {
             $compiled = $this->resolve($kernel);
-            return $length === 0 ? $owner->allocate(0) : $launch($compiled, $data, $length);
+            return $length === 0 ? $owner->allocate(0, $output) : $launch($compiled, $data, $length, $types, $output);
         }
         if ($length === 0) {
-            return $owner->allocate(0);
+            return $owner->allocate(0, $output);
         }
         $temporary = $owner->compile($kernel);
         try {
-            return $launch($this->resolve($temporary), $data, $length);
+            return $launch($this->resolve($temporary), $data, $length, $types, $output);
         } finally {
             $temporary->release();
         }

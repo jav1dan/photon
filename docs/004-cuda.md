@@ -37,9 +37,12 @@ Loops initialize the PHP counter before the loop, then use a separate trip
 counter and a signed unit update. This preserves the final counter even
 for a zero-trip loop. The frontend limits the trip count to 10,000.
 
-## ABI 2
+## ABI 3
 
-The PHP backend checks the ABI before creating a context. Rebuild
+The PHP backend checks the ABI before creating a context. ABI 3 adds
+`photon_upload_typed`, `photon_buffer_zeros_typed` and `photon_map_load`
+for buffers and map outputs whose element width differs from the context
+width; ABI 2 calls keep their meaning. Rebuild
 `libphoton.so` with the matching header. The FFI call passes an array of
 opaque buffer IDs and its length. C++ resolves those IDs inside the owning
 context. The launch arguments are device pointers in declaration order,

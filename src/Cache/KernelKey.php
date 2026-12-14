@@ -20,6 +20,7 @@ final readonly class KernelKey
     public array $metadata;
     public string $hash;
 
+    /** @param list<FloatType|IntegerType|null> $types Element types of buffer parameters. */
     public function __construct(
         KernelFunction|Reduction|Builtin $kernel,
         string $target,
@@ -28,6 +29,7 @@ final readonly class KernelKey
         string $layout = '',
         bool $filter = false,
         ?Reduction $fused = null,
+        array $types = [],
     ) {
         $metadata = [
             'compiler' => '0.2.0',
@@ -44,8 +46,10 @@ final readonly class KernelKey
             },
             'precision' => $type->name,
             'layout' => $layout,
+            // Element types of buffer parameters. The output type follows the result kind and precision.
+            'types' => implode(',', array_map(static fn ($type): string => $type === null ? '-' : $type->name, $types)),
             'backend' => 'cuda',
-            'abi' => '2',
+            'abi' => '3',
             'target' => $target,
             'nvrtc' => $nvrtc,
             'flags' => "--gpu-architecture=$target --fmad=false"

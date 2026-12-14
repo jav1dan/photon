@@ -1,7 +1,9 @@
 # Integer kernels
 
-A backend configured with an `IntegerType` runs kernels whose parameters
-are all `int` and whose result is `int` or `bool`. Every element reaches
+`int` parameters read integer buffers of any type, and a backend
+configured with an `IntegerType` stores `int` and `bool` results in that
+type. Kernels may also mix `int` and `float` parameters; see
+[mixed element types](type-system.md#mixed-element-types). Every element reaches
 the kernel as a PHP int: UInt8 and UInt32 zero-extend, Int32 sign-extends,
 and Int64 and UInt64 pass the 64-bit pattern unchanged. The result is
 stored in the low bits of the element, as `IntegerType::wrap()` keeps them,

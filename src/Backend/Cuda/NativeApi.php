@@ -42,8 +42,9 @@ interface NativeApi
     public function photon_map_reduce(CData $ctx, int $module, CData $inputs, int $arity, CData $out): int;
     public function photon_module_load_layout(CData $ctx, string $ptx, string $layout, CData $out): int;
     public function photon_module_load_ptx(CData $context, string $ptx, CData $out): int;
-    public function photon_upload(CData $context, string $bytes, int $length, CData $out): int;
-    public function photon_buffer_zeros(CData $context, int $length, CData $out): int;
+    public function photon_upload_typed(CData $context, string $bytes, int $length, int $width, CData $out): int;
+    public function photon_buffer_zeros_typed(CData $context, int $length, int $width, CData $out): int;
+    public function photon_map_load(CData $ctx, string $ptx, string $layout, int $width, CData $out): int;
     public function photon_buffer_download(CData $context, int $id, CData|string $out, int $length): int;
     public function photon_buffer_free(CData $context, int $id): int;
     public function photon_kernel_profile(CData $context, int $module, CData $inputs, int $arity, CData $out, CData $milliseconds): int;
