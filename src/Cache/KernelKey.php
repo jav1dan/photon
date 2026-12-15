@@ -36,7 +36,7 @@ final readonly class KernelKey
         string $variant = '',
     ) {
         $metadata = [
-            'compiler' => '0.2.0',
+            'compiler' => '0.3.0',
             'ir' => '1',
             // Map, reduction and compaction sources come from separate generators.
             'generator' => match (true) {

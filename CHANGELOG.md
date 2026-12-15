@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)
+
+PHoton 0.3.0 adds integer kernels, mixed element types, constant-time
+checks, lookup tables, block algorithms and big integers. The native ABI is
+version 3: rebuild `libphoton.so` from this checkout, because PHP refuses a
+version 2 library. The compiler version in cache keys changed, so 0.2.0
+cache entries are not reused.
 
 ### Added
 
@@ -85,6 +91,8 @@
   signed and unsigned cases. Use `IntegerType::width()` instead of `->value`.
   `FloatType::width()` returns the same width as `FloatType->value`.
 - The native ABI is version 3. PHP refuses a version 2 library.
+- `Reduction` has six cases. Code that iterates `Reduction::cases()` also
+  sees `BitAnd`, `BitOr` and `BitXor`, which reject float buffers.
 - `Backend` implementations take an optional element type in `upload()`,
   `uploadBinary()` and `allocate()`. Integer backends no longer reject
   float kernels: their float parameters read Float64 buffers by default.

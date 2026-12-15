@@ -7,9 +7,9 @@ PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
 NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
 it to every index of one or more equal-length buffers. Float64 is the default.
 
-**[v0.2.0](https://github.com/jav1dan/photon/releases/tag/v0.2.0)** is available from source. It adds Float32,
-scalar broadcasting, reductions, filters and signed integer storage. The
-CUDA backend targets Linux x86-64. You can inspect generated code and run
+**[v0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)** is available from source. It adds integer
+kernels, mixed element types, constant-time checks, lookup tables, scans,
+sorts, histograms and big integers. The CUDA backend targets Linux x86-64. You can inspect generated code and run
 the explicit CPU backend without a GPU.
 
 ## Quick start
@@ -558,13 +558,14 @@ Redraw them from a new run with
 
 ## Verification
 
-[GitHub Actions](https://github.com/jav1dan/photon/actions/runs/49251310225)
-verified Composer installation, CPU tests, static analysis and coding
-standards on Ubuntu with PHP 8.4 and 8.5. GPU checks run separately on a
-trusted NVIDIA runner. On an RTX 3060 with driver API 13.5, a fresh
-checkout of the v0.2.0 candidate passed 18 CTest cases and 196 PHPUnit
-tests with 1,083 assertions and no skips. Compute Sanitizer memcheck
-reported no errors or leaks. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
+[GitHub Actions](https://github.com/jav1dan/photon/actions) verifies
+Composer installation, CPU tests, static analysis and coding standards on
+Ubuntu with PHP 8.4 and 8.5 for every push. GPU checks run separately on a
+trusted NVIDIA runner. On an RTX 3060 with driver API 13.5, the v0.3.0
+candidate passed 18 CTest cases and 381 PHPUnit tests with 505,802
+assertions and no skips. Compute Sanitizer memcheck reported no errors or
+leaks, and racecheck and synccheck found no hazards in the block
+algorithms. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
 for the NVRTC cache checks.
 
 ```sh
@@ -584,8 +585,10 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 ## Roadmap and contributing
 
 v0.2.0 delivered Float32, signed integer storage, scalar broadcasting,
-reductions and filters. Unreleased work adds 24 math functions. See
-the [changelog](CHANGELOG.md) for each release.
+reductions and filters. v0.3.0 adds 24 math functions, integer kernels and
+storage types, mixed element types, constant-time kernels, lookup tables,
+block algorithms and big integers. See the [changelog](CHANGELOG.md) for
+each release.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·
 [Backend development](docs/backend-development.md) · [Contributing](CONTRIBUTING.md)
