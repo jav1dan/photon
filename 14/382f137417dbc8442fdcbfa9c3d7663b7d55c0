@@ -1,0 +1,19 @@
+examples/reduce.php
+  s_b78d39dcf8f6bf::t_94ee0acbcd8629 20
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "14382f137417dbc8442fdcbfa9c3d7663b7d55c0",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
