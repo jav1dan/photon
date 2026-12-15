@@ -31,7 +31,11 @@ The CUDA backend specializes the validated IR at code generation time.
 Float32 lowers floating variables, casts, literals, division and math calls
 to single precision. Loop counters and predicates keep their original types.
 Rounding can change branches, overflow to infinity or turn a small divisor
-into zero. The explicit PHP CPU backend retains double precision.
+into zero. The CPU backend computes in double precision by default; with
+`FloatType::Float32` it interprets the IR and rounds every float to single
+precision, as CUDA does. Double rounding of `+ - * /` and sqrt through a
+double gives the correctly rounded float result, and int-to-float
+conversions round once, so only transcendental functions can differ.
 
 A context has a default element width, which `photon_context_create_typed`
 selects from 1, 4 or 8 bytes. Legacy constructors select 8. Buffers created

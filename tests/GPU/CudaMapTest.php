@@ -601,6 +601,76 @@ final class CudaMapTest extends TestCase
         self::assertSame([FloatType::Float32, [1.0, 249.5]], [$out->type, $out->toArray()]);
     }
 
+    public function testFloat32CpuBackendMatchesCuda(): void
+    {
+        mt_srand(31);
+        $columns = [];
+        for ($k = 0; $k < 3; ++$k) {
+            $column = [];
+            for ($i = 0; $i < 4000; ++$i) {
+                $column[] = $i % 13 < 9
+                    ? (mt_rand() / mt_getrandmax() - 0.5) * 20
+                    : [0.0, -0.0, 1e30, -3e38, 1e-40, INF, -INF, NAN][$i % 8];
+            }
+            $columns[] = FloatType::Float32->decode(FloatType::Float32->encode($column));
+        }
+        $gpu = $this->runtime(FloatType::Float32);
+        $cpu = new Runtime(new CpuBackend(FloatType::Float32));
+        /**
+         * @param list<float|int> $a
+         * @param list<float|int> $b
+         */
+        $same = static function (array $a, array $b): bool {
+            foreach ($a as $i => $value) {
+                // NaN payloads differ: CUDA arithmetic produces 0x7fffffff.
+                $other = $b[$i] ?? null;
+                if ($value !== $other && !(is_float($value) && is_nan($value) && is_float($other) && is_nan($other))) {
+                    return false;
+                }
+            }
+            return count($a) === count($b);
+        };
+        $exact = ['Second\\add', 'Second\\norm', 'Second\\guarded', 'Second\\iterate', 'Second\\nearest', 'Second\\remainder',
+            'Second\\ratio', 'Second\\angles', 'Second\\smallest', 'Second\\largest', 'Second\\integers', 'Predicate\\inside',
+            'Predicate\\special', 'Photon\\Benchmarks\\polynomial', 'Mixed\\half'];
+        $close = ['Second\\math', 'Second\\inverse', 'Second\\hyperbolic', 'Second\\exponents', 'Second\\length'];
+        foreach ([...$exact, ...$close] as $kernel) {
+            $arity = count((new Compiler())->compile($kernel)->parameters);
+            $results = [];
+            foreach ([$gpu, $cpu] as $runtime) {
+                $results[] = $runtime->map($kernel, ...array_map($runtime->upload(...), array_slice($columns, 0, $arity)))->toArray();
+            }
+            if (in_array($kernel, $exact, true)) {
+                self::assertTrue($same($results[0], $results[1]), $kernel);
+                continue;
+            }
+            // CUDA's single-precision math functions differ from correctly rounded results by a few units.
+            foreach ($results[0] as $i => $value) {
+                $other = $results[1][$i];
+                self::assertTrue(
+                    $value === $other || (is_nan($value) && is_nan($other)) || abs($value - $other) <= 1e-5 * max(1.0, abs($other)),
+                    "$kernel at $i",
+                );
+            }
+        }
+        $finite = array_values(array_filter($columns[0], is_finite(...)));
+        foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
+            self::assertSame($cpu->reduce($operation, $cpu->upload($finite))->toArray(), $gpu->reduce($operation, $gpu->upload($finite))->toArray());
+        }
+        $values = array_map(static fn (): float => mt_rand() / mt_getrandmax(), range(1, 300000));
+        self::assertSame(
+            $cpu->mapReduce(Reduction::Sum, 'Photon\\Benchmarks\\norm', $cpu->upload($values), $cpu->upload($values))->toArray(),
+            $gpu->mapReduce(Reduction::Sum, 'Photon\\Benchmarks\\norm', $gpu->upload($values), $gpu->upload($values))->toArray(),
+        );
+        // Ints convert to the nearest float once, without double rounding.
+        $big = [2 ** 60 + 2 ** 36 + 1, PHP_INT_MAX, -(2 ** 60 + 2 ** 36), 16777217];
+        $near = [2.0 ** 60 + 2.0 ** 37, 2.0 ** 63, -(2.0 ** 60), 16777216.0];
+        self::assertSame(
+            $cpu->map('Mixed\\compare', $cpu->upload($big, IntegerType::Int64), $cpu->upload($near))->toArray(),
+            $gpu->map('Mixed\\compare', $gpu->upload($big, IntegerType::Int64), $gpu->upload($near))->toArray(),
+        );
+    }
+
     public function testRangeTypedKernelsMatchTheWrappingFunctions(): void
     {
         mt_srand(13);

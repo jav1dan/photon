@@ -163,6 +163,15 @@ single precision. Use format `g*` for Float32 and `e*` for Float64.
 Raw bytes carry no type tag. Keep all inputs and compiled kernels on
 the same backend. CLI inspection and default benchmarks use Float64.
 
+`new CpuBackend(FloatType::Float32)` computes the same results without a
+GPU. It interprets the kernel and rounds every float value and operation
+to single precision, and adds Float32 sums in the CUDA order. Arithmetic,
+sqrt, conversions, comparisons, rounding functions, min, max and
+reductions match CUDA bit for bit apart from NaN payloads. Transcendental
+functions such as sin, exp and pow may differ by a few units in the last
+place, because CUDA's single-precision versions are not correctly rounded.
+The interpreter runs about ten times slower than the Float64 CPU backend.
+
 ### Reductions
 
 Run [reduce.php](examples/reduce.php).

@@ -25,10 +25,17 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
     /** @var Resources<string, \Closure(float|int...): (float|int|bool)> */
     private readonly Resources $resources;
 
-    /** Without a type the backend stores Float64 values. */
-    public function __construct(private readonly ?IntegerType $type = null)
+    private readonly FloatType|IntegerType $type;
+
+    /**
+     * Without a type the backend stores Float64 values. Float32 backends run
+     * kernels through an interpreter that rounds every float operation to
+     * single precision, as CUDA Float32 kernels do.
+     */
+    public function __construct(FloatType|IntegerType|null $type = null)
     {
-        $this->resources = new Resources($type ?? FloatType::Float64);
+        $this->type = $type ?? FloatType::Float64;
+        $this->resources = new Resources($this->type);
     }
 
     private function __clone()
@@ -47,19 +54,19 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
 
     public function upload(array $values, FloatType|IntegerType|null $type = null): Buffer
     {
-        $type ??= $this->type ?? FloatType::Float64;
+        $type ??= $this->type;
         return $this->uploadBinary($type->encode($values), $type);
     }
 
     public function allocate(int $length, FloatType|IntegerType|null $type = null): Buffer
     {
-        $type ??= $this->type ?? FloatType::Float64;
+        $type ??= $this->type;
         return $this->uploadBinary(str_repeat("\0", $type->bytes($length)), $type);
     }
 
     public function uploadBinary(string $bytes, FloatType|IntegerType|null $type = null): Buffer
     {
-        $type ??= $this->type ?? FloatType::Float64;
+        $type ??= $this->type;
         return $this->resources->buffer(
             $type->length($bytes),
             $bytes,
@@ -75,7 +82,9 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
             throw new KernelExecutionException("Unavailable function $function");
         }
         /** @var \Closure(float|int...): (float|int|bool) $call */
-        $call = \Closure::fromCallable($function);
+        $call = $this->type === FloatType::Float32
+            ? (new Interpreter($kernel->ir))(...)
+            : \Closure::fromCallable($function);
         $ranges = array_map(static fn ($parameter): ?array => $parameter->range, $kernel->ir->parameters);
         if (array_filter($ranges) !== []) {
             $inner = $call;
@@ -135,7 +144,7 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
     public function reduce(Reduction $operation, Buffer $input): Buffer
     {
         $data = (string) $this->resources->data($input);
-        Resources::reducible($input->type, $this->type ?? FloatType::Float64, $operation);
+        Resources::reducible($input->type, $this->type, $operation);
         $output = Resources::reduced($input->type);
         if ($input->count() === 0) {
             return $this->upload(Resources::identity($operation, $output), $output);
@@ -146,14 +155,14 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
             return $this->upload([self::integers($operation, $values, $input->type === IntegerType::UInt64)], $output);
         }
         /** @var non-empty-list<float> $values */
-        $values = FloatType::Float64->decode($data);
+        $values = $input->type->decode($data);
         $result = match ($operation) {
-            Reduction::Sum => self::sum($values),
+            Reduction::Sum => self::sum($values, $input->type === FloatType::Float32),
             Reduction::Min => self::extremum($values, false),
             Reduction::Max => self::extremum($values, true),
             default => throw new \LogicException('Unreachable'),
         };
-        return $this->uploadBinary(pack('e', $result));
+        return $this->upload([$result], $input->type);
     }
 
     /**
@@ -179,15 +188,15 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
     }
 
     /**
-     * Add in the order of the CUDA reduction, so Float64 sums match CUDA bit
-     * for bit. Each pass covers the values with a grid of 256-lane blocks:
+     * Add in the order of the CUDA reduction, rounding each Float32 sum, so
+     * sums match CUDA bit for bit. Each pass covers the values with a grid of 256-lane blocks:
      * up to 2,048 values use one block, larger inputs up to 1,024 blocks.
      * Every lane adds a grid-stride sequence, then each block halves its
      * active lanes. Passes repeat until one value remains.
      *
      * @param non-empty-list<float> $values
      */
-    private static function sum(array $values): float
+    private static function sum(array $values, bool $single): float
     {
         $count = count($values);
         do {
@@ -200,14 +209,15 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
                 for ($lane = 0; $lane < 256 && $base + $lane < $count; ++$lane) {
                     $a = $values[$base + $lane];
                     for ($j = $base + $lane + $stride; $j < $count; $j += $stride) {
-                        $a += $values[$j];
+                        $a = $single ? Interpreter::single($a + $values[$j]) : $a + $values[$j];
                     }
                     $lanes[$lane] = $a;
                 }
                 // Lanes beyond the input never take part.
                 for ($step = 128; $step > 0; $step >>= 1) {
                     for ($lane = 0; $lane < $step && $base + $lane + $step < $count; ++$lane) {
-                        $lanes[$lane] += $lanes[$lane + $step];
+                        $sum = $lanes[$lane] + $lanes[$lane + $step];
+                        $lanes[$lane] = $single ? Interpreter::single($sum) : $sum;
                     }
                 }
                 $partials[] = $lanes[0];

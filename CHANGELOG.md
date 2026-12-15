@@ -20,6 +20,9 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- `CpuBackend` accepts `FloatType::Float32`. It interprets kernels with
+  single-precision rounding and matches CUDA Float32 results apart from
+  NaN payloads and transcendental functions.
 - Integer reductions, filters and compaction on every backend. `Reduction`
   gains `BitAnd`, `BitOr` and `BitXor`; integer sums wrap modulo 2^64 and
   reduce into a 64-bit buffer, and Min and Max order UInt64 unsigned.
