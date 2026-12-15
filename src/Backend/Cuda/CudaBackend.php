@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
+use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -22,7 +23,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
+final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend
 {
     /** @var Resources<int, \Closure(string, Reduction|bool, list<FloatType|IntegerType|null>): int> */
     private readonly Resources $resources;
@@ -232,6 +233,27 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
             return $this->upload(Resources::identity($operation, $output), $output);
         }
         return $result;
+    }
+
+    public function scan(Reduction $operation, Buffer $input): Buffer
+    {
+        $id = $this->resources->data($input);
+        Resources::reducible($input->type, $this->type, $operation);
+        return $this->buffer($this->bridge->scan($operation, $id, $input->type), $input->count(), Resources::reduced($input->type));
+    }
+
+    public function histogram(Buffer $values, int $bins): Buffer
+    {
+        $id = $this->resources->data($values);
+        Resources::histogram($values, $bins);
+        $type = $values->type instanceof IntegerType ? $values->type : throw new \LogicException('Unreachable');
+        return $this->buffer($this->bridge->histogram($id, $type, $bins), $bins, IntegerType::Int64);
+    }
+
+    public function sort(Buffer $values): Buffer
+    {
+        $id = $this->resources->data($values);
+        return $this->buffer($this->bridge->sort($id, $values->type), $values->count(), $values->type);
     }
 
     public function compact(Buffer $values, Buffer $mask): Buffer

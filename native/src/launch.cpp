@@ -50,7 +50,12 @@ Module::Module(const std::string &ptx, const photon_device &device,
   check(api.load(&handle, ptx.data(), 0, nullptr, nullptr));
   try {
     check(api.function(&kernel, handle, entry));
-    arity = input_count(kernel, kind == Kind::Reduction ? 2 : 3);
+    unsigned trailing = 3;
+    if (kind == Kind::Reduction)
+      trailing = 2;
+    if (kind == Kind::Histogram)
+      trailing = 5;
+    arity = input_count(kernel, trailing);
     require(layout.empty() || layout.size() == arity, "Kernel layout mismatch");
     int limit;
     check(api.function_attribute(
@@ -60,8 +65,23 @@ Module::Module(const std::string &ptx, const photon_device &device,
     threads = std::min({256, limit, device.max_threads_per_block});
     if (kind != Kind::Map)
       require(threads == 256, "Expected 256-thread blocks");
-    if (kind == Kind::Reduction)
-      require(arity == 1, "Invalid reduction signature");
+    if (kind == Kind::Reduction || kind == Kind::Scan ||
+        kind == Kind::Histogram || kind == Kind::Sort)
+      require(arity == 1, "Invalid block operation signature");
+    if (kind == Kind::Scan || kind == Kind::Sort) {
+      std::string name(entry);
+      if (kind == Kind::Sort) {
+        check(api.function(&scatter, handle, (name + "_scatter").c_str()));
+        name += "_counts";
+      }
+      check(api.function(&fold, handle, (name + "_acc").c_str()));
+      check(api.function(&add, handle, (name + "_add").c_str()));
+      for (auto function : {fold, add}) {
+        check(api.function_attribute(
+            &limit, CU_FUNC_ATTRIBUTE_MAX_THREADS_PER_BLOCK, function));
+        require(limit >= 256, "Invalid scan block size");
+      }
+    }
     if (kind == Kind::Compaction) {
       std::string name(entry);
       check(api.function(&scan, handle, (name + "_scan").c_str()));
@@ -146,6 +166,8 @@ static const char *failure_message(int failure) {
     return "Kernel argument outside its declared range in CUDA kernel";
   case 6:
     return "Table index outside the table in CUDA kernel";
+  case 7:
+    return "Histogram value outside the bins in CUDA kernel";
   default:
     return "Division by zero in CUDA kernel";
   }
@@ -330,6 +352,126 @@ photon_id Invocation::compact(const Module &module) const {
     args.insert(args.end(), {&offsets, &result->ptr, &length, &status});
     check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
                      module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
+    check(api.sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+
+// Inclusive scans run over tiles of 2,048 elements. The first level scans
+// each tile and records its total; the totals are scanned the same way, in
+// place, and the add entry combines every later tile with the inclusive
+// total of the tiles before it.
+constexpr photon_id scan_tile = 2048;
+
+namespace {
+void scan_level(Context &context, const Module &module, CUfunction first,
+                CUdeviceptr input, CUdeviceptr output, photon_id count,
+                unsigned width, Passes &passes) {
+  const auto &api = driver();
+  auto blocks = (count + scan_tile - 1) / scan_tile;
+  require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
+          "Scan grid too large");
+  CUdeviceptr totals = blocks > 1 ? pass(context, passes, blocks, width) : 0;
+  {
+    void *args[] = {&input, &output, &totals, &count};
+    check(api.launch(first, static_cast<unsigned>(blocks), 1, 1, 256, 1, 1,
+                     0, nullptr, args, nullptr));
+  }
+  if (blocks > 1) {
+    scan_level(context, module, module.fold, totals, totals, blocks, width,
+               passes);
+    void *args[] = {&totals, &output, &count};
+    check(api.launch(module.add, static_cast<unsigned>(blocks), 1, 1, 256, 1,
+                     1, 0, nullptr, args, nullptr));
+  }
+}
+} // namespace
+
+photon_id scan(Context &context, const Module &module, Buffer &input) {
+  require(module.kind == Module::Kind::Scan, "Expected scan module");
+  require(input.initialized, "Uninitialized input buffer");
+  auto width = module.output_width(context.width);
+  auto result = std::make_unique<Buffer>(input.count, width, &context.pool);
+  if (input.count) {
+    Passes passes;
+    scan_level(context, module, module.kernel, input.ptr, result->ptr,
+               input.count, width, passes);
+    check(driver().sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+
+// Blocks count in shared memory when the bins fit in 48 KiB of 32-bit
+// counters, and otherwise add to the 64-bit output counters directly.
+photon_id histogram(Context &context, const Module &module, Buffer &input,
+                    photon_id bins) {
+  require(module.kind == Module::Kind::Histogram, "Expected histogram module");
+  require(input.initialized, "Uninitialized input buffer");
+  require(bins > 0 && bins <= (photon_id{1} << 32), "Invalid bin count");
+  const auto &api = driver();
+  auto result = std::make_unique<Buffer>(bins, 8, &context.pool);
+  check(api.clear(result->ptr, 0, bins * 2));
+  if (input.count) {
+    auto status = context.workspace(1);
+    check(api.clear(status, 0, 1));
+    photon_id local = bins * 4 <= 48 * 1024 ? 1 : 0;
+    auto blocks = std::min((input.count + 2047) / 2048, reduction_blocks);
+    auto count = input.count;
+    void *args[] = {&input.ptr, &result->ptr, &count, &bins, &local, &status};
+    check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1, 256,
+                     1, 1, local ? static_cast<unsigned>(bins * 4) : 0,
+                     nullptr, args, nullptr));
+    check(api.sync());
+    int failure = 0;
+    check(api.download(&failure, status, sizeof failure));
+    if (failure)
+      throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+
+// One pass per key byte. Each pass counts digits per tile, scans the
+// digit-major counts into global offsets and scatters stably. Passes
+// alternate between the result and a temporary so the last writes the
+// result.
+photon_id sort(Context &context, const Module &module, Buffer &input) {
+  require(module.kind == Module::Kind::Sort, "Expected sort module");
+  require(input.initialized, "Uninitialized input buffer");
+  auto width = input.width;
+  require(module.output_width(width) == width, "Sort width mismatch");
+  const auto &api = driver();
+  auto count = input.count;
+  auto result = std::make_unique<Buffer>(count, width, &context.pool);
+  if (count) {
+    auto blocks = (count + scan_tile - 1) / scan_tile;
+    require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
+            "Sort grid too large");
+    Passes passes;
+    auto digits = blocks * 256;
+    auto counts = pass(context, passes, digits, 8);
+    auto offsets = pass(context, passes, digits, 8);
+    CUdeviceptr temporary = width > 1 ? pass(context, passes, count, width) : 0;
+    auto source = input.ptr;
+    for (unsigned p = 0; p < width; ++p) {
+      auto target = (width - 1 - p) % 2 == 0 ? result->ptr : temporary;
+      photon_id shift = 8 * p;
+      {
+        void *args[] = {&source, &counts, &count, &shift};
+        check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
+                         256, 1, 1, 0, nullptr, args, nullptr));
+      }
+      scan_level(context, module, module.fold, counts, offsets, digits, 8,
+                 passes);
+      {
+        void *args[] = {&source, &target, &counts, &offsets, &count, &shift};
+        check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
+                         256, 1, 1, 0, nullptr, args, nullptr));
+      }
+      source = target;
+    }
     check(api.sync());
   }
   result->initialized = true;

@@ -84,6 +84,18 @@ int photon_filter(photon_context *ctx, photon_id module,
  * new one-element buffer. */
 int photon_map_reduce_load(photon_context *ctx, const char *ptx,
                            const char *layout, photon_id *module);
+/* Block operations on one initialized buffer, with modules of the
+ * matching kind. A scan returns the inclusive scan in the module width. A
+ * histogram counts integer values in [0, bins) into bins 64-bit counters
+ * and fails on other values. A sort returns the elements in ascending key
+ * order and keeps equal keys in input order; the module width must match
+ * the input. */
+int photon_scan(photon_context *ctx, photon_id module, photon_id input,
+                photon_id *out);
+int photon_histogram(photon_context *ctx, photon_id module, photon_id input,
+                     photon_id bins, photon_id *out);
+int photon_sort(photon_context *ctx, photon_id module, photon_id input,
+                photon_id *out);
 int photon_map_reduce(photon_context *ctx, photon_id module,
                       const photon_id *inputs, unsigned int arity,
                       photon_id *out);
@@ -91,12 +103,16 @@ typedef enum {
   PHOTON_MODULE_MAP = 0,
   PHOTON_MODULE_REDUCTION = 1,
   PHOTON_MODULE_COMPACTION = 2,
-  PHOTON_MODULE_MAP_REDUCTION = 3
+  PHOTON_MODULE_MAP_REDUCTION = 3,
+  PHOTON_MODULE_SCAN = 4,
+  PHOTON_MODULE_HISTOGRAM = 5,
+  PHOTON_MODULE_SORT = 6
 } photon_module_kind;
 
 /* Load any generated module by its entry name. Compaction modules also
- * define entry_scan and entry_scatter, and map-reduction modules
- * entry_fold. Outputs and reduction passes have width bytes per element
+ * define entry_scan and entry_scatter, map-reduction modules entry_fold,
+ * scan modules entry_acc and entry_add, and sort modules entry_scatter,
+ * entry_counts_acc and entry_counts_add. Outputs and reduction passes have width bytes per element
  * (1, 4 or 8). Layouts follow photon_module_load_layout; reductions take
  * an empty layout. Launch with the operation that matches the kind. */
 int photon_module_load_entry(photon_context *ctx, const char *ptx,

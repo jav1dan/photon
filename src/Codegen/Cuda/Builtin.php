@@ -8,4 +8,7 @@ namespace Photon\Codegen\Cuda;
 enum Builtin
 {
     case Compaction;
+    case Scan;
+    case Histogram;
+    case Sort;
 }

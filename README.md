@@ -236,6 +236,28 @@ the result keeps the value type. Both run on CUDA and on the CPU backend. On CUD
 writes no mask. The result length is known only after the GPU counts the
 kept elements. See [compaction](docs/010-filter.md).
 
+### Scans, histograms and sorts
+
+```php
+use Photon\Runtime\Reduction;
+
+$running = $runtime->scan(Reduction::Sum, $values);   // inclusive prefix sums
+$counts = $runtime->histogram($bytes, 256);           // Int64 count per value
+$sorted = $runtime->sort($values);                    // ascending, stable
+```
+
+`scan()` takes the operations and buffers that `reduce()` takes: element k
+combines elements 0 to k, integers as 64-bit values with wrapping sums.
+`histogram()` counts the values of an integer buffer into one Int64
+counter per value from 0 to `$bins - 1` and rejects other values.
+`sort()` sorts every element type ascending, keeps equal elements in
+input order and orders floats -NaN < -INF < -0.0 < +0.0 < INF < NaN. On
+CUDA they run block algorithms in shared memory, and the CPU backend
+repeats the CUDA order, so float scans match bit for bit. On an RTX 3060,
+50 million elements take 7.9 ms to scan and 27 ms to sort as UInt32, 61 ms
+to sort as Float64, and 0.9 ms to count into 256 bins. See
+[block algorithms](docs/013-blocks.md).
+
 ### Lookup tables
 
 An `array` parameter with `#[Table]` is a read-only lookup table: every

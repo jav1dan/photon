@@ -168,6 +168,17 @@ final class Resources
         return array_map(static fn ($parameter) => $parameter->table ?? self::preferred($parameter->type, $backend), $kernel->parameters);
     }
 
+    /** Validate a histogram input and its bin count. */
+    public static function histogram(Buffer $values, int $bins): void
+    {
+        if (!$values->type instanceof IntegerType) {
+            throw new BufferException('Histograms count integer buffers');
+        }
+        if ($bins < 1 || $bins > 1 << 32) {
+            throw new BufferException('Expected between 1 and 4294967296 bins');
+        }
+    }
+
     /** @return B */
     public function data(Buffer $input): int|string
     {

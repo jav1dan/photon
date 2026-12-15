@@ -443,4 +443,49 @@ final class CpuRuntimeTest extends TestCase
         $this->expectExceptionMessage('At least one input buffer is required');
         $runtime->map('Tables\\gather', 1, $runtime->upload([1.0], FloatType::Float32));
     }
+
+    public function testScansHistogramsAndSorts(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $ints = $runtime->upload([3, -1, 4, -1, 5], IntegerType::Int32);
+        $sum = $runtime->scan(Reduction::Sum, $ints);
+        self::assertSame(IntegerType::Int64, $sum->type);
+        self::assertSame([3, 2, 6, 5, 10], $sum->toArray());
+        self::assertSame([3, -1, -1, -1, -1], $runtime->scan(Reduction::Min, $ints)->toArray());
+        self::assertSame([3, 3, 4, 4, 5], $runtime->scan(Reduction::Max, $ints)->toArray());
+        self::assertSame([3, 3 ^ -1, (3 ^ -1) ^ 4, ((3 ^ -1) ^ 4) ^ -1, (((3 ^ -1) ^ 4) ^ -1) ^ 5], $runtime->scan(Reduction::BitXor, $ints)->toArray());
+        // Sums wrap modulo 2^64 and UInt64 orders unsigned.
+        self::assertSame([PHP_INT_MAX, PHP_INT_MIN], $runtime->scan(Reduction::Sum, $runtime->upload([PHP_INT_MAX, 1], IntegerType::Int64))->toArray());
+        self::assertSame([1, -1], $runtime->scan(Reduction::Max, $runtime->upload([1, -1], IntegerType::UInt64))->toArray());
+        self::assertSame([1.5, -0.5], $runtime->scan(Reduction::Sum, $runtime->upload([1.5, -2.0]))->toArray());
+        self::assertNan($runtime->scan(Reduction::Max, $runtime->upload([1.0, NAN, 2.0]))->toArray()[2]);
+        self::assertSame([], $runtime->scan(Reduction::Sum, $runtime->upload([]))->toArray());
+
+        $counts = $runtime->histogram($runtime->upload([2, 0, 2, 3, 2], IntegerType::UInt8), 5);
+        self::assertSame(IntegerType::Int64, $counts->type);
+        self::assertSame([1, 0, 3, 1, 0], $counts->toArray());
+        self::assertSame([0, 0], $runtime->histogram($runtime->upload([], IntegerType::Int32), 2)->toArray());
+
+        self::assertSame([-3, 0, 2, 2, 9], $runtime->sort($runtime->upload([2, 9, -3, 2, 0], IntegerType::Int32))->toArray());
+        self::assertSame([1, PHP_INT_MAX, PHP_INT_MIN, -1], $runtime->sort($runtime->upload([-1, PHP_INT_MIN, 1, PHP_INT_MAX], IntegerType::UInt64))->toArray());
+        $sorted = $runtime->sort($runtime->upload([NAN, 1.0, -0.0, -INF, 0.0, INF, -2.5]))->toArray();
+        self::assertSame([-INF, -2.5, -0.0, 0.0, 1.0, INF], array_slice($sorted, 0, 6));
+        self::assertSame('-0', (string) $sorted[2]);
+        self::assertNan($sorted[6]);
+
+        foreach ([
+            [static fn () => $runtime->histogram($runtime->upload([1, 5], IntegerType::UInt8), 5), 'Histogram value outside the bins'],
+            [static fn () => $runtime->histogram($runtime->upload([-1], IntegerType::Int32), 5), 'Histogram value outside the bins'],
+            [static fn () => $runtime->histogram($runtime->upload([1.0]), 5), 'Histograms count integer buffers'],
+            [static fn () => $runtime->histogram($runtime->upload([1], IntegerType::UInt8), 0), 'Expected between 1 and 4294967296 bins'],
+            [static fn () => $runtime->scan(Reduction::BitOr, $runtime->upload([1.0])), 'Bitwise reductions require integer buffers'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+    }
 }

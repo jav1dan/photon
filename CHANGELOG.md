@@ -20,6 +20,10 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- `Runtime::scan()`, `histogram()` and `sort()`: inclusive scans with every
+  reduction operation, integer histograms and a stable radix sort of every
+  element type, as shared-memory block algorithms on CUDA and in the same
+  order on the CPU backend. Backends opt in with `BlockBackend`.
 - Lookup tables: an `array` parameter with `#[Table(type)]` is read as
   `$table[$index]` from a whole buffer of that element type and any length,
   with bounds checks on CUDA and the CPU backend. Constant-time kernels

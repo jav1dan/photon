@@ -12,6 +12,7 @@ use Photon\Cache\Program;
 use Photon\Compiler\Timings;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Codegen\Cuda\Generator;
+use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
@@ -190,11 +191,13 @@ final class NativeBridge
             throw new PhotonException('Expected an architecture such as compute_86');
         }
         $filter = $filter && $kernel instanceof KernelFunction;
-        $fused = $kernel instanceof KernelFunction && !$filter ? $fused : null;
+        $fused = ($kernel instanceof KernelFunction && !$filter) || $kernel === Builtin::Scan ? $fused : null;
         if ($kernel instanceof Reduction) {
             // A reduction takes one input; compaction takes values and a mask.
             $types = [$types[0] ?? Resources::precision($this->type)];
             Resources::reducible($types[0], $this->type, $kernel);
+        } elseif ($kernel instanceof Builtin && $kernel !== Builtin::Compaction) {
+            $types = [$types[0] ?? $this->type];
         } elseif ($kernel instanceof Builtin) {
             $values = $types[0] ?? $this->type;
             $pair = [$values, $types[1] ?? $values];
@@ -209,6 +212,9 @@ final class NativeBridge
                 $kernel instanceof Reduction => $input instanceof IntegerType
                     ? (new ReductionGenerator())->integer($kernel, $input)
                     : (new ReductionGenerator())->generate($kernel, Resources::precision($type)),
+                $kernel === Builtin::Scan => (new BlockGenerator())->scan($fused ?? throw new \LogicException('Missing scan operation'), $input ?? $type),
+                $kernel === Builtin::Histogram => (new BlockGenerator())->histogram($input instanceof IntegerType ? $input : throw new \LogicException('Histograms count integers')),
+                $kernel === Builtin::Sort => (new BlockGenerator())->sort($input ?? $type),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate(...($pair ?? throw new \LogicException('Missing compaction types'))),
                 $filter => $this->generator->filter($kernel, $type, $layout, $types),
                 $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout, $types),
@@ -219,7 +225,7 @@ final class NativeBridge
             $this->timings?->end('nvrtc');
             if ($ptx === null) {
                 if (!$kernel instanceof KernelFunction) {
-                    $name = $kernel instanceof Reduction ? 'reduction:' . strtolower($kernel->name) : 'compaction';
+                    $name = ($kernel instanceof Reduction ? 'reduction:' : '') . strtolower($kernel->name);
                     throw new CompilationException('PHT4003', "<$name>", 0, $this->api->photon_last_error());
                 }
                 $at = $kernel->position;
@@ -352,6 +358,36 @@ final class NativeBridge
         }
         $module = $this->module($program, ReductionGenerator::entry('photon_reduce', $type), '', 1, $type->width());
         $this->check($this->api->photon_reduce($this->context, $module, $input, $out));
+        return $this->id($out);
+    }
+
+    /** Inclusive scan of a buffer of this type, which reduce() accepts, into a buffer of the reduced type. */
+    public function scan(Reduction $operation, int $input, FloatType|IntegerType $type): int
+    {
+        $program = $this->compile(Builtin::Scan, fused: $operation, types: [$type]);
+        $module = $this->module($program, ReductionGenerator::entry('photon_scan', $type), '', 4, Resources::reduced($type)->width());
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_scan($this->context, $module, $input, $out));
+        return $this->id($out);
+    }
+
+    /** Count integer values in [0, bins) into a new buffer of bins 64-bit counters. */
+    public function histogram(int $input, IntegerType $type, int $bins): int
+    {
+        $program = $this->compile(Builtin::Histogram, types: [$type]);
+        $module = $this->module($program, ReductionGenerator::entry('photon_histogram', $type), '', 5, 8);
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_histogram($this->context, $module, $input, $bins, $out));
+        return $this->id($out);
+    }
+
+    /** Sort a buffer of this type into a new buffer in ascending key order. */
+    public function sort(int $input, FloatType|IntegerType $type): int
+    {
+        $program = $this->compile(Builtin::Sort, types: [$type]);
+        $module = $this->module($program, ReductionGenerator::entry('photon_sort', $type), '', 6, $type->width());
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_sort($this->context, $module, $input, $out));
         return $this->id($out);
     }
 

@@ -18,4 +18,8 @@ public:
   photon_id reduce(const Module &module) const;
 };
 photon_id reduce(Context &context, const Module &module, Buffer &input);
+photon_id scan(Context &context, const Module &module, Buffer &input);
+photon_id histogram(Context &context, const Module &module, Buffer &input,
+                    photon_id bins);
+photon_id sort(Context &context, const Module &module, Buffer &input);
 } // namespace photon

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Cache;
 
+use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
@@ -37,7 +38,9 @@ final readonly class KernelKey
             // Map, reduction and compaction sources come from separate generators.
             'generator' => match (true) {
                 $kernel instanceof Reduction => 'reduction-' . ReductionGenerator::VERSION,
-                $kernel instanceof Builtin => 'compaction-' . CompactionGenerator::VERSION,
+                $kernel === Builtin::Compaction => 'compaction-' . CompactionGenerator::VERSION,
+                // Scans also depend on the operation.
+                $kernel instanceof Builtin => 'block-' . strtolower($kernel->name) . '-' . strtolower($fused->name ?? '') . '-' . BlockGenerator::VERSION,
                 // Fused filters embed map statements in compaction kernels.
                 $filter => 'filter-2-' . CompactionGenerator::VERSION,
                 // Fused map-reduce embeds map statements in reduction kernels.

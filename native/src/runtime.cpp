@@ -164,6 +164,31 @@ int photon_reduce(photon_context *token, photon_id module, photon_id input,
   });
 }
 
+int photon_scan(photon_context *token, photon_id module, photon_id input,
+                photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = scan(ctx, ctx.modules.get(module), ctx.buffers.get(input));
+  });
+}
+
+int photon_histogram(photon_context *token, photon_id module, photon_id input,
+                     photon_id bins, photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = histogram(ctx, ctx.modules.get(module), ctx.buffers.get(input),
+                     bins);
+  });
+}
+
+int photon_sort(photon_context *token, photon_id module, photon_id input,
+                photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = sort(ctx, ctx.modules.get(module), ctx.buffers.get(input));
+  });
+}
+
 namespace {
 // Builtin compaction has an empty layout. Fused filters use the same
 // argument layout rules as maps, with photon_filter entry names. A table
@@ -318,26 +343,34 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
     require(entry && *entry, "Missing entry name");
     require(layout, "Missing argument layout");
     require(width == 1 || width == 4 || width == 8, "Invalid element width");
-    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_MAP_REDUCTION,
+    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_SORT,
             "Invalid module kind");
     std::string kinds(layout);
     check_layout(kinds);
-    require(kind != PHOTON_MODULE_REDUCTION || kinds.empty(),
-            "Reductions take no argument layout");
+    require((kind != PHOTON_MODULE_REDUCTION && kind < PHOTON_MODULE_SCAN) ||
+                kinds.empty(),
+            "Reductions and block operations take no argument layout");
     std::string name(entry);
     std::vector<std::string> names{name};
     if (kind == PHOTON_MODULE_COMPACTION)
       names.insert(names.end(), {name + "_scan", name + "_scatter"});
     if (kind == PHOTON_MODULE_MAP_REDUCTION)
       names.push_back(name + "_fold");
+    if (kind == PHOTON_MODULE_SCAN)
+      names.insert(names.end(), {name + "_acc", name + "_add"});
+    if (kind == PHOTON_MODULE_SORT)
+      names.insert(names.end(), {name + "_scatter", name + "_counts_acc",
+                                 name + "_counts_add"});
     std::string text(ptx);
     require(text.find(".version ") != std::string::npos, "Expected PTX text");
     for (const auto &each : names)
       require(text.find(".entry " + each + "(") != std::string::npos,
               "Missing PTX entry");
     static const Module::Kind modules[] = {
-        Module::Kind::Map, Module::Kind::Reduction, Module::Kind::Compaction,
-        Module::Kind::MapReduction};
+        Module::Kind::Map,          Module::Kind::Reduction,
+        Module::Kind::Compaction,   Module::Kind::MapReduction,
+        Module::Kind::Scan,         Module::Kind::Histogram,
+        Module::Kind::Sort};
     auto loaded = std::make_unique<Module>(text, ctx.device, name.c_str(),
                                            kinds, modules[kind]);
     loaded->width = width;

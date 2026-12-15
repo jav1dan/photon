@@ -128,6 +128,24 @@ final class CudaGeneratorTest extends TestCase
         (new Generator())->generate($kernel, types: [IntegerType::Int64, IntegerType::UInt32, IntegerType::Int32]);
     }
 
+    public function testBlockAlgorithms(): void
+    {
+        $generator = new \Photon\Codegen\Cuda\BlockGenerator();
+        $scan = $generator->scan(Reduction::Sum, FloatType::Float32);
+        foreach (['photon_scan_f32(', 'photon_scan_f32_acc(', 'photon_scan_f32_add(', '__shared__ float values[256];'] as $needle) {
+            self::assertStringContainsString($needle, $scan);
+        }
+        self::assertStringContainsString('(unsigned long long)(long long)(input[k])', $generator->scan(Reduction::Max, IntegerType::Int32));
+        $sort = $generator->sort(FloatType::Float64);
+        foreach (['photon_sort(', 'photon_sort_scatter(', 'photon_sort_counts_acc(', 'photon_sort_counts_add(', '__ballot_sync'] as $needle) {
+            self::assertStringContainsString($needle, $sort);
+        }
+        self::assertStringContainsString('^ 0x80000000u', $generator->sort(IntegerType::Int32));
+        self::assertStringContainsString('atomicExch(status, 7);', $generator->histogram(IntegerType::UInt8));
+        $this->expectException(\InvalidArgumentException::class);
+        $generator->scan(Reduction::BitAnd, FloatType::Float64);
+    }
+
     public function testIntegerReductionsAndCompaction(): void
     {
         $generator = new ReductionGenerator();

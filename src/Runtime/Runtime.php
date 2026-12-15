@@ -6,6 +6,7 @@ namespace Photon\Runtime;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Compiler\Lowering\Compiler;
+use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
@@ -88,6 +89,42 @@ final readonly class Runtime
         } finally {
             $values->release();
         }
+    }
+
+    /**
+     * Inclusive scan: element k of the result combines elements 0 to k with
+     * the operation. Integer buffers scan as 64-bit values whose sums wrap,
+     * as reduce() does, and float buffers need the backend precision.
+     */
+    public function scan(Reduction $operation, Buffer $input): Buffer
+    {
+        return $this->blocks()->scan($operation, $input);
+    }
+
+    /**
+     * Count the values of an integer buffer into $bins Int64 counters, one
+     * per value from 0 to $bins - 1. Other values raise an error.
+     */
+    public function histogram(Buffer $values, int $bins): Buffer
+    {
+        return $this->blocks()->histogram($values, $bins);
+    }
+
+    /**
+     * Sort ascending into a new buffer of the same type. Equal elements keep
+     * their input order. Floats order -NaN < -INF < -0.0 < +0.0 < INF < NaN.
+     */
+    public function sort(Buffer $values): Buffer
+    {
+        return $this->blocks()->sort($values);
+    }
+
+    private function blocks(): BlockBackend
+    {
+        if (!$this->backend instanceof BlockBackend) {
+            throw new KernelExecutionException('Backend does not support scans, histograms and sorts');
+        }
+        return $this->backend;
     }
 
     /** Keep values whose mask element is nonzero or NaN, in input order. */

@@ -731,6 +731,71 @@ final class CudaMapTest extends TestCase
         self::assertSame([1 ^ 5, 2 ^ 6], $runtime->map($kernel, $runtime->upload([0, 1], IntegerType::Int64), $keys, $runtime->upload([5, 6], IntegerType::Int64))->toArray());
     }
 
+    public function testScansHistogramsAndSortsMatchTheCpu(): void
+    {
+        mt_srand(53);
+        $specials = [0.0, -0.0, INF, -INF, NAN, -NAN, 1e-310, -1e-310];
+        // 70001 elements scan in three levels of 2,048-element tiles.
+        foreach ([0, 1, 7, 2049, 70001] as $length) {
+            $floats = array_map(static fn (int $k): float => $k % 40 === 0 ? $specials[$k % 8] : (mt_rand() / mt_getrandmax() - 0.5) * 100, range(1, $length));
+            $floats = array_slice($floats, 0, $length);
+            foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+                $gpu = $this->runtime($precision);
+                $cpu = new Runtime(new CpuBackend($precision));
+                foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
+                    $expected = $cpu->scan($operation, $cpu->upload($floats))->toArray();
+                    $actual = $gpu->scan($operation, $gpu->upload($floats))->toArray();
+                    self::assertCount(count($expected), $actual);
+                    foreach ($expected as $k => $value) {
+                        // NaN payloads differ between PHP and CUDA arithmetic.
+                        self::assertTrue($value === $actual[$k] || (is_nan($value) && is_nan($actual[$k])), "$length $precision->name $operation->name at $k");
+                    }
+                }
+                foreach (FloatType::cases() as $type) {
+                    self::assertSame($cpu->sort($cpu->upload($floats, $type))->toBinary(), $gpu->sort($gpu->upload($floats, $type))->toBinary(), "$length $type->name");
+                }
+            }
+            $gpu = $this->runtime();
+            $cpu = new Runtime(new CpuBackend());
+            foreach (IntegerType::cases() as $type) {
+                $values = [];
+                for ($k = 0; $k < $length; ++$k) {
+                    $values[] = $type->wrap(mt_rand(PHP_INT_MIN, PHP_INT_MAX));
+                }
+                foreach (Reduction::cases() as $operation) {
+                    $expected = $cpu->scan($operation, $cpu->upload($values, $type));
+                    $actual = $gpu->scan($operation, $gpu->upload($values, $type));
+                    self::assertSame($expected->type, $actual->type);
+                    self::assertSame($expected->toArray(), $actual->toArray(), "$length $type->name $operation->name");
+                }
+                self::assertSame($cpu->sort($cpu->upload($values, $type))->toBinary(), $gpu->sort($gpu->upload($values, $type))->toBinary(), "$length $type->name");
+                $bins = array_map(static fn (int $v): int => $v & 0xFF, $values);
+                foreach ([256, 20000] as $count) {
+                    // 20000 bins exceed shared memory and count in global memory.
+                    self::assertSame(
+                        $cpu->histogram($cpu->upload($bins, $type), $count)->toArray(),
+                        $gpu->histogram($gpu->upload($bins, $type), $count)->toArray(),
+                        "$length $type->name $count",
+                    );
+                }
+            }
+        }
+        $gpu = $this->runtime();
+        foreach ([
+            [static fn () => $gpu->histogram($gpu->upload([1, 5], IntegerType::UInt8), 5), 'Histogram value outside the bins in CUDA kernel'],
+            [static fn () => $gpu->histogram($gpu->upload([-1], IntegerType::Int64), 5), 'Histogram value outside the bins in CUDA kernel'],
+            [static fn () => $gpu->histogram($gpu->upload([1.0]), 5), 'Histograms count integer buffers'],
+            [static fn () => $gpu->scan(Reduction::Sum, $gpu->upload([1.0], FloatType::Float32)), 'Reduction requires Float64 or integer buffers'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+    }
+
     public function testRangeTypedKernelsMatchTheWrappingFunctions(): void
     {
         mt_srand(13);

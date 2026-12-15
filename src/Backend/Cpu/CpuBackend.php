@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Backend\Cpu;
 
 use Photon\Backend\Contracts\Backend;
+use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -21,7 +22,7 @@ use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Reduction;
 
-final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
+final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, BlockBackend
 {
     /** @var Resources<string, \Closure(float|int|list<float|int>...): (float|int|bool)> */
     private readonly Resources $resources;
@@ -175,6 +176,154 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
             default => throw new \LogicException('Unreachable'),
         };
         return $this->upload([$result], $input->type);
+    }
+
+    public function scan(Reduction $operation, Buffer $input): Buffer
+    {
+        $data = (string) $this->resources->data($input);
+        Resources::reducible($input->type, $this->type, $operation);
+        $output = Resources::reduced($input->type);
+        $values = $input->type->decode($data);
+        if ($values === []) {
+            return $this->allocate(0, $output);
+        }
+        if ($input->type instanceof IntegerType) {
+            /** @var list<int> $values */
+            $result = [];
+            $running = null;
+            foreach ($values as $value) {
+                $running = $running === null ? $value : self::integers($operation, [$running, $value], $input->type === IntegerType::UInt64);
+                $result[] = $running;
+            }
+            return $this->upload($result, $output);
+        }
+        /** @var list<float> $values */
+        $single = $input->type === FloatType::Float32;
+        if ($operation === Reduction::Sum) {
+            return $this->upload(self::scanSum($values, $single), $output);
+        }
+        // Min and Max do not depend on the combination order.
+        $result = [];
+        $running = null;
+        foreach ($values as $value) {
+            $running = $running === null ? $value : self::extremum([$running, $value], $operation === Reduction::Max);
+            $result[] = $running;
+        }
+        return $this->upload($result, $output);
+    }
+
+    /**
+     * Add in the order of the CUDA scan: tiles of 2,048 values, eight
+     * contiguous values per lane added in order, a Hillis-Steele scan of
+     * the lane totals, then the inclusive totals of earlier tiles, scanned
+     * the same way, added to each later tile.
+     *
+     * @param list<float> $values
+     * @return list<float>
+     */
+    private static function scanSum(array $values, bool $single): array
+    {
+        $add = $single
+            ? static fn (float $a, float $b): float => Interpreter::single($a + $b)
+            : static fn (float $a, float $b): float => $a + $b;
+        $count = count($values);
+        $out = [];
+        $totals = [];
+        for ($tile = 0; $tile * 2048 < $count; ++$tile) {
+            $lanes = [];
+            $running = [];
+            for ($lane = 0; $lane < 256; ++$lane) {
+                $base = $tile * 2048 + $lane * 8;
+                if ($base >= $count) {
+                    break;
+                }
+                $a = $values[$base];
+                $running[$lane] = [$a];
+                for ($k = $base + 1; $k < $base + 8 && $k < $count; ++$k) {
+                    $a = $add($a, $values[$k]);
+                    $running[$lane][] = $a;
+                }
+                $lanes[$lane] = $a;
+            }
+            for ($step = 1; $step < 256; $step <<= 1) {
+                $next = $lanes;
+                foreach ($lanes as $lane => $value) {
+                    if ($lane >= $step) {
+                        $next[$lane] = $add($lanes[$lane - $step], $value);
+                    }
+                }
+                $lanes = $next;
+            }
+            foreach ($running as $lane => $sums) {
+                foreach ($sums as $j => $sum) {
+                    $out[$tile * 2048 + $lane * 8 + $j] = $lane > 0 ? $add($lanes[$lane - 1], $sum) : $sum;
+                }
+            }
+            $totals[] = $lanes[count($lanes) - 1];
+        }
+        if (count($totals) > 1) {
+            $before = self::scanSum($totals, $single);
+            for ($k = 2048; $k < $count; ++$k) {
+                $out[$k] = $add($before[intdiv($k, 2048) - 1], $out[$k]);
+            }
+        }
+        ksort($out);
+        return array_values($out);
+    }
+
+    public function histogram(Buffer $values, int $bins): Buffer
+    {
+        $data = (string) $this->resources->data($values);
+        Resources::histogram($values, $bins);
+        $counts = array_fill(0, $bins, 0);
+        foreach ($values->type->decode($data) as $value) {
+            if (!is_int($value) || $value < 0 || $value >= $bins) {
+                throw new KernelExecutionException('Histogram value outside the bins');
+            }
+            ++$counts[$value];
+        }
+        return $this->upload(array_values($counts), IntegerType::Int64);
+    }
+
+    /**
+     * Sort by the keys of the CUDA radix sort, so floats keep their exact
+     * bits and order -NaN < -INF < -0.0 < +0.0 < INF < NaN. Equal keys have
+     * equal bits, so the order among them is not observable.
+     */
+    public function sort(Buffer $values): Buffer
+    {
+        $type = $values->type;
+        $data = (string) $this->resources->data($values);
+        [$format, $flip] = match ($type) {
+            FloatType::Float32 => ['l', 0x7FFFFFFF],
+            FloatType::Float64 => ['q', PHP_INT_MAX],
+            IntegerType::UInt64 => [null, PHP_INT_MIN],
+            default => [null, 0],
+        };
+        if ($format === null) {
+            $keys = $type->decode($data);
+            if ($flip !== 0) {
+                // UInt64 orders unsigned: flip the sign bit, sort, flip back.
+                $keys = array_map(static fn (int|float $v): int => (int) $v ^ $flip, $keys);
+                sort($keys);
+                return $this->upload(array_map(static fn (int $k): int => $k ^ $flip, $keys), $type);
+            }
+            sort($keys);
+            return $this->upload($keys, $type);
+        }
+        $width = $type->width();
+        $keys = [];
+        foreach (str_split($data, $width) as $bits) {
+            /** @var array{1: int} $word */
+            $word = unpack($format, $bits);
+            $keys[] = $word[1] >= 0 ? $word[1] : $word[1] ^ $flip;
+        }
+        sort($keys);
+        $bytes = '';
+        foreach ($keys as $key) {
+            $bytes .= pack($format, $key >= 0 ? $key : $key ^ $flip);
+        }
+        return $this->uploadBinary($bytes, $type);
     }
 
     /**
