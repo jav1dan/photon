@@ -1,0 +1,49 @@
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_1e420acada3c9e 171-172
+src/Backend/Contracts/MultiwordBackend.php
+  s_b78d39dcf8f6bf::t_23a2f95eb71d77 1-19
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_045a819511730e 9-10,27,276-315
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_720582348b1949 9,27,260-282
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_bcc4553de819a2 18,174,209-210,217-221,371-387
+src/Cache/KernelKey.php
+  s_b78d39dcf8f6bf::t_367d133d2f3dcc 10,35-36,45
+src/Codegen/Cuda/Builtin.php
+  s_b78d39dcf8f6bf::t_2bee920364c8d7 14
+src/Codegen/Cuda/MultiwordGenerator.php
+  s_b78d39dcf8f6bf::t_250d1ba2306481 1-227
+src/Math/Multiword.php
+  s_b78d39dcf8f6bf::t_5f369bff645343 1-350
+src/Runtime/BigIntegers.php
+  s_b78d39dcf8f6bf::t_281079b1197740 1-153
+src/Runtime/Modulus.php
+  s_b78d39dcf8f6bf::t_c1d464092da197 1-30
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_0a2b8db4f61564 13,123-131
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_c0be844db7fba8 799-854
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_8a387dc5c5a2b7 491-530
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_3261ea9192759e 131-151
+tests/Unit/MultiwordTest.php
+  s_b78d39dcf8f6bf::t_941c104fe99ec3 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "37448854be445a1254f8261140697b5c6c07dbaa",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
