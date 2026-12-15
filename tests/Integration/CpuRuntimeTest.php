@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
+require_once __DIR__ . '/../Fixtures/tables.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -406,5 +407,40 @@ final class CpuRuntimeTest extends TestCase
         $buffer->release();
         $this->expectException(BufferException::class);
         $buffer->toBinary();
+    }
+
+    public function testTablesReadWholeBuffers(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $sbox = array_map(static fn (int $k): int => ($k * 7 + 3) & 0xFF, range(0, 255));
+        $table = $runtime->upload($sbox, IntegerType::UInt8);
+        $bytes = $runtime->upload([0, 1, 255], IntegerType::UInt8);
+        $out = $runtime->map('Tables\\substitute', $bytes, $table);
+        self::assertSame(IntegerType::UInt8, $out->type);
+        self::assertSame([3, 10, 252], $out->toArray());
+        $samples = $runtime->upload([0.0, 10.0, 30.0], FloatType::Float64);
+        self::assertSame([2.5, 15.0], $runtime->map('Tables\\curve', $runtime->upload([0, 1], IntegerType::UInt8), 0.25, $samples)->toArray());
+        $set = $runtime->upload(array_map(static fn (int $k): int => $k % 3 === 0 ? 1 : 0, range(0, 255)), IntegerType::UInt8);
+        self::assertSame([3, 6, 259], $runtime->filter('Tables\\member', $runtime->upload([1, 3, 4, 6, 258, 259], IntegerType::Int64), $set)->toArray());
+        self::assertSame([3.0], $runtime->mapReduce(Reduction::Sum, 'Tables\\member', $runtime->upload([1, 3, 4, 6, 258, 259], IntegerType::Int64), $set)->toArray());
+        $words = $runtime->upload([0xFFFF, 0xF0F0F0F0], IntegerType::UInt32);
+        self::assertSame([0x12345678 ^ 0xFFFF, 0x12345678 ^ 0xF0F0F0F0], $runtime->map('Tables\\keyed', $runtime->upload([0, 1], IntegerType::Int64), $words, 0x12345678)->toArray());
+        foreach ([
+            [static fn () => $runtime->map('Tables\\substitute', $bytes, $runtime->upload([1.0, 2.0])), 'Argument 2 requires a UInt8 table buffer'],
+            [static fn () => $runtime->map('Tables\\substitute', $bytes, 1), 'Argument 2 requires a UInt8 table buffer'],
+            [static fn () => $runtime->map('Tables\\substitute', $bytes, $runtime->upload([1, 2], IntegerType::UInt8)), 'Table index outside the table: Undefined array key 255'],
+            [static fn () => $runtime->map('Tables\\gather', $runtime->upload([-1], IntegerType::Int64), $runtime->upload([1.0], FloatType::Float32)), 'Undefined array key -1'],
+            [static fn () => $runtime->map('Tables\\keyed', $runtime->upload([0], IntegerType::Int64), $words, $runtime->upload([1, 2], IntegerType::Int64)), 'Input lengths differ'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+        // Tables do not count as element buffers: a map needs one.
+        $this->expectExceptionMessage('At least one input buffer is required');
+        $runtime->map('Tables\\gather', 1, $runtime->upload([1.0], FloatType::Float32));
     }
 }

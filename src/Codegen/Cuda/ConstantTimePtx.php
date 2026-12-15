@@ -18,8 +18,8 @@ namespace Photon\Codegen\Cuda;
 final class ConstantTimePtx
 {
     /**
-     * @param list<bool> $secret Whether each kernel input is secret, in parameter order.
-     * @param string $layout The argument layout: 'b' for buffers, 's' for broadcast scalars, '' for all buffers.
+     * @param list<bool> $secret Whether each kernel input slot is secret, in slot order.
+     * @param string $layout The argument layout: 'b' for buffers, 's' for broadcast scalars, 't' for tables, '' for all buffers.
      * @return list<string> One message per violation, with its PTX line.
      */
     public static function violations(string $ptx, array $secret, string $layout = ''): array
@@ -30,7 +30,7 @@ final class ConstantTimePtx
         /** @var array<string, array<int, true>> $pointers Registers derived from input buffer addresses. */
         $pointers = [];
         $secretBuffer = static fn (int $k): bool
-            => ($secret[$k] ?? false) && ($layout[$k] ?? 'b') === 'b';
+            => ($secret[$k] ?? false) && in_array($layout[$k] ?? 'b', ['b', 't'], true);
         do {
             $changed = false;
             foreach ($instructions as [, $guard, $opcode, $operands]) {
@@ -45,7 +45,7 @@ final class ConstantTimePtx
                 if ($kind === 'ld' && str_starts_with($opcode, 'ld.param')) {
                     if (preg_match('/_param_(\d+)\]/', $operands[1] ?? '', $match) === 1) {
                         $k = (int) $match[1];
-                        if (($layout[$k] ?? 'b') === 'b' && $k < count($secret)) {
+                        if (in_array($layout[$k] ?? 'b', ['b', 't'], true) && $k < count($secret)) {
                             $origin[$k] = true;
                         } else {
                             $secretValue = $secret[$k] ?? false;

@@ -236,6 +236,35 @@ the result keeps the value type. Both run on CUDA and on the CPU backend. On CUD
 writes no mask. The result length is known only after the GPU counts the
 kept elements. See [compaction](docs/010-filter.md).
 
+### Lookup tables
+
+An `array` parameter with `#[Table]` is a read-only lookup table: every
+index reads the whole buffer passed for it, so the table may have any
+length. The attribute names the element type of that buffer. The index is
+an int, and an index outside the table stops the kernel, where PHP would
+warn about an undefined array key.
+
+```php
+use Photon\Attributes\{Kernel, Output, Table, UInt8};
+use Photon\Memory\IntegerType;
+
+#[Kernel, Output(IntegerType::UInt8)]
+function substitute(#[UInt8] int $x, #[Table(IntegerType::UInt8)] array $sbox): int
+{
+    return $sbox[$x];
+}
+
+$sbox = $runtime->upload($permutation, IntegerType::UInt8);
+$out = $runtime->map('substitute', $runtime->upload($bytes, IntegerType::UInt8), $sbox);
+```
+
+Int tables read ints within the range of their element type, which the
+overflow analysis uses, and float tables read floats at the kernel
+precision. Tables work in maps, filters and fused map-reduce, on CUDA and
+the CPU backend. Constant-time kernels reject secret indexes, because the
+address of a read reaches the cache; a secret table read at public indexes
+is allowed.
+
 ### Integer buffers
 
 Use a dedicated CUDA backend to store and transfer integers.

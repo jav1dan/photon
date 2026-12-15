@@ -42,9 +42,10 @@ function calls. The frontend rejects, with diagnostics PHT5001 to PHT5003:
 Use `Photon\ct\select($condition, $a, $b)` instead of a branch. Comparisons,
 bitwise operators, rotations by any amount, the wrapping `u8`, `u32` and
 `u64` functions, and float `+`, `-` and `*` are allowed on secrets. Loops
-are always allowed: their bounds are literals. Kernels cannot index
-memory, because each thread reads only its own element, so addresses never
-depend on data.
+are always allowed: their bounds are literals. Each thread reads its own
+buffer elements, and a `#[Table]` read must use a public index (PHT5004),
+so addresses never depend on secrets. A secret table read at public
+indexes yields secret values.
 
 ## PTX check
 

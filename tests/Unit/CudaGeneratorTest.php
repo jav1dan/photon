@@ -17,6 +17,7 @@ use PHPUnit\Framework\TestCase;
 require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
+require_once __DIR__ . '/../Fixtures/tables.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -99,6 +100,32 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringContainsString('unsigned char* out,', $narrow);
         $this->expectExceptionMessage('Int results require an integer output');
         $generator->generate($bucket, FloatType::Float64, '', [], FloatType::Float64);
+    }
+
+    public function testTablesTakeAnAddressAndALengthSlot(): void
+    {
+        $kernel = (new Compiler())->compile('Tables\\chain');
+        self::assertSame('btsts', Generator::layout($kernel));
+        $source = (new Generator())->generate($kernel);
+        self::assertStringContainsString('void photon_map_btsts(', $source);
+        self::assertStringContainsString('const unsigned char* input1,', $source);
+        self::assertStringContainsString('unsigned long long input2,', $source);
+        self::assertStringContainsString('const int* input3,', $source);
+        self::assertStringContainsString('photon_table_int32(input3, input4, (photon_table_uint8(input1, input2, (v0 & 255LL), status) + 1LL), status)', $source);
+        self::assertStringContainsString('if (k < 0 || (unsigned long long)k >= length) {', $source);
+        self::assertStringContainsString('atomicExch(status, 6);', $source);
+        $float = (new Generator())->generate((new Compiler())->compile('Tables\\curve'), FloatType::Float32, 'bsts', [IntegerType::UInt8, null, FloatType::Float64]);
+        self::assertStringContainsString('void photon_map_f32_bsts(', $float);
+        self::assertStringContainsString('static __device__ __forceinline__ float photon_table_float64(const double* table', $float);
+        self::assertSame('', Generator::layout((new Compiler())->compile('Second\\add')));
+        try {
+            (new Generator())->generate($kernel, layout: 'bsbsb');
+            self::fail('Expected a layout error');
+        } catch (\InvalidArgumentException $error) {
+            self::assertSame('Invalid CUDA argument layout', $error->getMessage());
+        }
+        $this->expectExceptionMessage('Table $first requires a UInt8 buffer');
+        (new Generator())->generate($kernel, types: [IntegerType::Int64, IntegerType::UInt32, IntegerType::Int32]);
     }
 
     public function testIntegerReductionsAndCompaction(): void

@@ -25,6 +25,7 @@ final readonly class ExpressionEmitter
             $expr instanceof IR\LogicalOperation, $expr instanceof IR\Comparison, $expr instanceof IR\BinaryOperation
                 => $this->binary($expr),
             $expr instanceof IR\FunctionCall => $this->call($expr),
+            $expr instanceof IR\Index => $this->symbols->table($expr, $this->emit($expr->index)),
             default => throw new \LogicException('Unknown expression ' . $expr::class),
         };
     }

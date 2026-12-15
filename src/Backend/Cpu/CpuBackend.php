@@ -15,6 +15,7 @@ use Photon\Memory\Buffer;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Backend\IntegerArgument;
+use Photon\Backend\TableArgument;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
@@ -22,7 +23,7 @@ use Photon\Runtime\Reduction;
 
 final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
 {
-    /** @var Resources<string, \Closure(float|int...): (float|int|bool)> */
+    /** @var Resources<string, \Closure(float|int|list<float|int>...): (float|int|bool)> */
     private readonly Resources $resources;
 
     private readonly FloatType|IntegerType $type;
@@ -81,7 +82,7 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         if (!is_callable($function)) {
             throw new KernelExecutionException("Unavailable function $function");
         }
-        /** @var \Closure(float|int...): (float|int|bool) $call */
+        /** @var \Closure(float|int|list<float|int>...): (float|int|bool) $call */
         $call = $this->type === FloatType::Float32
             ? (new Interpreter($kernel->ir))(...)
             : \Closure::fromCallable($function);
@@ -89,7 +90,8 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
         if (array_filter($ranges) !== []) {
             $inner = $call;
             // CUDA checks declared ranges before the kernel body runs.
-            $call = static function (float|int ...$arguments) use ($inner, $ranges): float|int|bool {
+            $call = static function (float|int|array ...$arguments) use ($inner, $ranges): float|int|bool {
+                /** @var list<float|int|list<float|int>> $arguments */
                 foreach ($arguments as $index => $value) {
                     $range = $ranges[$index] ?? null;
                     if ($range !== null && ($value < $range[0] || $value > $range[1])) {
@@ -111,32 +113,42 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
      * Integer stores keep the low bits of the result, as CUDA conversions do,
      * and bool results store 1 or 0.
      *
-     * @param \Closure(float|int...): (float|int|bool) $call
-     * @param list<string|float|IntegerArgument> $columns
+     * @param \Closure(float|int|list<float|int>...): (float|int|bool) $call
+     * @param list<string|float|IntegerArgument|TableArgument> $columns
      * @param list<FloatType|IntegerType|null> $types
      */
     private function run(\Closure $call, array $columns, int $length, array $types, FloatType|IntegerType $output): Buffer
     {
         $arguments = [];
+        $columnar = [];
         foreach ($columns as $index => $column) {
+            $type = $types[$index] ?? null;
             $arguments[] = match (true) {
-                is_string($column) => ($types[$index] ?? throw new \LogicException('Missing buffer type'))->decode($column),
+                is_string($column) => ($type ?? throw new \LogicException('Missing buffer type'))->decode($column),
+                $column instanceof TableArgument => ($type ?? throw new \LogicException('Missing table type'))->decode((string) $column->data),
                 $column instanceof IntegerArgument => $column->value,
                 default => $column,
             };
+            $columnar[] = is_string($column);
         }
         $result = [];
+        // PHP warns about an undefined array key and reads null; CUDA stops.
+        set_error_handler(static function (int $level, string $message): never {
+            throw new KernelExecutionException("Table index outside the table: $message");
+        }, E_WARNING);
         try {
             for ($i = 0; $i < $length; ++$i) {
                 $args = [];
-                foreach ($arguments as $argument) {
-                    $args[] = is_array($argument) ? $argument[$i] : $argument;
+                foreach ($arguments as $index => $argument) {
+                    $args[] = $columnar[$index] && is_array($argument) ? $argument[$i] : $argument;
                 }
                 $value = $call(...$args);
                 $result[] = $output instanceof IntegerType ? $output->wrap((int) $value) : (float) $value;
             }
         } catch (\ArithmeticError | \ValueError $error) {
             throw new KernelExecutionException($error->getMessage(), 0, $error);
+        } finally {
+            restore_error_handler();
         }
         return $this->uploadBinary($output->encode($result), $output);
     }

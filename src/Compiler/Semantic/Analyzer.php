@@ -17,6 +17,7 @@ use Photon\Attributes\Int32;
 use Photon\Attributes\NotSecret;
 use Photon\Attributes\Range;
 use Photon\Attributes\Secret;
+use Photon\Attributes\Table;
 use Photon\Attributes\UInt16;
 use Photon\Attributes\UInt32;
 use Photon\Attributes\UInt8;
@@ -35,8 +36,8 @@ final class Analyzer
         Int32::class => [-0x80000000, 0x7FFFFFFF],
     ];
 
-    /** Read #[Output(FloatType::X)] or #[Output(IntegerType::X)], positional or named type. */
-    private static function outputType(KernelSource $source, \PhpParser\Node\Attribute $attribute): FloatType|IntegerType
+    /** Read #[Output(FloatType::X)] or #[Table(IntegerType::X)], positional or named type. */
+    private static function elementType(KernelSource $source, \PhpParser\Node\Attribute $attribute, string $name): FloatType|IntegerType
     {
         $argument = $attribute->args[0] ?? null;
         $value = $argument?->value;
@@ -64,7 +65,7 @@ final class Analyzer
             'PHT1002',
             $source->file,
             $attribute->getStartLine(),
-            'Expected #[Output] with a FloatType or IntegerType case',
+            "Expected #[$name] with a FloatType or IntegerType case",
         );
     }
 
@@ -84,7 +85,7 @@ final class Analyzer
                 } elseif (strcasecmp($name, ConstantTime::class) === 0 && $attribute->args === [] && !$constant) {
                     $constant = true;
                 } elseif (strcasecmp($name, Output::class) === 0 && $output === null) {
-                    $output = self::outputType($source, $attribute);
+                    $output = self::elementType($source, $attribute, 'Output');
                 } else {
                     $kernel = 2;
                 }
@@ -107,7 +108,7 @@ final class Analyzer
             }
             $name = $param->var->name;
             $names[$name] = true;
-            [$secrecy, $range] = $this->parameterAttributes($source, $param);
+            [$secrecy, $range, $table] = $this->parameterAttributes($source, $param);
             if ($secrecy === Secret::class) {
                 $secret[] = $name;
             } elseif ($secrecy === NotSecret::class) {
@@ -115,6 +116,9 @@ final class Analyzer
             }
             if ($range !== null) {
                 $param->setAttribute('photon.range', $range);
+            }
+            if ($table !== null) {
+                $param->setAttribute('photon.table', $table);
             }
         }
         if ($constant || $secret !== []) {
@@ -136,18 +140,19 @@ final class Analyzer
     }
 
     /**
-     * @return array{?string, ?array{int, int}} The secrecy attribute class and the declared range.
+     * @return array{?string, ?array{int, int}, FloatType|IntegerType|null} The secrecy attribute class, the declared range and the table element type.
      */
     private function parameterAttributes(KernelSource $source, \PhpParser\Node\Param $param): array
     {
         $secrecy = null;
         $range = null;
+        $table = null;
         $line = $param->getStartLine();
         foreach ($param->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
                 $name = ltrim((string) $attribute->name, '\\');
                 $class = null;
-                foreach ([Secret::class, NotSecret::class, Range::class, ...array_keys(self::RANGES)] as $candidate) {
+                foreach ([Secret::class, NotSecret::class, Table::class, Range::class, ...array_keys(self::RANGES)] as $candidate) {
                     if (strcasecmp($name, $candidate) === 0) {
                         $class = $candidate;
                     }
@@ -157,7 +162,9 @@ final class Analyzer
                         throw new SemanticException('PHT1003', $source->file, $line, 'Expected one #[Secret] or #[NotSecret] without arguments');
                     }
                     $secrecy = $class;
-                } elseif ($class !== null && $range === null) {
+                } elseif ($class === Table::class && $table === null) {
+                    $table = self::elementType($source, $attribute, 'Table');
+                } elseif ($class !== null && $class !== Table::class && $range === null) {
                     $range = $class === Range::class ? $this->rangeArguments($source, $attribute) : self::RANGES[$class];
                     if ($class !== Range::class && $attribute->args !== []) {
                         throw new SemanticException('PHT1003', $source->file, $line, 'Expected a range attribute without arguments');
@@ -167,7 +174,10 @@ final class Analyzer
                 }
             }
         }
-        return [$secrecy, $range];
+        if ($range !== null && $table !== null) {
+            throw new SemanticException('PHT1003', $source->file, $line, 'A #[Table] parameter takes no range attribute');
+        }
+        return [$secrecy, $range, $table];
     }
 
     /** @return array{int, int} */

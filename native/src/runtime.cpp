@@ -166,11 +166,16 @@ int photon_reduce(photon_context *token, photon_id module, photon_id input,
 
 namespace {
 // Builtin compaction has an empty layout. Fused filters use the same
-// argument layout rules as maps, with photon_filter entry names.
+// argument layout rules as maps, with photon_filter entry names. A table
+// slot 't' passes a buffer address and the next slot its length.
 void check_layout(const std::string &kinds) {
+  bool tables = true;
+  for (size_t i = 0; i < kinds.size(); ++i)
+    if (kinds[i] == 't' && (i + 1 == kinds.size() || kinds[i + 1] != 's'))
+      tables = false;
   require(kinds.empty() ||
-              (kinds.size() <= max_inputs &&
-               kinds.find_first_not_of("bs") == std::string::npos &&
+              (kinds.size() <= max_inputs && tables &&
+               kinds.find_first_not_of("bst") == std::string::npos &&
                kinds.find('b') != std::string::npos &&
                kinds.find('s') != std::string::npos),
           "Invalid argument layout");

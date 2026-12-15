@@ -15,6 +15,7 @@ final class CompiledKernel
      * @internal
      * @param \Closure(self): void $free
      * @param list<ScalarType> $parameters
+     * @param list<FloatType|IntegerType|null> $tables
      */
     public function __construct(
         public readonly int $arity,
@@ -27,6 +28,8 @@ final class CompiledKernel
         public readonly ScalarType $result = ScalarType::Float64,
         /** @internal Declared output type of maps, or null for the default. */
         public readonly FloatType|IntegerType|null $output = null,
+        /** @internal Element types of #[Table] parameters, null for others. */
+        public readonly array $tables = [],
     ) {
     }
 

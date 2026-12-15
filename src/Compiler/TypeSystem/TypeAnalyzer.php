@@ -16,12 +16,27 @@ final class TypeAnalyzer
     public function check(KernelSource $source): void
     {
         $function = $source->function;
-        $expressions = new ExpressionAnalyzer($source->file);
+        $tables = [];
+        foreach ($function->params as $param) {
+            $table = $param->getAttribute('photon.table');
+            if (!$table instanceof FloatType && !$table instanceof IntegerType) {
+                continue;
+            }
+            if (!$param->type instanceof Identifier || strtolower($param->type->name) !== 'array'
+                || !$param->var instanceof Variable || !is_string($param->var->name)) {
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'A #[Table] parameter must be declared as array');
+            }
+            $tables[$param->var->name] = $table;
+        }
+        $expressions = new ExpressionAnalyzer($source->file, $tables);
         $scope = [];
         foreach ($function->params as $param) {
+            if ($param->var instanceof Variable && is_string($param->var->name) && isset($tables[$param->var->name])) {
+                continue;
+            }
             $type = self::parameterType($param->type);
             if ($type === null || !$param->var instanceof Variable) {
-                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float or int parameter');
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float or int parameter, or an array with #[Table]');
             }
             if ($type !== ScalarType::Int64 && $param->getAttribute('photon.range') !== null) {
                 throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Range attributes require an int parameter');

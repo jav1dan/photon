@@ -34,6 +34,7 @@ final class Generator
         FloatType|IntegerType|null $output = null,
     ): string {
         $output ??= Resources::mapOutput($kernel, $type);
+        $layout = $layout === '' ? self::layout($kernel) : $layout;
         if (($output instanceof IntegerType) !== ($kernel->returnType === ScalarType::Int64) && $kernel->returnType !== ScalarType::Boolean) {
             throw new CompilationException(
                 'PHT4002',
@@ -89,6 +90,7 @@ final class Generator
                 'Filter requires a kernel that returns bool',
             );
         }
+        $layout = $layout === '' ? self::layout($kernel) : $layout;
         if (($layout[0] ?? 'b') !== 'b') {
             throw new \InvalidArgumentException('The first filter input must be a buffer');
         }
@@ -139,6 +141,7 @@ final class Generator
         string $layout = '',
         array $types = [],
     ): string {
+        $layout = $layout === '' ? self::layout($kernel) : $layout;
         $output = Resources::mapOutput($kernel, $type);
         $precision = $type === FloatType::Float32 ? FloatType::Float32 : FloatType::Float64;
         if ($output instanceof FloatType && $output !== $precision) {
@@ -212,7 +215,15 @@ final class Generator
             throw new \InvalidArgumentException('Expected one element type per parameter');
         }
         foreach ($kernel->parameters as $index => $parameter) {
-            $element = $types[$index] ?? Resources::preferred($parameter->type, $type);
+            $element = $types[$index] ?? $parameter->table ?? Resources::preferred($parameter->type, $type);
+            if ($parameter->table !== null && $element !== $parameter->table) {
+                throw new CompilationException(
+                    'PHT4002',
+                    $kernel->position->file,
+                    $kernel->position->line,
+                    "Table \$$parameter->name requires a {$parameter->table->name} buffer",
+                );
+            }
             if (($parameter->type === ScalarType::Int64) !== $element instanceof IntegerType) {
                 throw new CompilationException(
                     'PHT4002',
@@ -224,18 +235,24 @@ final class Generator
                 );
             }
         }
-        if (!$kernel->parameters || count($kernel->parameters) > $limit) {
+        // A table takes two slots: its address and its length.
+        $slots = count($kernel->parameters) + count(array_filter($kernel->parameters, static fn ($parameter): bool => $parameter->table !== null));
+        if (!$kernel->parameters || $slots > $limit) {
             throw new CompilationException(
                 'PHT4002',
                 $kernel->position->file,
                 $kernel->position->line,
-                "CUDA requires between 1 and $limit input buffers",
+                "CUDA requires between 1 and $limit input slots, and a table takes two",
             );
         }
         if ($layout !== '') {
+            $expected = '';
+            foreach ($kernel->parameters as $index => $parameter) {
+                $expected .= $parameter->table !== null ? 'ts' : ($layout[strlen($expected)] ?? '-');
+            }
             if (
-                strlen($layout) !== count($kernel->parameters)
-                || strspn($layout, 'bs') !== strlen($layout)
+                $layout !== $expected
+                || strspn($layout, 'bst') !== strlen($layout)
                 || !str_contains($layout, 'b') || !str_contains($layout, 's')
             ) {
                 throw new \InvalidArgumentException('Invalid CUDA argument layout');
@@ -245,11 +262,14 @@ final class Generator
         $scalar = $symbols->scalar;
         $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
         $inputs = [];
-        foreach ($kernel->parameters as $parameter) {
+        foreach ($kernel->parameters as $position => $parameter) {
             $index = count($inputs);
             $broadcast = ($layout[$index] ?? 'b') === 's';
-            $element = $types[$index] ?? Resources::preferred($parameter->type, $type);
+            $element = $types[$position] ?? $parameter->table ?? Resources::preferred($parameter->type, $type);
             $inputs[] = $broadcast ? "unsigned long long input$index" : 'const ' . Symbols::element($element) . "* input$index";
+            if ($parameter->table !== null) {
+                $inputs[] = 'unsigned long long input' . ($index + 1);
+            }
             $symbols->bind($parameter, $index, $broadcast, $element);
         }
         $body = (new StatementEmitter($symbols, $result))->block($kernel->body);
@@ -265,6 +285,19 @@ final class Generator
 
         CUDA;
         return [$inputs, $symbols->declarations(), $body, $helpers . $symbols->helpers()];
+    }
+
+    /**
+     * The argument layout when every non-table argument is a buffer: '' for
+     * kernels without tables, else 'b' per buffer and 'ts' per table.
+     */
+    public static function layout(KernelFunction $kernel): string
+    {
+        $layout = '';
+        foreach ($kernel->parameters as $parameter) {
+            $layout .= $parameter->table !== null ? 'ts' : 'b';
+        }
+        return str_contains($layout, 't') ? $layout : '';
     }
 
     private static function entry(string $base, string $layout): string

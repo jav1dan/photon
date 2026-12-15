@@ -16,9 +16,10 @@ use Photon\Exception\SemanticException;
  * Source checks for #[ConstantTime] kernels. Parameters are secret unless
  * listed as public, and every value computed from a secret is secret.
  * Branches, short-circuit operators, division, shift amounts, moduli and
- * float math functions must not depend on secrets. Kernels have no indexing:
- * every thread reads its own element, so memory addresses never depend on
- * data. The PTX check repeats the analysis on the generated code.
+ * float math functions must not depend on secrets. Every thread reads its
+ * own buffer elements, and table indexes must be public, so memory
+ * addresses never depend on secrets. The PTX check repeats the analysis on
+ * the generated code.
  */
 final class ConstantTimeChecker
 {
@@ -111,6 +112,9 @@ final class ConstantTimeChecker
         }
         if (($node instanceof Expr\AssignOp\ShiftLeft || $node instanceof Expr\AssignOp\ShiftRight) && $this->secret($node->expr)) {
             $fail('PHT5003', 'the shift amount depends on secret data');
+        }
+        if ($node instanceof Expr\ArrayDimFetch && $node->dim !== null && $this->secret($node->dim)) {
+            $fail('PHT5004', 'the table index depends on secret data, and the address reaches the cache');
         }
         if (!$node instanceof Expr\FuncCall) {
             return;

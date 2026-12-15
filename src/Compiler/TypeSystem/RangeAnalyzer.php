@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Compiler\TypeSystem;
 
+use Photon\Memory\IntegerType;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Expr\BinaryOp as Op;
 use PhpParser\Node\Scalar;
@@ -173,6 +174,13 @@ final class RangeAnalyzer
             $left = $this->range($expr->left);
             $right = $this->range($expr->right);
             return $int && $left !== null && $right !== null ? $this->binary($expr, $left, $right) : null;
+        }
+        if ($expr instanceof Expr\ArrayDimFetch) {
+            if ($expr->dim !== null) {
+                $this->range($expr->dim);
+            }
+            $element = $expr->getAttribute('photon.table');
+            return $int ? ($element instanceof IntegerType ? $element->range() : null) ?? self::TOP : null;
         }
         if ($expr instanceof Expr\FuncCall) {
             $arguments = [];

@@ -54,7 +54,9 @@ int photon_nvrtc_version(int *major, int *minor);
 /* Thread-local text, valid until the next target compilation. NULL on error. */
 const char *photon_compile_target(const char *source, int major, int minor);
 /* Argument layout uses b for buffer IDs and s for scalar bits in an
- * eight-byte slot (Float32 in the low word). Empty selects all buffers. */
+ * eight-byte slot (Float32 in the low word). Empty selects all buffers.
+ * t passes a table buffer whose length need not match, and must be
+ * followed by an s slot that carries its length. */
 int photon_module_load_layout(photon_context *ctx, const char *ptx,
                               const char *layout, photon_id *module);
 /* Reductions consume a nonempty buffer and return a new one-element buffer. */

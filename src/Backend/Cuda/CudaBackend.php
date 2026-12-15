@@ -12,6 +12,7 @@ use Photon\Runtime\Reduction;
 use Photon\Exception\BufferException;
 use Photon\Backend\Resources;
 use Photon\Backend\IntegerArgument;
+use Photon\Backend\TableArgument;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Memory\Buffer;
@@ -90,7 +91,8 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
     {
         $bridge = $this->bridge;
         $defaults = Resources::defaults($kernel->ir, $this->type);
-        $modules = ['map::' . self::signature($defaults) => $bridge->load($kernel, '', $defaults)];
+        $layout = Generator::layout($kernel->ir);
+        $modules = ["map:$layout:" . self::signature($defaults) => $bridge->load($kernel, $layout, $defaults)];
         // Other layouts, element types and the fused filter and map-reduce
         // modules load on first use. The mode is true for a filter and a
         // Reduction for map-reduce.
@@ -121,7 +123,7 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
 
     /**
      * @param \Closure(string, bool, list<FloatType|IntegerType|null>): int $resolve
-     * @param list<int|float|IntegerArgument> $handles
+     * @param list<int|float|IntegerArgument|TableArgument> $handles
      * @param list<FloatType|IntegerType|null> $types
      */
     private function run(
@@ -132,18 +134,33 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
         FloatType|IntegerType $output,
         ?float &$time = null,
     ): Buffer {
-        $module = $resolve(self::layout($handles), false, $types);
-        return $this->buffer($this->bridge->launch($module, $handles, $time), $length, $output);
+        [$layout, $slots] = self::slots($handles);
+        $module = $resolve($layout, false, $types);
+        return $this->buffer($this->bridge->launch($module, $slots, $time), $length, $output);
     }
 
-    /** @param list<int|float|IntegerArgument> $handles */
-    private static function layout(array $handles): string
+    /**
+     * The argument layout and one value per slot. A table passes its
+     * buffer and then its length.
+     *
+     * @param list<int|float|IntegerArgument|TableArgument> $handles
+     * @return array{string, list<int|float|IntegerArgument>}
+     */
+    private static function slots(array $handles): array
     {
         $layout = '';
+        $slots = [];
         foreach ($handles as $handle) {
+            if ($handle instanceof TableArgument) {
+                $layout .= 'ts';
+                $slots[] = (int) $handle->data;
+                $slots[] = new IntegerArgument($handle->length);
+                continue;
+            }
             $layout .= is_int($handle) ? 'b' : 's';
+            $slots[] = $handle;
         }
-        return str_contains($layout, 's') ? $layout : '';
+        return [str_contains($layout, 's') ? $layout : '', $slots];
     }
 
     public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer
@@ -154,7 +171,8 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
             $predicate,
             [$values, ...array_values($arguments)],
             function (\Closure $resolve, array $handles, int $length, array $types) use ($values): Buffer {
-                [$id, $length] = $this->bridge->filter($resolve(self::layout($handles), true, $types), $handles);
+                [$layout, $slots] = self::slots($handles);
+                [$id, $length] = $this->bridge->filter($resolve($layout, true, $types), $slots);
                 return $this->buffer($id, $length, $values->type);
             },
         );
@@ -204,7 +222,8 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
             $kernel,
             array_values($inputs),
             function (\Closure $resolve, array $handles, int $length, array $types) use ($operation, $output): Buffer {
-                return $this->buffer($this->bridge->mapReduce($resolve(self::layout($handles), $operation, $types), $handles), 1, $output);
+                [$layout, $slots] = self::slots($handles);
+                return $this->buffer($this->bridge->mapReduce($resolve($layout, $operation, $types), $slots), 1, $output);
             },
         );
         // Empty inputs skip the launch and return an empty buffer.

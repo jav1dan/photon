@@ -82,6 +82,7 @@ final class Resources
             array_map(static fn ($parameter): ScalarType => $parameter->type, $ir->parameters),
             $ir->returnType,
             $ir->output,
+            array_map(static fn ($parameter): FloatType|IntegerType|null => $parameter->table, $ir->parameters),
         );
         $this->kernels[$kernel] = $data;
         return $kernel;
@@ -164,7 +165,7 @@ final class Resources
     /** @return list<FloatType|IntegerType> */
     public static function defaults(KernelFunction $kernel, FloatType|IntegerType $backend): array
     {
-        return array_map(static fn ($parameter) => self::preferred($parameter->type, $backend), $kernel->parameters);
+        return array_map(static fn ($parameter) => $parameter->table ?? self::preferred($parameter->type, $backend), $kernel->parameters);
     }
 
     /** @return B */
@@ -197,9 +198,10 @@ final class Resources
     /**
      * Int parameters take integer buffers and int arguments. Float
      * parameters take floating-point buffers and float or int arguments.
+     * #[Table] parameters take a buffer of their element type and any length.
      *
      * @param array<Buffer|float|int> $inputs
-     * @param \Closure(K, list<B|float|IntegerArgument>, int, list<FloatType|IntegerType|null>, FloatType|IntegerType): Buffer $launch
+     * @param \Closure(K, list<B|float|IntegerArgument|TableArgument>, int, list<FloatType|IntegerType|null>, FloatType|IntegerType): Buffer $launch
      */
     public function execute(
         Backend $owner,
@@ -207,9 +209,14 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
-        [$kinds, $result, $declared] = $kernel instanceof KernelDefinition
-            ? [array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters), $kernel->ir->returnType, $kernel->ir->output]
-            : [$kernel->parameters, $kernel->result, $kernel->output];
+        [$kinds, $result, $declared, $tables] = $kernel instanceof KernelDefinition
+            ? [
+                array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters),
+                $kernel->ir->returnType,
+                $kernel->ir->output,
+                array_map(static fn ($parameter): FloatType|IntegerType|null => $parameter->table, $kernel->ir->parameters),
+            ]
+            : [$kernel->parameters, $kernel->result, $kernel->output, $kernel->tables];
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }
@@ -219,6 +226,16 @@ final class Resources
         foreach (array_values($inputs) as $index => $input) {
             $integer = ($kinds[$index] ?? null) === ScalarType::Int64;
             $argument = $index + 1;
+            $table = $tables[$index] ?? null;
+            if ($table !== null) {
+                // Every index reads the whole table, so its length is free.
+                if (!$input instanceof Buffer || $input->type !== $table) {
+                    throw new BufferException("Argument $argument requires a $table->name table buffer");
+                }
+                $data[] = new TableArgument($this->data($input), $input->count());
+                $types[] = $table;
+                continue;
+            }
             if (is_int($input) || is_float($input)) {
                 if ($integer) {
                     $data[] = is_int($input) ? new IntegerArgument($input)

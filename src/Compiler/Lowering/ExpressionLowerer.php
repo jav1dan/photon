@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Photon\Compiler\Lowering;
 
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Compiler\IR;
 use Photon\Compiler\Semantic\IntegerFunctions;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -59,6 +61,7 @@ final readonly class ExpressionLowerer
                 ),
             $expr instanceof Expr\BinaryOp => $this->binary($expr),
             $expr instanceof Expr\FuncCall => $this->call($expr),
+            $expr instanceof Expr\ArrayDimFetch => $this->index($expr),
             default => throw new \LogicException('Unexpected expression ' . $expr->getType()),
         };
     }
@@ -91,6 +94,16 @@ final readonly class ExpressionLowerer
             return new IR\BinaryOperation($at, $operator, $left, $right, ScalarType::Int64);
         }
         return new IR\BinaryOperation($at, $operator, $this->promote($left), $this->promote($right));
+    }
+
+    private function index(Expr\ArrayDimFetch $expr): IR\Index
+    {
+        $element = $expr->getAttribute('photon.table');
+        if (!$expr->var instanceof Expr\Variable || !is_string($expr->var->name) || $expr->dim === null
+            || (!$element instanceof FloatType && !$element instanceof IntegerType)) {
+            throw new \LogicException('Expected a validated table read');
+        }
+        return new IR\Index($this->position($expr), $this->type($expr), $expr->var->name, $this->lower($expr->dim), $element);
     }
 
     private function call(Expr\FuncCall $expr): IR\FunctionCall

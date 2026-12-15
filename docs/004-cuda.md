@@ -87,6 +87,9 @@ the matching entry point and checks arity. Rebuild libphoton before use.
 Each parameter retains an eight-byte slot. PHP packs scalar IEEE bits
 directly into the launch array, zero-padding the high word for Float32.
 The native launcher resolves only buffer slots to device pointers and
-passes scalar slots by value. The kernel reinterprets these bits at the
+passes scalar slots by value. ABI 3 adds the layout letter `t` for a
+lookup table: the slot resolves to a device pointer like `b`, but the
+buffer does not take part in the length check, and the next `s` slot
+carries its length. The kernel reinterprets these bits at the
 selected precision. This avoids a repeated host vector and a device
 allocation per scalar. The first buffer determines the grid size.

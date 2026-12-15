@@ -337,6 +337,43 @@ final class FrontendTest extends TestCase
         self::assertNull($this->analyze('return $x;')->function->getAttribute('photon.output'));
     }
 
+    /** @return iterable<string, array{string, string, string, string}> */
+    public static function tableErrors(): iterable
+    {
+        $t = '#[\\Photon\\Attributes\\Table(\\Photon\\Memory\\IntegerType::UInt8)]';
+        yield 'not an array' => ['return $t;', '', "(int \$k, $t int \$t): int", 'PHT2001'];
+        yield 'array without table' => ['return $k;', '', '(int $k, array $t): int', 'PHT2001'];
+        yield 'no element type' => ['return $k;', '', '(int $k, #[\\Photon\\Attributes\\Table] array $t): int', 'PHT1002'];
+        yield 'table with range' => ['return $k;', '', "(int \$k, $t #[\\Photon\\Attributes\\UInt8] array \$t): int", 'PHT1003'];
+        yield 'whole table' => ['return $t;', '', "(int \$k, $t array \$t): int", 'PHT1004'];
+        yield 'assigned table' => ['$t = 1; return $k;', '', "(int \$k, $t array \$t): int", 'PHT1004'];
+        yield 'written element' => ['$t[0] = 1; return $k;', '', "(int \$k, $t array \$t): int", 'PHT1004'];
+        yield 'float index' => ['return $t[$x];', '', "(float \$x, $t array \$t): int", 'PHT2003'];
+        yield 'missing index' => ['return $t[];', '', "(int \$k, $t array \$t): int", 'PHT1004'];
+        yield 'local array' => ['return $k[0];', '', '(int $k): int', 'PHT1004'];
+        yield 'int read as float' => ['return $t[$k];', '', "(int \$k, $t array \$t): float", 'PHT2003'];
+        yield 'unproven sum' => ['return $k + $t[0];', '', "(int \$k, #[\\Photon\\Attributes\\Table(\\Photon\\Memory\\IntegerType::Int64)] array \$t): int", 'PHT2004'];
+        yield 'secret index' => ['return $t[$k];', '#[\\Photon\\Attributes\\ConstantTime]', "(int \$k, $t array \$t): int", 'PHT5004'];
+        yield 'secret derived index' => ['$j = $k & 7; return $t[$j];', '', "(#[\\Photon\\Attributes\\Secret] int \$k, $t array \$t): int", 'PHT5004'];
+    }
+
+    #[DataProvider('tableErrors')]
+    public function testTableErrors(string $body, string $prefix, string $signature, string $code): void
+    {
+        $this->expectExceptionMessage($code);
+        $this->analyze($body, $prefix, $signature);
+    }
+
+    public function testTablesReadElementsWithinTheirTypeRange(): void
+    {
+        $t = '#[\Photon\Attributes\Table(\Photon\Memory\IntegerType::UInt8)]';
+        // UInt8 elements sum without overflow, and a public index may read a secret table.
+        $kernel = $this->analyze('return $t[$k] + $t[$k + 1] * 256;', '#[\Photon\Attributes\ConstantTime]', "(#[\Photon\Attributes\NotSecret, \Photon\Attributes\UInt8] int \$k, $t array \$t): int");
+        self::assertSame(IntegerType::UInt8, $kernel->function->params[1]->getAttribute('photon.table'));
+        $kernel = $this->analyze('return $t[$k] * 0.5;', '', '(int $k, #[\Photon\Attributes\Table(\Photon\Memory\FloatType::Float32)] array $t): float');
+        self::assertSame(FloatType::Float32, $kernel->function->params[1]->getAttribute('photon.table'));
+    }
+
     public function testSecretParametersMakeAKernelConstantTime(): void
     {
         $kernel = $this->analyze(

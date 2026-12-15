@@ -103,3 +103,25 @@ its own. Raw data carries no type metadata. Incomplete elements are rejected bef
 The existing native transfer API uses element width and copies bytes
 unchanged. `photon_context_create_typed` accepts a width of 1 for UInt8. Signed decoding happens at the PHP boundary. Kernels load integer elements as
 64-bit ints and store the low bits of the result.
+
+## Lookup tables
+
+`#[Table(IntegerType::X)]` or `#[Table(FloatType::X)]` on an `array`
+parameter declares a read-only table. The parameter may only appear as
+`$table[$index]` with an int index; reading it whole, assigning to it or
+writing an element is PHT1004, and a float index is PHT2003. Int tables
+read ints, whose range is the range of the element type for the overflow
+analysis: UInt8, Int32 and UInt32 elements are bounded, Int64 and UInt64
+elements are not. Float tables read floats, rounded to the kernel
+precision.
+
+The runtime requires a buffer of exactly the declared element type for a
+table and never compares its length with the element buffers. A map still
+needs one element buffer. An index outside the table raises
+KernelExecutionException: CUDA reports "Table index outside the table in
+CUDA kernel" and the CPU backend adds PHP's "Undefined array key" message.
+
+On CUDA a table takes two argument slots: the buffer address, with layout
+letter `t`, and its length as a scalar `s` slot. Each read compares the
+index with the length before it loads the element. Constant-time kernels
+reject indexes that depend on secrets with PHT5004.

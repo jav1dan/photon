@@ -26,6 +26,7 @@ require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/constant.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
+require_once __DIR__ . '/../Fixtures/tables.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -669,6 +670,65 @@ final class CudaMapTest extends TestCase
             $cpu->map('Mixed\\compare', $cpu->upload($big, IntegerType::Int64), $cpu->upload($near))->toArray(),
             $gpu->map('Mixed\\compare', $gpu->upload($big, IntegerType::Int64), $gpu->upload($near))->toArray(),
         );
+    }
+
+    public function testTablesMatchTheCpu(): void
+    {
+        mt_srand(41);
+        $sbox = range(0, 255);
+        shuffle($sbox);
+        $set = array_map(static fn (): int => mt_rand(0, 1), range(0, 255));
+        $samples = array_map(static fn (): float => mt_rand() / mt_getrandmax() * 100 - 50, range(0, 256));
+        $words = array_map(static fn (): int => mt_rand(0, 0xFFFFFFFF), range(0, 9));
+        $signed = array_map(static fn (): int => mt_rand(-0x80000000, 0x7FFFFFFF), range(0, 256));
+        // 70001 elements need several reduction and compaction blocks.
+        foreach ([1, 1000, 70001] as $length) {
+            $bytes = array_map(static fn (): int => mt_rand(0, 255), range(1, $length));
+            $longs = array_map(static fn (): int => mt_rand(PHP_INT_MIN, PHP_INT_MAX), range(1, $length));
+            $fractions = array_map(static fn (): float => mt_rand() / mt_getrandmax(), range(1, $length));
+            $rounds = array_map(static fn (): int => mt_rand(0, 9), range(1, $length));
+            $gathered = array_map(static fn (): int => mt_rand(0, 256), range(1, $length));
+            foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+                $results = [];
+                foreach ([$this->runtime($precision), new Runtime(new CpuBackend($precision))] as $runtime) {
+                    $u8 = static fn (int ...$values) => $runtime->upload(array_values($values), IntegerType::UInt8);
+                    $i64 = static fn (int ...$values) => $runtime->upload(array_values($values), IntegerType::Int64);
+                    $f64 = $runtime->upload($samples, FloatType::Float64);
+                    $results[] = [
+                        $runtime->map('Tables\\substitute', $u8(...$bytes), $u8(...$sbox))->toArray(),
+                        $runtime->map('Tables\\curve', $u8(...$bytes), $runtime->upload($fractions), $f64)->toArray(),
+                        $runtime->map('Tables\\gather', $i64(...$gathered), $runtime->upload($samples, FloatType::Float32))->toArray(),
+                        $runtime->map('Tables\\chain', $i64(...$longs), $u8(...$sbox), $runtime->upload($signed, IntegerType::Int32))->toArray(),
+                        $runtime->map('Tables\\keyed', $i64(...$rounds), $runtime->upload($words, IntegerType::UInt32), $i64(...$longs))->toArray(),
+                        $runtime->map('Tables\\keyed', $i64(...$rounds), $runtime->upload($words, IntegerType::UInt32), 0x5A5A5A5A)->toArray(),
+                        $runtime->filter('Tables\\member', $i64(...$longs), $u8(...$set))->toArray(),
+                        $runtime->mapReduce(Reduction::Sum, 'Tables\\member', $i64(...$longs), $u8(...$set))->toArray(),
+                        $runtime->mapReduce(Reduction::Max, 'Tables\\substitute', $u8(...$bytes), $u8(...$sbox))->toArray(),
+                    ];
+                }
+                self::assertSame($results[1], $results[0], "$length $precision->name");
+            }
+        }
+        $runtime = $this->runtime();
+        $bytes = $runtime->upload([0, 7, 2], IntegerType::UInt8);
+        foreach ([
+            [static fn () => $runtime->map('Tables\\substitute', $bytes, $runtime->upload([1, 2, 3], IntegerType::UInt8)), 'Table index outside the table in CUDA kernel'],
+            [static fn () => $runtime->filter('Tables\\member', $runtime->upload([-1], IntegerType::Int64), $runtime->upload([1], IntegerType::UInt8)), 'Table index outside the table in CUDA kernel'],
+            [static fn () => $runtime->mapReduce(Reduction::Sum, 'Tables\\gather', $runtime->upload([0, 1], IntegerType::Int64), $runtime->upload([], FloatType::Float32)), 'Table index outside the table in CUDA kernel'],
+            [static fn () => $runtime->map('Tables\\substitute', $bytes, $runtime->upload([1, 2, 3], IntegerType::UInt32)), 'Argument 2 requires a UInt8 table buffer'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+        // A precompiled kernel serves both table and scalar layouts.
+        $kernel = $runtime->compile('Tables\\keyed');
+        $keys = $runtime->upload([1, 2], IntegerType::UInt32);
+        self::assertSame([1 ^ 5, 2 ^ 5], $runtime->map($kernel, $runtime->upload([0, 1], IntegerType::Int64), $keys, 5)->toArray());
+        self::assertSame([1 ^ 5, 2 ^ 6], $runtime->map($kernel, $runtime->upload([0, 1], IntegerType::Int64), $keys, $runtime->upload([5, 6], IntegerType::Int64))->toArray());
     }
 
     public function testRangeTypedKernelsMatchTheWrappingFunctions(): void

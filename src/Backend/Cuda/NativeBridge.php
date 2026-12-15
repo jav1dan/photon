@@ -226,11 +226,15 @@ final class NativeBridge
                 throw new CompilationException('PHT4003', $at->file, $at->line, $this->api->photon_last_error());
             }
             if ($kernel instanceof KernelFunction && $kernel->public !== null) {
-                $secret = array_map(
-                    static fn ($parameter): bool => !in_array($parameter->name, $kernel->public, true),
-                    $kernel->parameters,
-                );
-                $violations = ConstantTimePtx::violations($ptx, $secret, $layout);
+                // A table takes two slots; its length is public.
+                $secret = [];
+                foreach ($kernel->parameters as $parameter) {
+                    $secret[] = !in_array($parameter->name, $kernel->public, true);
+                    if ($parameter->table !== null) {
+                        $secret[] = false;
+                    }
+                }
+                $violations = ConstantTimePtx::violations($ptx, $secret, $layout === '' ? Generator::layout($kernel) : $layout);
                 if ($violations !== []) {
                     $at = $kernel->position;
                     throw new CompilationException('PHT4004', $at->file, $at->line, 'Constant-time PTX check failed: ' . implode('; ', $violations));

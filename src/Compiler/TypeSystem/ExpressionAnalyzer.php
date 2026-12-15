@@ -13,15 +13,21 @@ use Photon\Compiler\Semantic\MathFunctions;
 use Photon\Exception\SemanticException;
 use Photon\Exception\TypeMismatchException;
 use Photon\Exception\UnsupportedSyntaxException;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 final readonly class ExpressionAnalyzer
 {
-    public function __construct(private string $file)
+    /** @param array<string, FloatType|IntegerType> $tables Element types of #[Table] parameters. */
+    public function __construct(private string $file, private array $tables = [])
     {
     }
 
     public function variable(Expr $node): string
     {
+        if ($node instanceof Expr\Variable && is_string($node->name) && isset($this->tables[$node->name])) {
+            throw new UnsupportedSyntaxException('PHT1004', $this->file, $node->getStartLine(), 'A #[Table] parameter can only be read as $' . $node->name . '[$index]');
+        }
         if (!$node instanceof Expr\Variable || !is_string($node->name)
             || in_array($node->name, ['GLOBALS', '_ENV', '_GET', '_POST', '_REQUEST', '_SERVER',
                 '_COOKIE', '_FILES', '_SESSION', 'this'], true)) {
@@ -53,6 +59,7 @@ final readonly class ExpressionAnalyzer
                 $this->infer($expr->right, $scope)
             ),
             $expr instanceof Expr\FuncCall => $this->call($expr, $scope),
+            $expr instanceof Expr\ArrayDimFetch => $this->index($expr, $scope),
             default => throw new UnsupportedSyntaxException(
                 'PHT1004',
                 $this->file,
@@ -62,6 +69,24 @@ final readonly class ExpressionAnalyzer
         };
         $expr->setAttribute('photon.type', $type);
         return $type;
+    }
+
+    /** @param array<string, ScalarType> $scope */
+    private function index(Expr\ArrayDimFetch $fetch, array $scope): ScalarType
+    {
+        $table = $fetch->var;
+        if (!$table instanceof Expr\Variable || !is_string($table->name) || !isset($this->tables[$table->name])) {
+            throw new UnsupportedSyntaxException('PHT1004', $this->file, $fetch->getStartLine(), 'Only #[Table] parameters can be indexed');
+        }
+        if ($fetch->dim === null) {
+            throw new UnsupportedSyntaxException('PHT1004', $this->file, $fetch->getStartLine(), 'Expected a table index');
+        }
+        if ($this->infer($fetch->dim, $scope) !== ScalarType::Int64) {
+            throw new TypeMismatchException('PHT2003', $this->file, $fetch->getStartLine(), 'Expected an int table index');
+        }
+        $element = $this->tables[$table->name];
+        $fetch->setAttribute('photon.table', $element);
+        return $element instanceof IntegerType ? ScalarType::Int64 : ScalarType::Float64;
     }
 
     public function expect(Node $node, ScalarType $actual, ScalarType $expected): ScalarType

@@ -108,6 +108,12 @@ Invocation::Invocation(Context &context, const photon_id *ids, unsigned arity,
       continue;
     }
     auto &input = context.buffers.get(ids[i]);
+    if (!layout.empty() && layout[i] == 't') {
+      // Every index reads the whole table, so its length is free.
+      require(input.initialized, "Uninitialized table buffer");
+      inputs.push_back(&input.ptr);
+      continue;
+    }
     if (!found) {
       count = input.count;
       found = true;
@@ -138,6 +144,8 @@ static const char *failure_message(int failure) {
     return "Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel";
   case 5:
     return "Kernel argument outside its declared range in CUDA kernel";
+  case 6:
+    return "Table index outside the table in CUDA kernel";
   default:
     return "Division by zero in CUDA kernel";
   }

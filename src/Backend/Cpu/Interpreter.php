@@ -22,10 +22,13 @@ use Photon\Compiler\TypeSystem\ScalarType;
  *
  * @internal
  */
-final readonly class Interpreter
+final class Interpreter
 {
+    /** @var array<string, list<float|int>> Tables of the current call, by parameter name. */
+    private array $tables = [];
+
     /** @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows. */
-    public function __construct(private IR\KernelFunction $kernel, private int $php = PHP_VERSION_ID)
+    public function __construct(private readonly IR\KernelFunction $kernel, private readonly int $php = PHP_VERSION_ID)
     {
     }
 
@@ -60,11 +63,19 @@ final readonly class Interpreter
         return $value < 0 ? -$result : $result;
     }
 
-    public function __invoke(float|int ...$arguments): float|int|bool
+    /** @param float|int|list<float|int> ...$arguments Tables arrive as lists. */
+    public function __invoke(float|int|array ...$arguments): float|int|bool
     {
         $scope = [];
+        $this->tables = [];
         foreach ($this->kernel->parameters as $index => $parameter) {
             $value = $arguments[$index] ?? throw new \LogicException('Missing kernel argument');
+            if (is_array($value)) {
+                $this->tables[$parameter->name] = $parameter->table instanceof \Photon\Memory\FloatType
+                    ? array_map(static fn ($element): float => self::single((float) $element), $value)
+                    : $value;
+                continue;
+            }
             // Float64 buffers and float scalars round to the kernel precision.
             $scope[$parameter->type->name . ':' . $parameter->name] = $parameter->type === ScalarType::Int64
                 ? (int) $value
@@ -122,9 +133,16 @@ final readonly class Interpreter
                 : $this->value($expr->left, $scope) === true || $this->value($expr->right, $scope) === true,
             $expr instanceof IR\Comparison => self::compare($expr->operator, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
             $expr instanceof IR\BinaryOperation => $this->binary($expr, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
+            $expr instanceof IR\Index => $this->index($expr, (int) $this->value($expr->index, $scope)),
             $expr instanceof IR\FunctionCall => $this->call($expr, array_map(fn ($argument) => $this->value($argument, $scope), $expr->arguments)),
             default => throw new \LogicException('Unknown expression ' . $expr::class),
         };
+    }
+
+    private function index(IR\Index $expr, int $index): float|int
+    {
+        return $this->tables[$expr->table][$index]
+            ?? throw new \Photon\Exception\KernelExecutionException("Table index outside the table: Undefined array key $index");
     }
 
     private function unary(IR\UnaryOperation $expr, float|int|bool $operand): float|int|bool

@@ -9,6 +9,7 @@ use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Parameter;
 use Photon\Compiler\IR\Position;
 use Photon\Compiler\Source\KernelSource;
+use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Compiler\TypeSystem\TypeAnalyzer;
 use PhpParser\Node\Expr\Variable;
 use Photon\Memory\FloatType;
@@ -38,11 +39,17 @@ final readonly class Compiler
             if (!$parameter->var instanceof Variable || !is_string($parameter->var->name)) {
                 throw new \LogicException('Expected a validated parameter');
             }
+            $table = self::output($parameter->getAttribute('photon.table'));
             $parameters[] = new Parameter(
                 new Position($source->file, $parameter->getStartLine()),
                 $parameter->var->name,
-                TypeAnalyzer::parameterType($parameter->type) ?? throw new \LogicException('Expected a validated parameter type'),
+                match (true) {
+                    $table instanceof IntegerType => ScalarType::Int64,
+                    $table instanceof FloatType => ScalarType::Float64,
+                    default => TypeAnalyzer::parameterType($parameter->type) ?? throw new \LogicException('Expected a validated parameter type'),
+                },
                 self::range($parameter->getAttribute('photon.range')),
+                $table,
             );
         }
         $statements = new StatementLowerer(new ExpressionLowerer($source->file));

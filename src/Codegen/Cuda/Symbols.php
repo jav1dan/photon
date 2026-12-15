@@ -20,6 +20,8 @@ final class Symbols
     private array $helpers = [];
     /** @var array<string, true> */
     private array $integers = [];
+    /** @var array<string, array{int, FloatType|IntegerType}> First input slot and element type of each table. */
+    private array $tables = [];
 
     /** C type of float values. */
     public readonly string $scalar;
@@ -75,6 +77,19 @@ final class Symbols
         return "photon_$helper";
     }
 
+    /**
+     * Read element $index of a table. Indexes outside the table set status 6
+     * and read zero, as other kernel errors continue with a placeholder.
+     */
+    public function table(IR\Index $read, string $index): string
+    {
+        [$slot, $element] = $this->tables[$read->table] ?? throw new \LogicException("Unbound table $read->table");
+        $name = 'table_' . strtolower($element->name);
+        $this->helpers[$name] = true;
+        $length = $slot + 1;
+        return "photon_$name(input$slot, input$length, $index, status)";
+    }
+
     public function helpers(): string
     {
         $bodies = [
@@ -88,6 +103,10 @@ final class Symbols
             $code .= "\n" . IntegerHelpers::code($name);
         }
         foreach (array_keys($this->helpers) as $name) {
+            if (str_starts_with($name, 'table_')) {
+                $code .= $this->tableHelper(substr($name, 6));
+                continue;
+            }
             $code .= "\nstatic __device__ __forceinline__ {$this->scalar} photon_$name({$this->scalar} a, {$this->scalar} b)\n"
                 . "{\n    return {$bodies[$name]};\n}\n";
         }
@@ -98,6 +117,10 @@ final class Symbols
     public function bind(IR\Parameter $parameter, int $index, bool $broadcast = false, FloatType|IntegerType|null $element = null): void
     {
         $element ??= $this->type;
+        if ($parameter->table !== null) {
+            $this->tables[$parameter->name] = [$index, $parameter->table];
+            return;
+        }
         $key = $parameter->type->name . ':' . $parameter->name;
         $name = 'v' . count($this->names);
         $this->names[$key] = $name;
@@ -125,6 +148,30 @@ final class Symbols
                 : "__longlong_as_double(input$index)";
         }
         $this->declarations[] = "    {$this->scalar} $name = $value;";
+    }
+
+    private function tableHelper(string $name): string
+    {
+        $element = null;
+        foreach ([...FloatType::cases(), ...IntegerType::cases()] as $case) {
+            if (strtolower($case->name) === $name) {
+                $element = $case;
+            }
+        }
+        if ($element === null) {
+            throw new \LogicException("Unknown table type $name");
+        }
+        $result = $element instanceof IntegerType ? 'long long' : $this->scalar;
+        $stored = self::element($element);
+        $zero = $element instanceof IntegerType ? '0' : "($result)0";
+        return "\nstatic __device__ __forceinline__ $result photon_table_$name(const $stored* table, unsigned long long length, long long k, int* status)\n"
+            . "{\n"
+            . "    if (k < 0 || (unsigned long long)k >= length) {\n"
+            . "        atomicExch(status, 6);\n"
+            . "        return $zero;\n"
+            . "    }\n"
+            . "    return ($result)table[k];\n"
+            . "}\n";
     }
 
     private function integerLiteral(int $value): string
