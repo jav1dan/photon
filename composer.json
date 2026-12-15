@@ -13,7 +13,7 @@
     "autoload": {"psr-4": {"Photon\\": "src/"}, "files": ["src/functions.php"]},
     "scripts": {
         "test": "phpunit --testsuite unit,cpu",
-        "analyse": "phpstan analyse",
+        "analyse": "phpstan analyse --memory-limit=1G",
         "style": "php-cs-fixer fix --dry-run --diff"
     },
     "config": {"platform": {"php": "8.4.1"}}
