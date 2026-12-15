@@ -10,6 +10,9 @@ use PhpParser\Node\Name;
 use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use Photon\Attributes\ConstantTime;
+use Photon\Attributes\Output;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Attributes\Int32;
 use Photon\Attributes\NotSecret;
 use Photon\Attributes\Range;
@@ -32,6 +35,39 @@ final class Analyzer
         Int32::class => [-0x80000000, 0x7FFFFFFF],
     ];
 
+    /** Read #[Output(FloatType::X)] or #[Output(IntegerType::X)], positional or named type. */
+    private static function outputType(KernelSource $source, \PhpParser\Node\Attribute $attribute): FloatType|IntegerType
+    {
+        $argument = $attribute->args[0] ?? null;
+        $value = $argument?->value;
+        if (
+            count($attribute->args) === 1
+            && $argument !== null
+            && ($argument->name === null || $argument->name->toString() === 'type')
+            && $value instanceof \PhpParser\Node\Expr\ClassConstFetch
+            && $value->class instanceof \PhpParser\Node\Name
+            && $value->name instanceof \PhpParser\Node\Identifier
+        ) {
+            $enum = $value->class->toString();
+            $cases = match (strtolower(ltrim($enum, '\\'))) {
+                'photon\\memory\\floattype' => FloatType::cases(),
+                'photon\\memory\\integertype' => IntegerType::cases(),
+                default => [],
+            };
+            foreach ($cases as $case) {
+                if ($case->name === $value->name->toString()) {
+                    return $case;
+                }
+            }
+        }
+        throw new SemanticException(
+            'PHT1002',
+            $source->file,
+            $attribute->getStartLine(),
+            'Expected #[Output] with a FloatType or IntegerType case',
+        );
+    }
+
     public function validate(KernelSource $source): void
     {
         $function = $source->function;
@@ -39,6 +75,7 @@ final class Analyzer
         $line = $function->getStartLine();
         $kernel = 0;
         $constant = false;
+        $output = null;
         foreach ($function->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
                 $name = (string) $attribute->name;
@@ -46,14 +83,17 @@ final class Analyzer
                     ++$kernel;
                 } elseif (strcasecmp($name, ConstantTime::class) === 0 && $attribute->args === [] && !$constant) {
                     $constant = true;
+                } elseif (strcasecmp($name, Output::class) === 0 && $output === null) {
+                    $output = self::outputType($source, $attribute);
                 } else {
                     $kernel = 2;
                 }
             }
         }
         if ($kernel !== 1) {
-            throw new SemanticException('PHT1002', $file, $line, 'Expected #[Kernel] without arguments and at most #[ConstantTime]');
+            throw new SemanticException('PHT1002', $file, $line, 'Expected #[Kernel] without arguments and at most one #[ConstantTime] and #[Output]');
         }
+        $function->setAttribute('photon.output', $output);
         if ($function->byRef || !$function->params) {
             throw new SemanticException('PHT1003', $file, $line, 'Expected parameters and a value return');
         }

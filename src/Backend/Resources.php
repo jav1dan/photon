@@ -80,6 +80,7 @@ final class Resources
             $ir->returnType === ScalarType::Boolean,
             array_map(static fn ($parameter): ScalarType => $parameter->type, $ir->parameters),
             $ir->returnType,
+            $ir->output,
         );
         $this->kernels[$kernel] = $data;
         return $kernel;
@@ -100,9 +101,15 @@ final class Resources
         };
     }
 
-    public function output(ScalarType $result): FloatType|IntegerType
+    public function output(ScalarType $result, FloatType|IntegerType|null $declared = null): FloatType|IntegerType
     {
-        return self::preferred($result, $this->type);
+        return $declared ?? self::preferred($result, $this->type);
+    }
+
+    /** Output type of a map: the #[Output] type or the preferred type of the result. */
+    public static function mapOutput(KernelFunction $kernel, FloatType|IntegerType $backend): FloatType|IntegerType
+    {
+        return $kernel->output ?? self::preferred($kernel->returnType, $backend);
     }
 
     /** @return list<FloatType|IntegerType> */
@@ -151,9 +158,9 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
-        [$kinds, $result] = $kernel instanceof KernelDefinition
-            ? [array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters), $kernel->ir->returnType]
-            : [$kernel->parameters, $kernel->result];
+        [$kinds, $result, $declared] = $kernel instanceof KernelDefinition
+            ? [array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters), $kernel->ir->returnType, $kernel->ir->output]
+            : [$kernel->parameters, $kernel->result, $kernel->output];
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }
@@ -189,7 +196,7 @@ final class Resources
         if ($length === null) {
             throw new BufferException('At least one input buffer is required');
         }
-        $output = $this->output($result);
+        $output = $this->output($result, $declared);
         if ($kernel instanceof CompiledKernel) {
             $compiled = $this->resolve($kernel);
             return $length === 0 ? $owner->allocate(0, $output) : $launch($compiled, $data, $length, $types, $output);

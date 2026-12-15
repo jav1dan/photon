@@ -6,6 +6,8 @@ namespace Photon\Runtime;
 
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\PhotonException;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 final class CompiledKernel
 {
@@ -23,6 +25,8 @@ final class CompiledKernel
         public readonly array $parameters = [],
         /** @internal Result kind, which selects the output buffer type. */
         public readonly ScalarType $result = ScalarType::Float64,
+        /** @internal Declared output type of maps, or null for the default. */
+        public readonly FloatType|IntegerType|null $output = null,
     ) {
     }
 

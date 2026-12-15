@@ -263,7 +263,8 @@ $out = $runtime->map('scale', $samples, $gains); // Float64: [-0.5, -2.25, 509.5
 `int` parameters take integer buffers and `float` parameters take
 floating-point buffers. The result has the backend type when the result
 kind matches it, otherwise Float64 for `float` and Int64 for `int`; bool
-results take the backend type. Kernels compute floats in the precision of
+results take the backend type. `#[Output(IntegerType::UInt8)]` on the
+kernel chooses another type, for example bytes from a float computation. Kernels compute floats in the precision of
 the backend. CUDA compiles one variant per combination of element types.
 See [mixed element types](docs/type-system.md#mixed-element-types).
 

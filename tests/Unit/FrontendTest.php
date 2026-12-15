@@ -14,6 +14,8 @@ use Photon\Compiler\Source\KernelSource;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\CompilationException;
 use Photon\Exception\SourceResolutionException;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -295,6 +297,35 @@ final class FrontendTest extends TestCase
         } catch (CompilationException $error) {
             self::assertContains($error->id, ['PHT1002', 'PHT1003']);
         }
+    }
+
+    /** @return iterable<string, array{string, string, string}> */
+    public static function outputAttributes(): iterable
+    {
+        $o = '\\Photon\\Attributes\\Output';
+        yield 'int result as float' => ["#[$o(\\Photon\\Memory\\FloatType::Float32)]", '(int $x): int', 'PHT2001'];
+        yield 'float result as int' => ["#[$o(\\Photon\\Memory\\IntegerType::UInt8)]", '(float $x): float', 'PHT2001'];
+        yield 'not a type' => ["#[$o(8)]", '(int $x): int', 'PHT1002'];
+        yield 'unknown case' => ["#[$o(\\Photon\\Memory\\IntegerType::UInt7)]", '(int $x): int', 'PHT1002'];
+        yield 'other enum' => ["#[$o(\\Photon\\Attributes\\UInt8::UInt8)]", '(int $x): int', 'PHT1002'];
+        yield 'twice' => ["#[$o(\\Photon\\Memory\\IntegerType::UInt8), $o(\\Photon\\Memory\\IntegerType::UInt8)]", '(int $x): int', 'PHT1002'];
+        yield 'two arguments' => ["#[$o(\\Photon\\Memory\\IntegerType::UInt8, 1)]", '(int $x): int', 'PHT1002'];
+    }
+
+    #[DataProvider('outputAttributes')]
+    public function testOutputAttributeErrors(string $prefix, string $signature, string $code): void
+    {
+        $this->expectExceptionMessage($code);
+        $this->analyze('return $x;', $prefix, $signature);
+    }
+
+    public function testOutputAttribute(): void
+    {
+        $kernel = $this->analyze('return $x > 0.5;', '#[\Photon\Attributes\Output(type: \Photon\Memory\IntegerType::UInt8)]', '(float $x): bool');
+        self::assertSame(IntegerType::UInt8, $kernel->function->getAttribute('photon.output'));
+        $kernel = $this->analyze('return $x;', "use Photon\\Memory\\FloatType as F;\n#[\\Photon\\Attributes\\Output(F::Float32)]", '(float $x): float');
+        self::assertSame(FloatType::Float32, $kernel->function->getAttribute('photon.output'));
+        self::assertNull($this->analyze('return $x;')->function->getAttribute('photon.output'));
     }
 
     public function testSecretParametersMakeAKernelConstantTime(): void

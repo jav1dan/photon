@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace Mixed;
 
 use Photon\Attributes\Kernel;
+use Photon\Attributes\Output;
 use Photon\Attributes\UInt8;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 /** Scale 8-bit samples by per-element float gains. */
 #[Kernel]
@@ -29,4 +32,24 @@ function bucket(float $x, #[UInt8] int $level, int $offset): int
 function above(float $x, int $percent): bool
 {
     return $x > $percent * 0.01;
+}
+
+/** Store a float computation as bytes on any backend. */
+#[Kernel, Output(IntegerType::UInt8)]
+function brightness(float $r, float $g, float $b): int
+{
+    $y = 0.299 * $r + 0.587 * $g + 0.114 * $b;
+    $level = 0;
+    for ($i = 1; $i < 256; ++$i) {
+        if ($i * 1.0 <= $y * 255.0) {
+            $level = $i;
+        }
+    }
+    return $level;
+}
+
+#[Kernel, Output(FloatType::Float32)]
+function half(float $x): float
+{
+    return $x / 2.0;
 }

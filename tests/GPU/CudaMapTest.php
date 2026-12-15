@@ -492,6 +492,8 @@ final class CudaMapTest extends TestCase
                     $runtime->map('Mixed\\bucket', $x, $levels, $offsets),
                     $runtime->map('Mixed\\bucket', $x, $levels, -7),
                     $runtime->map('Mixed\\above', $x, 50),
+                    $runtime->map('Mixed\\brightness', $gains, $x, $x),
+                    $runtime->map('Mixed\\half', $x),
                 ];
                 $result = array_map(static fn ($buffer): array => [$buffer->type, $buffer->toArray()], $outputs);
                 if ($backend === FloatType::Float64) {

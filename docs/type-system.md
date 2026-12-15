@@ -49,11 +49,15 @@ all others in double precision.
 | `int` result | the backend type if it is an `IntegerType`, otherwise Int64 |
 | `float` result | the backend type if it is a `FloatType`, otherwise Float64 |
 | `bool` result | the backend type, storing 1 and 0 |
+| `#[Output(Type::Case)]` | that type for map results, of the result's kind or any for bool |
 
 Elements of integer buffers reach the kernel as PHP ints, and elements of
 float buffers convert to the kernel precision: Float32 widens exactly in
 double kernels, and Float64 rounds to nearest in Float32 kernels. Results
-convert to the output type as integer and float stores do. A buffer of the
+convert to the output type as integer and float stores do: integer outputs
+keep the low bits, and Float32 outputs round to nearest. `#[Output]` takes a
+`FloatType` or `IntegerType` case constant and applies to maps only;
+filters, reductions and fused map-reduce keep their own output types. A buffer of the
 wrong kind throws BufferException "Argument N requires …".
 
 CUDA compiles one module per combination of layout and element types on

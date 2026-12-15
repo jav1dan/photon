@@ -306,7 +306,7 @@ final class NativeBridge
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
             $this->timings?->begin();
-            $width = Resources::preferred($kernel->ir->returnType, $this->type)->width();
+            $width = Resources::mapOutput($kernel->ir, $this->type)->width();
             $this->check($this->api->photon_map_load($this->context, $program->ptx, $layout, $width, $module));
             $this->timings?->end('module');
             $this->modules[$key] = $this->id($module);

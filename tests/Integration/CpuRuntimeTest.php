@@ -108,6 +108,13 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([0.0, 1.0, 1.0], $runtime->map('Mixed\\above', $x, 50)->toArray());
         self::assertSame([0.75, 0.9], $runtime->filter('Mixed\\above', $x, $runtime->upload([60, 60, 89], IntegerType::UInt8))->toArray());
         self::assertSame([506.75], $runtime->mapReduce(Reduction::Sum, 'Mixed\\scale', $samples, $gains)->toArray());
+        // #[Output] chooses the result type on any backend.
+        $rgb = array_map(static fn (array $v) => $runtime->upload($v), [[1.0, 0.0, 0.5], [1.0, 0.0, 0.5], [1.0, 0.0, 0.5]]);
+        $grey = $runtime->map('Mixed\\brightness', ...$rgb);
+        // 0.299 + 0.587 + 0.114 rounds below 1.0, so white maps to 254, as in PHP.
+        self::assertSame([[\Mixed\brightness(1.0, 1.0, 1.0), 0, 127], IntegerType::UInt8], [$grey->toArray(), $grey->type]);
+        $halves = $runtime->map('Mixed\\half', $runtime->upload([0.2]));
+        self::assertSame([FloatType::Float32->decode(FloatType::Float32->encode([0.1])), FloatType::Float32], [$halves->toArray(), $halves->type]);
         $zeros = $runtime->allocate(2, IntegerType::UInt8);
         self::assertSame([[0, 0], IntegerType::UInt8], [$zeros->toArray(), $zeros->type]);
 

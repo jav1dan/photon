@@ -8,6 +8,8 @@ use PhpParser\Node\Expr\Variable;
 use PhpParser\Node\Identifier;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Exception\TypeMismatchException;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 final class TypeAnalyzer
 {
@@ -29,6 +31,18 @@ final class TypeAnalyzer
         }
         $returns = self::returnType($function->returnType)
             ?? throw new TypeMismatchException('PHT2001', $source->file, $function->getStartLine(), 'Expected float, int or bool return type');
+        $output = $function->getAttribute('photon.output');
+        if (
+            ($output instanceof IntegerType && $returns === ScalarType::Float64)
+            || ($output instanceof FloatType && $returns === ScalarType::Int64)
+        ) {
+            throw new TypeMismatchException(
+                'PHT2001',
+                $source->file,
+                $function->getStartLine(),
+                $returns === ScalarType::Int64 ? 'An int result requires an IntegerType output' : 'A float result requires a FloatType output',
+            );
+        }
         $body = $function->stmts;
         $return = array_pop($body);
         if (!$return instanceof \PhpParser\Node\Stmt\Return_ || !$return->expr) {

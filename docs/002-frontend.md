@@ -34,6 +34,10 @@ as `\sqrt($x)` for standalone analysis.
   assignments, `intdiv()` and the functions of `Photon\u8`, `Photon\u32`,
   `Photon\u64`, `Photon\mod` and `Photon\ct`, called by qualified or
   imported name. See [integer kernels](011-integers.md).
+- An optional `#[Output(IntegerType::UInt8)]`-style attribute next to
+  Kernel that names the map output type with a `FloatType` or
+  `IntegerType` case. An int result needs an IntegerType and a float result
+  a FloatType.
 - An optional argument-free `#[ConstantTime]` attribute next to Kernel,
   and parameter attributes: `#[Secret]` or `#[NotSecret]`, and one range
   attribute `#[UInt8]`, `#[UInt16]`, `#[UInt32]`, `#[Int32]` or

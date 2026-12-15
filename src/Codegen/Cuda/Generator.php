@@ -33,7 +33,7 @@ final class Generator
         array $types = [],
         FloatType|IntegerType|null $output = null,
     ): string {
-        $output ??= Resources::preferred($kernel->returnType, $type);
+        $output ??= Resources::mapOutput($kernel, $type);
         if (($output instanceof IntegerType) !== ($kernel->returnType === ScalarType::Int64) && $kernel->returnType !== ScalarType::Boolean) {
             throw new CompilationException(
                 'PHT4002',

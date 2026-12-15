@@ -11,6 +11,8 @@ use Photon\Compiler\IR\Position;
 use Photon\Compiler\Source\KernelSource;
 use Photon\Compiler\TypeSystem\TypeAnalyzer;
 use PhpParser\Node\Expr\Variable;
+use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 final readonly class Compiler
 {
@@ -51,7 +53,13 @@ final readonly class Compiler
             TypeAnalyzer::returnType($function->returnType) ?? throw new \LogicException('Expected a validated return type'),
             $statements->block($function->stmts),
             self::publicNames($function->getAttribute('photon.public')),
+            self::output($function->getAttribute('photon.output')),
         );
+    }
+
+    private static function output(mixed $type): FloatType|IntegerType|null
+    {
+        return $type instanceof FloatType || $type instanceof IntegerType ? $type : null;
     }
 
     /** @return array{int, int}|null */
