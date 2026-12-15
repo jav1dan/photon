@@ -9,6 +9,12 @@ proves that PHP would not overflow them to float. Integer `/` is rejected;
 use `intdiv()`. Bitwise operators, shifts, `%`, `intdiv()` and the wrapping
 functions stay integer. Implicit truthiness is rejected.
 
+`==`, `!=`, `<`, `>`, `<=` and `>=` between an int and a float convert the
+int to a float and compare the floats, as PHP does: `2 ** 53 + 1 == 2.0 ** 53`
+holds, and every comparison with NaN except `!=` is false. `===` and `!==`
+between an int and a float are rejected, because PHP never considers them
+identical.
+
 A local must have the same type at every assignment. After an if statement
 it must be defined on every path before it can be read. In guardedRatio
 in the [language guide](supported-php.md), initializing result before the

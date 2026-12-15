@@ -125,13 +125,32 @@ final readonly class ExpressionAnalyzer
             $this->expect($op->left, $left, ScalarType::Boolean);
             return $this->expect($op->right, $right, ScalarType::Boolean);
         }
-        if ($op instanceof Op\Identical || $op instanceof Op\NotIdentical
-            || $op instanceof Op\Equal || $op instanceof Op\NotEqual) {
+        $numeric = [ScalarType::Int64, ScalarType::Float64];
+        $mixed = $left !== $right && in_array($left, $numeric, true) && in_array($right, $numeric, true);
+        if ($op instanceof Op\Identical || $op instanceof Op\NotIdentical) {
+            if ($mixed) {
+                throw new TypeMismatchException(
+                    'PHT2003',
+                    $this->file,
+                    $op->getStartLine(),
+                    'An int is never identical to a float in PHP; use == or != to compare their values',
+                );
+            }
             $this->expect($op, $left, $right);
+            return ScalarType::Boolean;
+        }
+        if ($op instanceof Op\Equal || $op instanceof Op\NotEqual) {
+            // PHP converts the int to a float and compares the floats.
+            if (!$mixed) {
+                $this->expect($op, $left, $right);
+            }
             return ScalarType::Boolean;
         }
         if ($op instanceof Op\Smaller || $op instanceof Op\Greater
             || $op instanceof Op\SmallerOrEqual || $op instanceof Op\GreaterOrEqual) {
+            if ($mixed) {
+                return ScalarType::Boolean;
+            }
             $this->expect($op, $left, $right);
             if ($left !== ScalarType::Boolean) {
                 return ScalarType::Boolean;

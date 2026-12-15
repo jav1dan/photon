@@ -115,6 +115,13 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([[\Mixed\brightness(1.0, 1.0, 1.0), 0, 127], IntegerType::UInt8], [$grey->toArray(), $grey->type]);
         $halves = $runtime->map('Mixed\\half', $runtime->upload([0.2]));
         self::assertSame([FloatType::Float32->decode(FloatType::Float32->encode([0.1])), FloatType::Float32], [$halves->toArray(), $halves->type]);
+        // PHP compares an int with a float as two floats.
+        $ints = [2 ** 53 + 1, PHP_INT_MAX, 0, 3, -1];
+        $floats = [2.0 ** 53, 9.2233720368547758E18, NAN, INF, -INF];
+        self::assertSame(
+            array_map(\Mixed\compare(...), $ints, $floats),
+            $runtime->map('Mixed\\compare', $runtime->upload($ints, IntegerType::Int64), $runtime->upload($floats))->toArray(),
+        );
         $zeros = $runtime->allocate(2, IntegerType::UInt8);
         self::assertSame([[0, 0], IntegerType::UInt8], [$zeros->toArray(), $zeros->type]);
 

@@ -1,11 +1,13 @@
 # Supported PHP
 
 Declare a named function in a trusted local file with one argument-free
-`#[Photon\Attributes\Kernel]` marker, plain required float parameters,
-a float or bool return type and one final return. Integer backends take
-int parameters and an int or bool return instead; see
-[integer kernels](011-integers.md). A bool kernel is a
-predicate for `filter()`. `map()` stores its result as 1.0 or 0.0.
+`#[Photon\Attributes\Kernel]` marker, plain required float or int
+parameters, a float, int or bool return type and one final return. Int
+parameters read integer buffers and float parameters floating-point
+buffers; see [integer kernels](011-integers.md) and
+[mixed element types](type-system.md#mixed-element-types). A bool kernel
+is a predicate for `filter()`. `map()` stores its result as 1 or 0 in the
+output type.
 
 ```php
 #[\Photon\Attributes\Kernel]

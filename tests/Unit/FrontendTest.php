@@ -153,6 +153,9 @@ final class FrontendTest extends TestCase
         yield 'pi argument' => ['return pi($x);', '1011'];
         yield 'integer min' => ['return min(1, 2) + $x;', '2003'];
         yield 'mixed max' => ['return max($x, 1);', '2003'];
+        yield 'identical int and float' => ['$i = 1; if ($i === $x) { return 1.0; } return $x;', '2003'];
+        yield 'not identical int and float' => ['$i = 1; if ($x !== $i) { return 1.0; } return $x;', '2003'];
+        yield 'bool and float' => ['$b = true; if ($b < $x) { return 1.0; } return $x;', '2003'];
         yield 'predicate value' => ['return is_nan($x);', '2003'];
         yield 'predicate argument' => ['return sqrt(is_nan($x));', '2003'];
         yield 'float intdiv' => ['return intdiv($x, 2);', '2003'];
@@ -209,6 +212,12 @@ final class FrontendTest extends TestCase
             self::assertSame($this->file, $error->sourceFile);
             self::assertGreaterThan(0, $error->sourceLine);
         }
+    }
+
+    public function testIntAndFloatCompareAsFloats(): void
+    {
+        $kernel = $this->analyze('$i = 3; $r = 0.0; if ($i < $x && $x != $i && $i >= 1.5) { $r = 1.0; } return $r;');
+        self::assertSame('compute', $kernel->function->name->toString());
     }
 
     public function testIntegerKernels(): void

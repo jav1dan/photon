@@ -26,7 +26,8 @@
   results on float backends are Int64 and float results on integer
   backends Float64. CUDA compiles one module per combination of element
   types and matches the CPU backend bit for bit. `#[Output(Type::Case)]`
-  chooses the element type of map results. ABI 3 adds
+  chooses the element type of map results. Ints and floats compare with
+  `==`, `!=`, `<`, `>`, `<=` and `>=` as in PHP. ABI 3 adds
   `photon_upload_typed`, `photon_buffer_zeros_typed` and `photon_map_load`.
   Rebuild `libphoton.so`.
 - UInt8, UInt32 and UInt64 CUDA storage and transfers. UInt64 keeps the

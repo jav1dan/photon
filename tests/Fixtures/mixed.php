@@ -41,7 +41,7 @@ function brightness(float $r, float $g, float $b): int
     $y = 0.299 * $r + 0.587 * $g + 0.114 * $b;
     $level = 0;
     for ($i = 1; $i < 256; ++$i) {
-        if ($i * 1.0 <= $y * 255.0) {
+        if ($i <= $y * 255.0) {
             $level = $i;
         }
     }
@@ -52,4 +52,30 @@ function brightness(float $r, float $g, float $b): int
 function half(float $x): float
 {
     return $x / 2.0;
+}
+
+/** Int and float comparisons, as PHP converts the int to a float. */
+#[Kernel, Output(IntegerType::UInt8)]
+function compare(int $n, float $x): int
+{
+    $bits = 0;
+    if ($n == $x) {
+        $bits |= 1;
+    }
+    if ($n != $x) {
+        $bits |= 2;
+    }
+    if ($n < $x) {
+        $bits |= 4;
+    }
+    if ($x <= $n) {
+        $bits |= 8;
+    }
+    if ($n > $x) {
+        $bits |= 16;
+    }
+    if ($x >= $n) {
+        $bits |= 32;
+    }
+    return $bits;
 }

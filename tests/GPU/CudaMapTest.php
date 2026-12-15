@@ -507,6 +507,17 @@ final class CudaMapTest extends TestCase
             self::assertSame($results[1], $results[0], $backend->name);
         }
         $gpu = $this->runtime();
+        // Int and float comparisons, including lossy conversions, NaN and infinities.
+        $ints = [2 ** 53 + 1, 2 ** 53 + 1, PHP_INT_MAX, PHP_INT_MIN, 0, 0, 3, -1, 7];
+        $floats = [2.0 ** 53, 2.0 ** 53 + 2, 9.2233720368547758E18, -9.2233720368547758E18, -0.0, NAN, INF, -INF, 7.0];
+        for ($i = 0; $i < 5000; ++$i) {
+            $ints[] = mt_rand(-2 ** 62, 2 ** 62);
+            $floats[] = $ints[$i + 9] + mt_rand(-2, 2) * 1024.0;
+        }
+        self::assertSame(
+            array_map(\Mixed\compare(...), $ints, $floats),
+            $gpu->map('Mixed\\compare', $gpu->upload($ints, IntegerType::Int64), $gpu->upload($floats))->toArray(),
+        );
         $x = $gpu->upload([0.25, 0.75]);
         // #[UInt8] holds for UInt8 buffers and is checked for others.
         $source = (new NativeBridge(type: FloatType::Float64))->compile(

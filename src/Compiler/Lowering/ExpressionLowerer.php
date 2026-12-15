@@ -80,6 +80,10 @@ final readonly class ExpressionLowerer
         }
         $relation = IR\Relation::tryFrom($symbol);
         if ($relation !== null) {
+            if ($left->type !== $right->type) {
+                // PHP compares an int with a float as two floats.
+                return new IR\Comparison($at, $relation, $this->promote($left), $this->promote($right));
+            }
             return new IR\Comparison($at, $relation, $left, $right);
         }
         $operator = IR\Arithmetic::from($symbol);
