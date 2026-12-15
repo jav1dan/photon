@@ -1,0 +1,41 @@
+src/Attributes/Output.php
+  s_b78d39dcf8f6bf::t_8e915e4d249ad8 1-25
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_37b4dda3babbb4 309
+src/Backend/Resources.php
+  s_b78d39dcf8f6bf::t_27ae6a27ac7f6f 83,104,106-112,161-163,199
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_8f0fdf1042f90b 36
+src/Compiler/IR/KernelFunction.php
+  s_b78d39dcf8f6bf::t_726331ab2faf8e 8-9,25-26
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_da276d68676aab 14-15,56,60-64
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_7d323549d3f98e 13-15,38-70,78,86-87,94,96
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_a5194fb86f6d1d 11-12,34-45
+src/Runtime/CompiledKernel.php
+  s_b78d39dcf8f6bf::t_8febc37ec5733d 9-10,28-29
+tests/Fixtures/mixed.php
+  s_b78d39dcf8f6bf::t_1bccb65d29cf6e 8,10-11,36-55
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_74a6c090ae1f98 495-496
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_7f78d840eba9ac 17-18,302-330
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "83128f90c0507f64f8c69fc3e31bfa341d11c234",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
