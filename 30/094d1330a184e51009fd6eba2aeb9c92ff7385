@@ -1,0 +1,31 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_3ed8f02d4fe27b 23-25
+README.md
+  s_b78d39dcf8f6bf::t_8ff0f49524f46b 166-174
+docs/type-system.md
+  s_b78d39dcf8f6bf::t_0b18a3216aec30 34-38
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_8a8e98521f5d58 28-35,37-38,57,63,69,85-87,147,158,160,165,191-192,199,212,219-220
+src/Backend/Cpu/Interpreter.php
+  s_b78d39dcf8f6bf::t_baab15bc6ee5db 1-261
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_c6d56e043bd58b 604-673
+tests/Unit/InterpreterTest.php
+  s_b78d39dcf8f6bf::t_859457e8a9ee51 1-72
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "30094d1330a184e51009fd6eba2aeb9c92ff7385",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
