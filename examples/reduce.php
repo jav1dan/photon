@@ -17,7 +17,7 @@ function product(float $x, float $y): float
 
 $runtime = new Runtime(new CudaBackend());
 $values = $runtime->upload([3.0, -2.0, 7.0, 4.0]);
-foreach (Reduction::cases() as $operation) {
+foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
     $result = $runtime->reduce($operation, $values);
     printf("%s = %g\n", $operation->name, $result->toArray()[0]);
 }
