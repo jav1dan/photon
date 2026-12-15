@@ -1,0 +1,29 @@
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_6727ad7d088129 83-86
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_85ee2e4fa82e78 128-138,142-148,151-153
+tests/Fixtures/mixed.php
+  s_b78d39dcf8f6bf::t_de9d3f4602e623 44,56-81
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_81b5534e798841 510-520
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_6ce01807aa1eac 118-124
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_a3bd0451208d58 156-158,217-222
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6a64e2e239f823b96c9b66ba2298a9c29eaf91fa",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
