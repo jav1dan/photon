@@ -1,0 +1,91 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_5203fc50f86392 23-26
+README.md
+  s_b78d39dcf8f6bf::t_174b4bcf7b6851 239-267
+docs/004-cuda.md
+  s_b78d39dcf8f6bf::t_67b0cc9c33e0eb 90-93
+docs/012-constant-time.md
+  s_b78d39dcf8f6bf::t_8d94981efe0da7 45-48
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_8d9ae18b629f7a 26-30
+docs/type-system.md
+  s_b78d39dcf8f6bf::t_4b31540b1d87d1 106-127
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_a429c957bd25ad 57-59
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_6f25663cebab26 111-116,147-148
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_6f3fc32f96305a 169-170,172-175,177-178
+native/tests/gpu.cpp
+  s_b78d39dcf8f6bf::t_ebf31512abc0c6 33
+src/Attributes/Table.php
+  s_b78d39dcf8f6bf::t_85f2e0c90428c1 1-30
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_5ff6463fdc87dc 18,26,85,93-94,116-117,123,125,127-128,132,135-138,142-143,150-151
+src/Backend/Cpu/Interpreter.php
+  s_b78d39dcf8f6bf::t_9dda93099e789f 25,27-29,31,66-67,70,73-78,136,142-147
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_1fd1fb332a7cee 15,94-95,126,137-139,142-149,152,154-159,161,163,174-175,225-226
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_1384125a21e684 229-237
+src/Backend/Resources.php
+  s_b78d39dcf8f6bf::t_2f16fba7f28a56 85,168,201,204,212-219,229-238
+src/Backend/TableArgument.php
+  s_b78d39dcf8f6bf::t_fd27de3bdc3693 1-13
+src/Codegen/Cuda/ConstantTimePtx.php
+  s_b78d39dcf8f6bf::t_c9576142f86c4a 21-22,33,48
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_1e98abde2cf583 28
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_ff7b9b39575fcb 37,93,144,218-226,238-240,245,249-252,254-255,265,268,270-272,290-302
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_0e3b7fb2c13687 23-24,80-92,106-109,120-123,153-176
+src/Compiler/IR/Index.php
+  s_b78d39dcf8f6bf::t_45d2bc4e7c017f 1-23
+src/Compiler/IR/Parameter.php
+  s_b78d39dcf8f6bf::t_0b35a02d243b01 7-8,13-16,22
+src/Compiler/IR/Printer.php
+  s_b78d39dcf8f6bf::t_0f5808738b7de5 12-13,73
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_1fbe669ce264e4 12,42,46-50,52
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_dbd1b25d12a2e5 7-8,64,99-108
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_66d30e7bf687bb 20,39-40,68,88,111,120-122,143,149,155,165-167,177-180
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_62b7ec04a02de1 19-22,116-118
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_516cde92d22658 16-17,21-22,28-30,62,74-91
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_676c3a4b651ed0 7,178-184
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_447c6fe280861d 19-31,34-36,39
+src/Runtime/CompiledKernel.php
+  s_b78d39dcf8f6bf::t_d6e58ae416a824 18,31-32
+tests/Fixtures/tables.php
+  s_b78d39dcf8f6bf::t_97da5d1850c612 1-81
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_f7134abfa714b7 29,675-733
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_b6aa7f32d48d3a 18,411-445
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_42d07e65e69a64 20,105-130
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_216614ea3d3efe 340-376
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "b8f3538bf0d7491574fbd2be42cb383612841120",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
