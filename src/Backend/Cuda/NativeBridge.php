@@ -15,6 +15,7 @@ use Photon\Codegen\Cuda\Generator;
 use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
+use Photon\Codegen\Cuda\MultiwordGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Exception\BackendUnavailableException;
 use Photon\Exception\BufferException;
@@ -170,6 +171,7 @@ final class NativeBridge
         bool $filter = false,
         ?Reduction $fused = null,
         array $types = [],
+        string $variant = '',
     ): Program {
         if ($kernel instanceof KernelFunction) {
             $types = $types === [] ? Resources::defaults($kernel, $this->type) : $types;
@@ -204,14 +206,19 @@ final class NativeBridge
             $types = $pair;
         }
         $pair ??= null;
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types, $pair): Program {
+        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types, $variant);
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types, $pair, $variant): Program {
             $this->timings?->begin();
             $input = $types[0] ?? null;
             $source = match (true) {
                 $kernel instanceof Reduction => $input instanceof IntegerType
                     ? (new ReductionGenerator())->integer($kernel, $input)
                     : (new ReductionGenerator())->generate($kernel, Resources::precision($type)),
+                $kernel === Builtin::Multiword => (new MultiwordGenerator())->generate(
+                    (string) strstr($variant, ':', true),
+                    (int) substr((string) strstr($variant, ':'), 1),
+                    $layout,
+                ),
                 $kernel === Builtin::Scan => (new BlockGenerator())->scan($fused ?? throw new \LogicException('Missing scan operation'), $input ?? $type),
                 $kernel === Builtin::Histogram => (new BlockGenerator())->histogram($input instanceof IntegerType ? $input : throw new \LogicException('Histograms count integers')),
                 $kernel === Builtin::Sort => (new BlockGenerator())->sort($input ?? $type),
@@ -359,6 +366,23 @@ final class NativeBridge
         $module = $this->module($program, ReductionGenerator::entry('photon_reduce', $type), '', 1, $type->width());
         $this->check($this->api->photon_reduce($this->context, $module, $input, $out));
         return $this->id($out);
+    }
+
+    /**
+     * Run a multiword operation on UInt64 limb buffers.
+     *
+     * @param list<int|IntegerArgument> $slots Buffer handles, and lengths after table slots.
+     */
+    public function multiword(string $operation, int $limbs, string $layout, array $slots): int
+    {
+        $program = $this->compile(Builtin::Multiword, layout: $layout, variant: "$operation:$limbs");
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->check($this->api->photon_map_load($this->context, $program->ptx, $layout, 8, $module));
+            $this->modules[$key] = $this->id($module);
+        }
+        return $this->launch($this->modules[$key], $slots);
     }
 
     /** Inclusive scan of a buffer of this type, which reduce() accepts, into a buffer of the reduced type. */

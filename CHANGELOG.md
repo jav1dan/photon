@@ -20,6 +20,10 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- `BigIntegers`: fixed-width unsigned integers up to 4096 bits with
+  wrapping `add`, `sub` and `mul`, and `modAdd`, `modSub`, `modMul` and
+  `modPow` with an odd `Modulus`. CUDA kernels use Montgomery
+  multiplication and a Montgomery ladder without data-dependent branches.
 - `Runtime::scan()`, `histogram()` and `sort()`: inclusive scans with every
   reduction operation, integer histograms and a stable radix sort of every
   element type, as shared-memory block algorithms on CUDA and in the same

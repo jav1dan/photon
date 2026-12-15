@@ -128,6 +128,27 @@ final class CudaGeneratorTest extends TestCase
         (new Generator())->generate($kernel, types: [IntegerType::Int64, IntegerType::UInt32, IntegerType::Int32]);
     }
 
+    public function testMultiwordKernels(): void
+    {
+        $generator = new \Photon\Codegen\Cuda\MultiwordGenerator();
+        $add = $generator->generate('add', 4, '');
+        self::assertStringContainsString('#define L 4', $add);
+        self::assertStringContainsString('void photon_map(', $add);
+        self::assertStringContainsString('const u64* p1 = (const u64*)input1 + i * L;', $add);
+        $power = $generator->generate('modpow', 32, 'btsts');
+        self::assertStringContainsString('void photon_map_btsts(', $power);
+        self::assertStringContainsString('const u64* p1 = (const u64*)input1;', $power);
+        self::assertStringContainsString('const u64* p2 = (const u64*)input3;', $power);
+        self::assertStringContainsString('photon_swap(x0, x1, swap);', $power);
+        foreach ([['modmul', 4, 'bbb'], ['add', 4, 'bbts'], ['div', 4, ''], ['add', 65, '']] as [$operation, $limbs, $layout]) {
+            try {
+                $generator->generate($operation, $limbs, $layout);
+                self::fail("Expected an error for $operation $limbs $layout");
+            } catch (\InvalidArgumentException) {
+            }
+        }
+    }
+
     public function testBlockAlgorithms(): void
     {
         $generator = new \Photon\Codegen\Cuda\BlockGenerator();

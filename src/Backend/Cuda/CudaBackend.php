@@ -6,6 +6,7 @@ namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\BlockBackend;
+use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -23,7 +24,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend
+final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend, MultiwordBackend
 {
     /** @var Resources<int, \Closure(string, Reduction|bool, list<FloatType|IntegerType|null>): int> */
     private readonly Resources $resources;
@@ -254,6 +255,29 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
     {
         $id = $this->resources->data($values);
         return $this->buffer($this->bridge->sort($id, $values->type), $values->count(), $values->type);
+    }
+
+    public function multiword(string $operation, int $limbs, int $count, Buffer ...$operands): Buffer
+    {
+        // A per-element operand is a buffer; a broadcast one, and the
+        // modular context, a table. Maps need one buffer.
+        $kinds = [];
+        foreach (array_values($operands) as $k => $operand) {
+            $kinds[] = $k === 2 || ($operand->count() === $limbs && $count > 1) ? 'ts' : 'b';
+        }
+        if (!in_array('b', $kinds, true)) {
+            $kinds[0] = 'b';
+        }
+        $layout = implode('', $kinds);
+        $slots = [];
+        foreach (array_values($operands) as $k => $operand) {
+            $slots[] = (int) $this->resources->data($operand);
+            if ($kinds[$k] === 'ts') {
+                $slots[] = new IntegerArgument($operand->count());
+            }
+        }
+        $id = $this->bridge->multiword($operation, $limbs, str_contains($layout, 's') ? $layout : '', $slots);
+        return $this->buffer($id, $count * $limbs, IntegerType::UInt64);
     }
 
     public function compact(Buffer $values, Buffer $mask): Buffer

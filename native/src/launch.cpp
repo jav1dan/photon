@@ -168,6 +168,8 @@ static const char *failure_message(int failure) {
     return "Table index outside the table in CUDA kernel";
   case 7:
     return "Histogram value outside the bins in CUDA kernel";
+  case 8:
+    return "BigInt operand not below the modulus in CUDA kernel";
   default:
     return "Division by zero in CUDA kernel";
   }

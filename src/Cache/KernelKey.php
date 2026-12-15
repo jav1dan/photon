@@ -7,6 +7,7 @@ namespace Photon\Cache;
 use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
+use Photon\Codegen\Cuda\MultiwordGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
@@ -31,6 +32,8 @@ final readonly class KernelKey
         bool $filter = false,
         ?Reduction $fused = null,
         array $types = [],
+        /** Operation and limb count of multiword programs. */
+        string $variant = '',
     ) {
         $metadata = [
             'compiler' => '0.2.0',
@@ -39,6 +42,7 @@ final readonly class KernelKey
             'generator' => match (true) {
                 $kernel instanceof Reduction => 'reduction-' . ReductionGenerator::VERSION,
                 $kernel === Builtin::Compaction => 'compaction-' . CompactionGenerator::VERSION,
+                $kernel === Builtin::Multiword => "multiword-$variant-" . MultiwordGenerator::VERSION,
                 // Scans also depend on the operation.
                 $kernel instanceof Builtin => 'block-' . strtolower($kernel->name) . '-' . strtolower($fused->name ?? '') . '-' . BlockGenerator::VERSION,
                 // Fused filters embed map statements in compaction kernels.

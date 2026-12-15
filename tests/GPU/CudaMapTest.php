@@ -796,6 +796,62 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testBigIntegersMatchTheCpu(): void
+    {
+        mt_srand(61);
+        foreach ([64, 256, 1024] as $bits) {
+            $limbs = intdiv($bits, 64);
+            /** @return list<int> */
+            $random = static function () use ($limbs): array {
+                $value = [];
+                for ($k = 0; $k < $limbs; ++$k) {
+                    $value[] = mt_rand(PHP_INT_MIN, PHP_INT_MAX);
+                }
+                return $value;
+            };
+            $modulus = $random();
+            $modulus[0] |= 1;
+            $modulus[$limbs - 1] |= PHP_INT_MIN;
+            $modulus = array_values($modulus);
+            $hex = \Photon\Math\Multiword::hex($modulus);
+            $below = static function () use ($random, $modulus): string {
+                do {
+                    $value = $random();
+                } while (!\Photon\Math\Multiword::less($value, $modulus));
+                return \Photon\Math\Multiword::hex($value);
+            };
+            $count = $bits === 1024 ? 64 : 500;
+            $a = array_map(static fn () => $below(), range(1, $count));
+            $b = array_map(static fn () => $below(), range(1, $count));
+            $e = array_map(static fn () => \Photon\Math\Multiword::hex($random()), range(1, $count));
+            $results = [];
+            foreach ([$this->runtime(), new Runtime(new CpuBackend())] as $runtime) {
+                $big = new \Photon\Runtime\BigIntegers($runtime, $bits);
+                $m = $big->modulus($hex);
+                [$x, $y, $z, $single] = [$big->upload($a), $big->upload($b), $big->upload($e), $big->upload([$b[0]])];
+                $results[] = [
+                    $big->toHex($big->add($x, $y)),
+                    $big->toHex($big->sub($x, $y)),
+                    $big->toHex($big->mul($x, $y)),
+                    $big->toHex($big->mul($single, $y)),
+                    $big->toHex($big->modAdd($x, $y, $m)),
+                    $big->toHex($big->modSub($x, $y, $m)),
+                    $big->toHex($big->modMul($x, $y, $m)),
+                    $big->toHex($big->modMul($single, $y, $m)),
+                    $big->toHex($big->modMul($single, $single, $m)),
+                    $big->toHex($big->modPow($x, $z, $m)),
+                    $big->toHex($big->modPow($single, $z, $m)),
+                    $big->toHex($big->modPow($x, $big->upload(['0x10001']), $m)),
+                ];
+            }
+            self::assertSame($results[1], $results[0], "$bits bits");
+        }
+        $big = new \Photon\Runtime\BigIntegers($this->runtime(), 128);
+        $m = $big->modulus('340282366920938463463374607431768211297');
+        $this->expectExceptionMessage('BigInt operand not below the modulus in CUDA kernel');
+        $big->modPow($big->upload([1, '340282366920938463463374607431768211297']), $big->upload([3]), $m);
+    }
+
     public function testRangeTypedKernelsMatchTheWrappingFunctions(): void
     {
         mt_srand(13);

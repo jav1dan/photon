@@ -10,6 +10,7 @@ use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
+use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
@@ -117,6 +118,15 @@ final readonly class Runtime
     public function sort(Buffer $values): Buffer
     {
         return $this->blocks()->sort($values);
+    }
+
+    /** @internal Used by BigIntegers. */
+    public function multiword(string $operation, int $limbs, int $count, Buffer ...$operands): Buffer
+    {
+        if (!$this->backend instanceof MultiwordBackend) {
+            throw new KernelExecutionException('Backend does not support big integers');
+        }
+        return $this->backend->multiword($operation, $limbs, $count, ...$operands);
     }
 
     private function blocks(): BlockBackend

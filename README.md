@@ -258,6 +258,31 @@ repeats the CUDA order, so float scans match bit for bit. On an RTX 3060,
 to sort as Float64, and 0.9 ms to count into 256 bins. See
 [block algorithms](docs/013-blocks.md).
 
+### Big integers
+
+`BigIntegers` computes with unsigned integers of a fixed width, a multiple
+of 64 bits up to 4096, for RSA, Diffie-Hellman and elliptic-curve fields.
+
+```php
+use Photon\Runtime\BigIntegers;
+
+$big = new BigIntegers($runtime, 2048);
+$n = $big->modulus($publicModulus);                // odd, prepared once
+$signatures = $big->upload($hexOrDecimalStrings);  // one integer each
+$messages = $big->modPow($signatures, $big->upload([65537]), $n);
+print_r($big->toHex($messages));
+```
+
+Operations run element by element; an operand with one integer applies to
+every element. `add`, `sub` and `mul` wrap modulo 2^bits. `modAdd`,
+`modSub`, `modMul` and `modPow` require operands below the modulus, except
+the exponent, and return reduced results. On CUDA each thread owns one
+integer: Montgomery multiplication with masked corrections, and `modPow`
+runs a Montgomery ladder over every exponent bit, so neither branches nor
+memory addresses depend on the values. An RTX 3060 computes about 11,000
+2048-bit `modPow` with full-length exponents per second. See
+[big integers](docs/014-big-integers.md).
+
 ### Lookup tables
 
 An `array` parameter with `#[Table]` is a read-only lookup table: every

@@ -11,4 +11,5 @@ enum Builtin
     case Scan;
     case Histogram;
     case Sort;
+    case Multiword;
 }

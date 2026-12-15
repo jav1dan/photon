@@ -6,6 +6,8 @@ namespace Photon\Backend\Cpu;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\BlockBackend;
+use Photon\Backend\Contracts\MultiwordBackend;
+use Photon\Math\Multiword;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
@@ -22,7 +24,7 @@ use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Reduction;
 
-final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, BlockBackend
+final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, BlockBackend, MultiwordBackend
 {
     /** @var Resources<string, \Closure(float|int|list<float|int>...): (float|int|bool)> */
     private readonly Resources $resources;
@@ -269,6 +271,46 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
         }
         ksort($out);
         return array_values($out);
+    }
+
+    public function multiword(string $operation, int $limbs, int $count, Buffer ...$operands): Buffer
+    {
+        $integers = [];
+        $context = [];
+        foreach (array_values($operands) as $k => $operand) {
+            /** @var list<int> $limbList */
+            $limbList = IntegerType::UInt64->decode((string) $this->resources->data($operand));
+            if ($k === 2) {
+                // The context holds m, R^2 mod m and -m^-1 mod 2^64.
+                $context = $limbList;
+                continue;
+            }
+            $integers[] = array_chunk($limbList, max(1, $limbs));
+        }
+        $m = array_slice($context, 0, $limbs);
+        $square = array_slice($context, $limbs, $limbs);
+        $inverse = $context[2 * $limbs] ?? 0;
+        $out = [];
+        for ($i = 0; $i < $count; ++$i) {
+            $a = $integers[0][$i] ?? $integers[0][0];
+            $b = $integers[1][$i] ?? $integers[1][0];
+            if (str_starts_with($operation, 'mod')
+                && (!Multiword::less($a, $m) || ($operation !== 'modpow' && !Multiword::less($b, $m)))) {
+                throw new KernelExecutionException('BigInt operand not below the modulus');
+            }
+            $result = match ($operation) {
+                'add' => Multiword::add($a, $b),
+                'sub' => Multiword::sub($a, $b),
+                'mul' => Multiword::mul($a, $b),
+                'modadd' => Multiword::modAdd($a, $b, $m),
+                'modsub' => Multiword::modSub($a, $b, $m),
+                'modmul' => Multiword::modMul($a, $b, $m, $inverse, $square),
+                'modpow' => Multiword::fastPow($a, $b, $m) ?? Multiword::modPow($a, $b, $m, $inverse, $square),
+                default => throw new \InvalidArgumentException("Unknown multiword operation $operation"),
+            };
+            array_push($out, ...$result);
+        }
+        return $this->upload($out, IntegerType::UInt64);
     }
 
     public function histogram(Buffer $values, int $bins): Buffer

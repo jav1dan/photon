@@ -488,4 +488,44 @@ final class CpuRuntimeTest extends TestCase
             }
         }
     }
+
+    public function testBigIntegers(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $big = new \Photon\Runtime\BigIntegers($runtime, 128);
+        $p = '340282366920938463463374607431768211297'; // 2^128 - 159, prime
+        $m = $big->modulus($p);
+        self::assertSame('0xffffffffffffffffffffffffffffff61', $m->hex);
+        $a = $big->upload(['0xffffffffffffffffffffffffffffff60', 2, '12345678901234567890']);
+        $b = $big->upload([3]);
+        self::assertSame(3, $big->count($a));
+        self::assertSame(['2', '5', '12345678901234567893'], $big->toDecimal($big->modAdd($a, $b, $m)));
+        self::assertSame(['340282366920938463463374607431768211293', '340282366920938463463374607431768211296', '12345678901234567887'], $big->toDecimal($big->modSub($a, $b, $m)));
+        self::assertSame(['0x' . str_repeat('f', 30) . '63', '0x5', '0xab54a98ceb1f0ad5'], $big->toHex($big->add($a, $b)));
+        // add and sub wrap modulo 2^128.
+        self::assertSame(['0', '340282366920938463463374607431768211455'], $big->toDecimal($big->sub($big->upload([3, 2]), $big->upload([3]))));
+        // Fermat: a^(p-1) = 1 mod p, and a^(p-2) is the inverse of a.
+        $exponent = $big->upload(['340282366920938463463374607431768211296']);
+        self::assertSame(['1', '1', '1'], $big->toDecimal($big->modPow($a, $exponent, $m)));
+        $inverse = $big->modPow($a, $big->upload(['340282366920938463463374607431768211295']), $m);
+        self::assertSame(['1', '1', '1'], $big->toDecimal($big->modMul($a, $inverse, $m)));
+        self::assertSame(['0x9', '0x6'], $big->toHex($big->mul($big->upload([3, 2]), $b)));
+        foreach ([
+            [static fn () => $big->modulus(10), 'Expected an odd modulus above 1'],
+            [static fn () => $big->modulus(1), 'Expected an odd modulus above 1'],
+            [static fn () => $big->upload(['0x1' . str_repeat('0', 32)]), 'Value 0 is not a nonnegative integer below 2^128'],
+            [static fn () => $big->modMul($big->upload([$p]), $b, $m), 'BigInt operand not below the modulus'],
+            [static fn () => $big->add($a, $big->upload([1, 2])), 'Expected operands of equal length or a single integer'],
+            [static fn () => $big->add($a, $runtime->upload([1.0])), 'Expected a UInt64 buffer of 2-limb integers'],
+            [static fn () => $big->modAdd($a, $b, (new \Photon\Runtime\BigIntegers($runtime, 64))->modulus(7)), 'Expected a 128-bit modulus'],
+            [static fn () => new \Photon\Runtime\BigIntegers($runtime, 100), 'Expected a multiple of 64 bits from 64 to 4096'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+    }
 }
