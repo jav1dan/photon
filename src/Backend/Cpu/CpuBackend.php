@@ -134,27 +134,48 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
 
     public function reduce(Reduction $operation, Buffer $input): Buffer
     {
-        $data = $this->resources->data($input);
-        if ($this->type !== null) {
-            throw new BufferException('Reduction requires floating-point buffers');
-        }
-        if ($input->type !== FloatType::Float64) {
-            throw new BufferException('Reduction requires Float64 buffers');
-        }
+        $data = (string) $this->resources->data($input);
+        Resources::reducible($input->type, $this->type ?? FloatType::Float64, $operation);
+        $output = Resources::reduced($input->type);
         if ($input->count() === 0) {
-            if ($operation !== Reduction::Sum) {
-                throw new BufferException('Minimum and maximum require a nonempty buffer');
-            }
-            return $this->allocate(1);
+            return $this->upload(Resources::identity($operation, $output), $output);
+        }
+        if ($input->type instanceof IntegerType) {
+            /** @var non-empty-list<int> $values */
+            $values = $input->type->decode($data);
+            return $this->upload([self::integers($operation, $values, $input->type === IntegerType::UInt64)], $output);
         }
         /** @var non-empty-list<float> $values */
-        $values = array_values((array) unpack('e*', (string) $data));
+        $values = FloatType::Float64->decode($data);
         $result = match ($operation) {
             Reduction::Sum => self::sum($values),
             Reduction::Min => self::extremum($values, false),
             Reduction::Max => self::extremum($values, true),
+            default => throw new \LogicException('Unreachable'),
         };
         return $this->uploadBinary(pack('e', $result));
+    }
+
+    /**
+     * Integer operations are associative, so any order matches CUDA. Sums
+     * wrap modulo 2^64.
+     *
+     * @param non-empty-list<int> $values
+     */
+    private static function integers(Reduction $operation, array $values, bool $unsigned): int
+    {
+        $result = array_shift($values);
+        foreach ($values as $value) {
+            $result = match ($operation) {
+                Reduction::Sum => \Photon\u64\add($result, $value),
+                Reduction::BitAnd => $result & $value,
+                Reduction::BitOr => $result | $value,
+                Reduction::BitXor => $result ^ $value,
+                Reduction::Min => ($unsigned ? \Photon\u64\lt($value, $result) : $value < $result) ? $value : $result,
+                Reduction::Max => ($unsigned ? \Photon\u64\lt($result, $value) : $value > $result) ? $value : $result,
+            };
+        }
+        return $result;
     }
 
     /**
@@ -222,23 +243,16 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend
     public function compact(Buffer $values, Buffer $mask): Buffer
     {
         [$data, $flags] = $this->resources->pair($values, $mask);
-        if ($this->type !== null) {
-            throw new BufferException('Compaction requires floating-point buffers');
-        }
-        if ($values->type !== FloatType::Float64 || $mask->type !== FloatType::Float64) {
-            throw new BufferException('Compaction requires Float64 buffers');
-        }
+        $width = $values->type->width();
         $result = '';
-        foreach (str_split($flags, 8) as $index => $flag) {
-            /** @var array{1: float} $value */
-            $value = unpack('e', $flag);
+        foreach ($mask->type->decode((string) $flags) as $index => $flag) {
             // Both zeros drop the element. NaN compares unequal to zero and
             // keeps it, matching the CUDA bit test.
-            if ($value[1] != 0.0 || is_nan($value[1])) {
-                $result .= substr($data, $index * 8, 8);
+            if (is_int($flag) ? $flag !== 0 : $flag != 0.0 || is_nan($flag)) {
+                $result .= substr((string) $data, $index * $width, $width);
             }
         }
-        return $this->uploadBinary($result);
+        return $this->uploadBinary($result, $values->type);
     }
 
     public function synchronize(): void

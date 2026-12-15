@@ -170,16 +170,10 @@ final class NativeBridge
         ?Reduction $fused = null,
         array $types = [],
     ): Program {
-        if ($this->type instanceof IntegerType && (!$kernel instanceof KernelFunction || $filter || $fused !== null)) {
-            throw new BufferException('Integer buffers support only maps');
-        }
         if ($kernel instanceof KernelFunction) {
             $types = $types === [] ? Resources::defaults($kernel, $this->type) : $types;
-            if ($fused !== null && $kernel->returnType === ScalarType::Int64) {
-                throw new BufferException('Reduction requires a kernel that returns float or bool');
-            }
-            if ($filter && ($types[0] ?? null) !== $this->type) {
-                throw new BufferException("Filters require {$this->type->name} values");
+            if ($fused !== null) {
+                Resources::reducible(Resources::mapOutput($kernel, $this->type), $this->type, $fused);
             }
             if ($kernel->public !== null && ($filter || $fused !== null)) {
                 // Compaction and reduction combine values with data-dependent control flow.
@@ -197,16 +191,27 @@ final class NativeBridge
         }
         $filter = $filter && $kernel instanceof KernelFunction;
         $fused = $kernel instanceof KernelFunction && !$filter ? $fused : null;
+        if ($kernel instanceof Reduction) {
+            // A reduction takes one input; compaction takes values and a mask.
+            $types = [$types[0] ?? Resources::precision($this->type)];
+            Resources::reducible($types[0], $this->type, $kernel);
+        } elseif ($kernel instanceof Builtin) {
+            $values = $types[0] ?? $this->type;
+            $pair = [$values, $types[1] ?? $values];
+            $types = $pair;
+        }
+        $pair ??= null;
         $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types): Program {
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types, $pair): Program {
             $this->timings?->begin();
-            // Integer contexts reach only the map generator.
-            $float = $type instanceof FloatType ? $type : FloatType::Float64;
+            $input = $types[0] ?? null;
             $source = match (true) {
-                $kernel instanceof Reduction => (new ReductionGenerator())->generate($kernel, $float),
-                $kernel instanceof Builtin => (new CompactionGenerator())->generate($float),
-                $filter => $this->generator->filter($kernel, $float, $layout, $types),
-                $fused !== null => $this->generator->mapReduce($kernel, $fused, $float, $layout, $types),
+                $kernel instanceof Reduction => $input instanceof IntegerType
+                    ? (new ReductionGenerator())->integer($kernel, $input)
+                    : (new ReductionGenerator())->generate($kernel, Resources::precision($type)),
+                $kernel instanceof Builtin => (new CompactionGenerator())->generate(...($pair ?? throw new \LogicException('Missing compaction types'))),
+                $filter => $this->generator->filter($kernel, $type, $layout, $types),
+                $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout, $types),
                 default => $this->generator->generate($kernel, $type, $layout, $types),
             };
             $this->timings?->end('codegen');
@@ -242,12 +247,28 @@ final class NativeBridge
      */
     public function loadFilter(KernelDefinition $kernel, string $layout = '', array $types = []): int
     {
-        $program = $this->compile($kernel->ir, layout: $layout, filter: true, types: $types);
+        $types = $types === [] ? Resources::defaults($kernel->ir, $this->type) : $types;
+        $values = $types[0] ?? $this->type;
+        return $this->module(
+            $this->compile($kernel->ir, layout: $layout, filter: true, types: $types),
+            ReductionGenerator::entry('photon_filter', $values, $layout),
+            $layout,
+            2,
+            $values->width(),
+        );
+    }
+
+    /**
+     * Load a compiled program once per context. Kinds follow
+     * photon_module_kind: 0 map, 1 reduction, 2 compaction, 3 map-reduction.
+     */
+    private function module(Program $program, string $entry, string $layout, int $kind, int $width): int
+    {
         $key = $program->key->hash;
         if (!isset($this->modules[$key])) {
             $module = $this->api->new('photon_id[1]');
             $this->timings?->begin();
-            $this->check($this->api->photon_filter_load($this->context, $program->ptx, $layout, $module));
+            $this->check($this->api->photon_module_load_entry($this->context, $program->ptx, $entry, $layout, $kind, $width, $module));
             $this->timings?->end('module');
             $this->modules[$key] = $this->id($module);
         }
@@ -274,16 +295,14 @@ final class NativeBridge
      */
     public function loadMapReduce(KernelDefinition $kernel, Reduction $operation, string $layout = '', array $types = []): int
     {
-        $program = $this->compile($kernel->ir, layout: $layout, fused: $operation, types: $types);
-        $key = $program->key->hash;
-        if (!isset($this->modules[$key])) {
-            $module = $this->api->new('photon_id[1]');
-            $this->timings?->begin();
-            $this->check($this->api->photon_map_reduce_load($this->context, $program->ptx, $layout, $module));
-            $this->timings?->end('module');
-            $this->modules[$key] = $this->id($module);
-        }
-        return $this->modules[$key];
+        $output = Resources::reduced(Resources::mapOutput($kernel->ir, $this->type));
+        return $this->module(
+            $this->compile($kernel->ir, layout: $layout, fused: $operation, types: $types),
+            ReductionGenerator::entry('photon_map_reduce', Resources::mapOutput($kernel->ir, $this->type), $layout),
+            $layout,
+            3,
+            $output->width(),
+        );
     }
 
     /** @param list<int|float|IntegerArgument> $handles */
@@ -314,33 +333,41 @@ final class NativeBridge
         return $this->modules[$key];
     }
 
-    public function reduce(Reduction $operation, int $input): int
+    /** Reduce a nonempty buffer of this type into a new one-element buffer. */
+    public function reduce(Reduction $operation, int $input, FloatType|IntegerType|null $type = null): int
     {
-        $program = $this->compile($operation);
-        $key = $program->key->hash;
-        if (!isset($this->modules[$key])) {
-            $module = $this->api->new('photon_id[1]');
-            $this->check($this->api->photon_reduction_load($this->context, $program->ptx, $module));
-            $this->modules[$key] = $this->id($module);
-        }
+        $type ??= Resources::precision($this->type);
+        $program = $this->compile($operation, types: [$type]);
         $out = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_reduce($this->context, $this->modules[$key], $input, $out));
+        if ($type instanceof IntegerType) {
+            // Integer reductions run as map-reductions of the input elements.
+            $module = $this->module($program, ReductionGenerator::entry('photon_reduce', $type), '', 3, 8);
+            $ids = $this->slots([$input]);
+            $this->check($this->api->photon_map_reduce($this->context, $module, $ids, 1, $out));
+            return $this->id($out);
+        }
+        $module = $this->module($program, ReductionGenerator::entry('photon_reduce', $type), '', 1, $type->width());
+        $this->check($this->api->photon_reduce($this->context, $module, $input, $out));
         return $this->id($out);
     }
 
-    /** @return array{int, int} Output handle and its length. */
-    public function compact(int $values, int $mask): array
-    {
-        $program = $this->compile(Builtin::Compaction);
-        $key = $program->key->hash;
-        if (!isset($this->modules[$key])) {
-            $module = $this->api->new('photon_id[1]');
-            $this->check($this->api->photon_compaction_load($this->context, $program->ptx, $module));
-            $this->modules[$key] = $this->id($module);
-        }
+    /**
+     * Keep the values whose mask element is nonzero, of any element types.
+     *
+     * @return array{int, int} Output handle and its length.
+     */
+    public function compact(
+        int $values,
+        int $mask,
+        FloatType|IntegerType|null $type = null,
+        FloatType|IntegerType|null $flags = null,
+    ): array {
+        $type ??= $this->type;
+        $program = $this->compile(Builtin::Compaction, types: [$type, $flags ?? $type]);
+        $module = $this->module($program, ReductionGenerator::entry('photon_compact', $type), '', 2, $type->width());
         $out = $this->api->new('photon_id[1]');
         $count = $this->api->new('photon_id[1]');
-        $this->check($this->api->photon_compact($this->context, $this->modules[$key], $values, $mask, $out, $count));
+        $this->check($this->api->photon_compact($this->context, $module, $values, $mask, $out, $count));
         return [$this->id($out), $this->id($count)];
     }
 

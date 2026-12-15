@@ -66,8 +66,12 @@ public:
   const Kind kind;
   unsigned arity = 0;
   unsigned threads = 0;
-  // Map output element width; zero selects the context width.
+  // Element width of outputs and reduction passes; zero selects the
+  // context width.
   unsigned width = 0;
+  unsigned output_width(unsigned fallback) const {
+    return width ? width : fallback;
+  }
   Module(const std::string &ptx, const photon_device &device, const char *entry,
          const std::string &layout = "", Kind kind = Kind::Map);
   Module(const Module &) = delete;

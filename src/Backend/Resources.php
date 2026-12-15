@@ -14,6 +14,7 @@ use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\KernelDefinition;
+use Photon\Runtime\Reduction;
 
 /**
  * Non-owning indexes scoped to one backend. Handles retain their release
@@ -98,6 +99,54 @@ final class Resources
             ScalarType::Int64 => $backend instanceof IntegerType ? $backend : IntegerType::Int64,
             ScalarType::Float64 => $backend instanceof FloatType ? $backend : FloatType::Float64,
             ScalarType::Boolean => $backend,
+        };
+    }
+
+    /** Float type that kernels on this backend compute in. */
+    public static function precision(FloatType|IntegerType $backend): FloatType
+    {
+        return $backend === FloatType::Float32 ? FloatType::Float32 : FloatType::Float64;
+    }
+
+    /**
+     * Float reductions take buffers of the backend precision, integer
+     * reductions any integer type.
+     */
+    public static function reducible(FloatType|IntegerType $type, FloatType|IntegerType $backend, Reduction $operation): void
+    {
+        if ($type instanceof IntegerType) {
+            return;
+        }
+        if (in_array($operation, [Reduction::BitAnd, Reduction::BitOr, Reduction::BitXor], true)) {
+            throw new BufferException('Bitwise reductions require integer buffers');
+        }
+        $precision = self::precision($backend);
+        if ($type !== $precision) {
+            throw new BufferException("Reduction requires {$precision->name} or integer buffers");
+        }
+    }
+
+    /**
+     * Result of reducing an empty buffer: the identity of the operation.
+     *
+     * @return list<float>|list<int>
+     */
+    public static function identity(Reduction $operation, FloatType|IntegerType $type): array
+    {
+        return match ($operation) {
+            Reduction::Min, Reduction::Max => throw new BufferException('Minimum and maximum require a nonempty buffer'),
+            Reduction::BitAnd => [-1],
+            default => $type instanceof IntegerType ? [0] : [0.0],
+        };
+    }
+
+    /** Result type of a reduction: 64-bit for integers, signed for Int32 and Int64 inputs. */
+    public static function reduced(FloatType|IntegerType $type): FloatType|IntegerType
+    {
+        return match ($type) {
+            IntegerType::Int32, IntegerType::Int64 => IntegerType::Int64,
+            IntegerType::UInt8, IntegerType::UInt32, IntegerType::UInt64 => IntegerType::UInt64,
+            default => $type,
         };
     }
 

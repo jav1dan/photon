@@ -1,9 +1,10 @@
 # Reductions
 
 Runtime delegates reductions to backends implementing `ReductionBackend`.
-The CUDA backend supports Sum, Min and Max on one Float32 or Float64 buffer.
-The CPU backend supports them on its Float64 buffers.
-The result is a new one-element device buffer of the same type. Input
+Float reductions support Sum, Min and Max on buffers of the backend
+precision: Float32 on Float32 backends and Float64 otherwise, which
+includes integer backends and the CPU backend. A float result is a new
+one-element buffer of the same type. Integer buffers are described below. Input
 ownership and contents remain unchanged. Empty sums allocate one zero on
 the device. Empty extrema raise BufferException. NaN propagates through
 all three operations. Parallel addition may round differently from a PHP
@@ -78,3 +79,24 @@ On the RTX 3060, a Float64 dot product of 50 million elements takes
 of input reads. A Float32 `norm` takes 1.3 ms instead of 2.5 ms.
 Kernels limited by FP64 arithmetic gain less: Float64 `norm` drops from
 9.1 to 7.6 ms.
+
+## Integer reductions
+
+Every backend reduces buffers of every integer type with Sum, Min, Max,
+BitAnd, BitOr and BitXor. Elements widen to 64 bits as kernels read them:
+Int32 sign-extends and the unsigned types zero-extend. Sums wrap modulo
+2^64, like `u64\add()`, instead of overflowing to float. Min and Max order
+signed values numerically and UInt64 values unsigned. The result is a
+one-element Int64 buffer for Int32 and Int64 inputs and UInt64 otherwise.
+Empty sums, ORs and XORs return 0 and an empty AND returns all ones.
+
+Integer operations are associative and commutative, so the CPU backend
+combines in input order and still matches CUDA bit for bit. CUDA runs them
+as two-pass map-reductions over 64-bit partial results. On an RTX 3060 a
+sum of 50 million UInt32 elements takes 0.67 ms and of Int64 elements
+1.24 ms.
+
+`mapReduce()` reduces what `map()` would store: a kernel with an int or
+bool result reduces its output type as above, so `#[Output(UInt8)]` keeps
+the low byte of each value first. A float output must have the backend
+precision. Bitwise reductions reject float buffers.

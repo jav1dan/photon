@@ -5,12 +5,66 @@ declare(strict_types=1);
 namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 use Photon\Runtime\Reduction;
 
 final class ReductionGenerator
 {
     // Bump on any change to the emitted source to invalidate cached PTX.
-    public const VERSION = '3';
+    public const VERSION = '4';
+
+    /**
+     * Entry names: the base, _f32 for Float32 or the lowercase integer type,
+     * and the argument layout.
+     */
+    public static function entry(string $base, FloatType|IntegerType $type, string $layout = ''): string
+    {
+        $name = $base . match (true) {
+            $type === FloatType::Float32 => '_f32',
+            $type instanceof IntegerType => '_' . strtolower($type->name),
+            default => '',
+        };
+        return $layout === '' ? $name : "{$name}_$layout";
+    }
+
+    /**
+     * Integer reduction of input0 as a two-entry map-reduction module. The
+     * first pass reads the elements and writes 64-bit partial results, which
+     * the _fold entry combines. Sums wrap modulo 2^64.
+     */
+    public function integer(Reduction $operation, IntegerType $type): string
+    {
+        return self::integers(
+            $operation,
+            $type,
+            self::entry('photon_reduce', $type),
+            'const ' . Symbols::element($type) . '* input0',
+            self::widen($type, 'input0[%s]'),
+        );
+    }
+
+    /** Extend an element of this type to the 64-bit accumulator. */
+    public static function widen(IntegerType $type, string $value): string
+    {
+        return in_array($type, [IntegerType::Int32, IntegerType::Int64], true)
+            ? "(unsigned long long)(long long)($value)"
+            : "(unsigned long long)($value)";
+    }
+
+    /**
+     * Integer map-reduction kernels. $value is a sprintf format for the
+     * accumulator value of the index variable, see widen().
+     */
+    public static function integers(
+        Reduction $operation,
+        IntegerType $type,
+        string $entry,
+        string $inputs,
+        string $value,
+    ): string {
+        return self::kernel($operation, $type, $entry, $inputs, ', int* status', $value)
+            . self::kernel($operation, $type, "{$entry}_fold", 'const unsigned long long* input', '', 'input[%s]');
+    }
 
     public function generate(Reduction $operation, FloatType $type): string
     {
@@ -59,18 +113,34 @@ final class ReductionGenerator
 
     private static function kernel(
         Reduction $operation,
-        FloatType $type,
+        FloatType|IntegerType $type,
         string $entry,
         string $inputs,
         string $trailing,
         string $load,
     ): string {
+        if ($type instanceof IntegerType) {
+            // Unsigned arithmetic wraps without undefined behavior. Elements
+            // narrower than 64 bits are nonnegative after zero extension, so
+            // only UInt64 needs an unsigned order.
+            $order = $type === IntegerType::UInt64 ? 'b %s a' : '(long long)b %s (long long)a';
+            $combine = match ($operation) {
+                Reduction::Sum => 'a + b',
+                Reduction::BitAnd => 'a & b',
+                Reduction::BitOr => 'a | b',
+                Reduction::BitXor => 'a ^ b',
+                Reduction::Min => sprintf($order, '<') . ' ? b : a',
+                Reduction::Max => sprintf($order, '>') . ' ? b : a',
+            };
+            return self::body($entry, $inputs, $trailing, 'unsigned long long', $load, "a = $combine;", '', $combine, 'false');
+        }
+        if (in_array($operation, [Reduction::BitAnd, Reduction::BitOr, Reduction::BitXor], true)) {
+            throw new \InvalidArgumentException('Bitwise reductions require integer elements');
+        }
         $single = $type === FloatType::Float32;
         $scalar = $single ? 'float' : 'double';
         $suffix = $single ? 'f' : '';
         $quiet = $single ? '__uint_as_float(0x7fc00000u)' : '__longlong_as_double(0x7ff8000000000000ll)';
-        $first = sprintf($load, 'i');
-        $next = sprintf($load, 'j');
         $combine = match ($operation) {
             Reduction::Sum => 'a + b',
             Reduction::Min => "photon_isnan(a) || photon_isnan(b) ? a + b : fmin{$suffix}(a, b)",
@@ -85,7 +155,22 @@ final class ReductionGenerator
                 "if (seen) a = $quiet;",
             ],
         };
+        return self::body($entry, $inputs, $trailing, $scalar, $load, $leaf, $finish, $combine, 'photon_isnan(a)');
+    }
 
+    private static function body(
+        string $entry,
+        string $inputs,
+        string $trailing,
+        string $scalar,
+        string $load,
+        string $leaf,
+        string $finish,
+        string $combine,
+        string $nan,
+    ): string {
+        $first = sprintf($load, 'i');
+        $next = sprintf($load, 'j');
         return <<<CUDA
         extern "C" __global__ void {$entry}(
             $inputs, $scalar* output, unsigned long long n$trailing)
@@ -97,7 +182,7 @@ final class ReductionGenerator
             $scalar a = 0;
             if (i < n) {
                 a = $first;
-                bool seen = photon_isnan(a);
+                bool seen = $nan;
                 for (unsigned long long j = i + stride; j < n; j += stride) {
                     $scalar b = $next;
                     $leaf

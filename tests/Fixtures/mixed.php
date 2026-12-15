@@ -79,3 +79,21 @@ function compare(int $n, float $x): int
     }
     return $bits;
 }
+
+#[Kernel]
+function odd(int $x): bool
+{
+    return ($x & 1) === 1;
+}
+
+#[Kernel]
+function lowBits(int $x, int $mask): int
+{
+    return $x & $mask;
+}
+
+#[Kernel]
+function toFloat(int $x): float
+{
+    return ($x & 0xFF) - 100.5;
+}

@@ -149,21 +149,21 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
     public function filter(CompiledKernel|KernelDefinition $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer
     {
         $this->resources->data($values);
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Filters require floating-point buffers');
-        }
-        if ($values->type !== $this->type) {
-            throw new BufferException("Filters require {$this->type->name} values");
-        }
-        return $this->resources->execute(
+        $result = $this->resources->execute(
             $this,
             $predicate,
             [$values, ...array_values($arguments)],
-            function (\Closure $resolve, array $handles, int $length, array $types): Buffer {
+            function (\Closure $resolve, array $handles, int $length, array $types) use ($values): Buffer {
                 [$id, $length] = $this->bridge->filter($resolve(self::layout($handles), true, $types), $handles);
-                return $this->buffer($id, $length);
+                return $this->buffer($id, $length, $values->type);
             },
         );
+        if ($result->count() === 0 && $result->type !== $values->type) {
+            // Empty inputs skip the launch; keep the value type.
+            $result->release();
+            return $this->allocate(0, $values->type);
+        }
+        return $result;
     }
 
     /** @internal Run an extra launch and discard the output after timing it. */
@@ -184,44 +184,33 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
     public function reduce(Reduction $operation, Buffer $input): Buffer
     {
         $id = $this->resources->data($input);
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Reduction requires floating-point buffers');
-        }
-        if ($input->type !== $this->type) {
-            throw new BufferException("Reduction requires {$this->type->name} buffers");
-        }
+        Resources::reducible($input->type, $this->type, $operation);
+        $output = Resources::reduced($input->type);
         if ($input->count() === 0) {
-            if ($operation !== Reduction::Sum) {
-                throw new BufferException('Minimum and maximum require a nonempty buffer');
-            }
-            return $this->allocate(1);
+            return $this->upload(Resources::identity($operation, $output), $output);
         }
-        return $this->buffer($this->bridge->reduce($operation, $id), 1);
+        return $this->buffer($this->bridge->reduce($operation, $id, $input->type), 1, $output);
     }
 
     public function mapReduce(Reduction $operation, CompiledKernel|KernelDefinition $kernel, Buffer|float|int ...$inputs): Buffer
     {
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Reduction requires floating-point buffers');
-        }
-        if (($kernel instanceof CompiledKernel ? $kernel->result : $kernel->ir->returnType) === ScalarType::Int64) {
-            throw new BufferException('Reduction requires a kernel that returns float or bool');
-        }
+        $mapped = $kernel instanceof CompiledKernel
+            ? $this->resources->output($kernel->result, $kernel->output)
+            : Resources::mapOutput($kernel->ir, $this->type);
+        Resources::reducible($mapped, $this->type, $operation);
+        $output = Resources::reduced($mapped);
         $result = $this->resources->execute(
             $this,
             $kernel,
             array_values($inputs),
-            function (\Closure $resolve, array $handles, int $length, array $types) use ($operation): Buffer {
-                return $this->buffer($this->bridge->mapReduce($resolve(self::layout($handles), $operation, $types), $handles), 1);
+            function (\Closure $resolve, array $handles, int $length, array $types) use ($operation, $output): Buffer {
+                return $this->buffer($this->bridge->mapReduce($resolve(self::layout($handles), $operation, $types), $handles), 1, $output);
             },
         );
         // Empty inputs skip the launch and return an empty buffer.
         if ($result->count() === 0) {
             $result->release();
-            if ($operation !== Reduction::Sum) {
-                throw new BufferException('Minimum and maximum require a nonempty buffer');
-            }
-            return $this->allocate(1);
+            return $this->upload(Resources::identity($operation, $output), $output);
         }
         return $result;
     }
@@ -229,17 +218,11 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend
     public function compact(Buffer $values, Buffer $mask): Buffer
     {
         [$data, $flags] = $this->resources->pair($values, $mask);
-        if ($this->type instanceof IntegerType) {
-            throw new BufferException('Compaction requires floating-point buffers');
-        }
-        if ($values->type !== $this->type || $mask->type !== $this->type) {
-            throw new BufferException("Compaction requires {$this->type->name} buffers");
-        }
         if ($values->count() === 0) {
-            return $this->allocate(0);
+            return $this->allocate(0, $values->type);
         }
-        [$id, $length] = $this->bridge->compact($data, $flags);
-        return $this->buffer($id, $length);
+        [$id, $length] = $this->bridge->compact($data, $flags, $values->type, $mask->type);
+        return $this->buffer($id, $length, $values->type);
     }
 
     /**

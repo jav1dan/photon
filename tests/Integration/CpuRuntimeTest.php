@@ -33,7 +33,7 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([7.0], $this->runtime->reduce(Reduction::Max, $values)->toArray());
         self::assertSame([3.0, -2.0, 7.0, 4.0], $values->toArray());
         $nan = $this->runtime->upload([1.0, NAN, 2.0]);
-        foreach (Reduction::cases() as $operation) {
+        foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
             self::assertNan($this->runtime->reduce($operation, $nan)->toArray()[0]);
         }
         // -0.0 orders below +0.0 in either order, as CUDA fmin and fmax do.
@@ -135,8 +135,7 @@ final class CpuRuntimeTest extends TestCase
             [fn () => $runtime->map('Mixed\\scale', $gains, $gains), 'Argument 1 requires an int or an integer buffer'],
             [fn () => $runtime->map('Mixed\\scale', $samples, $samples), 'Argument 2 requires a float or a floating-point buffer'],
             [fn () => $runtime->map('Mixed\\bucket', $x, $levels, 1.0), 'Argument 3 requires an int or an integer buffer'],
-            [fn () => $runtime->reduce(Reduction::Sum, $gains), 'Reduction requires Float64 buffers'],
-            [fn () => $runtime->compact($samples, $x), 'Compaction requires Float64 buffers'],
+            [fn () => $runtime->reduce(Reduction::Sum, $gains), 'Reduction requires Float64 or integer buffers'],
         ] as [$call, $message]) {
             try {
                 $call();
@@ -194,7 +193,6 @@ final class CpuRuntimeTest extends TestCase
         foreach ([
             fn () => $runtime->map('Bits\float', $one),
             fn () => $runtime->map('Bits\shift', $one, 1.0),
-            fn () => $runtime->reduce(Reduction::Sum, $one),
             fn () => $this->runtime->map('Bits\identity', $this->runtime->upload([1.0])),
         ] as $call) {
             try {

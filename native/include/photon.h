@@ -85,6 +85,21 @@ int photon_map_reduce_load(photon_context *ctx, const char *ptx,
 int photon_map_reduce(photon_context *ctx, photon_id module,
                       const photon_id *inputs, unsigned int arity,
                       photon_id *out);
+typedef enum {
+  PHOTON_MODULE_MAP = 0,
+  PHOTON_MODULE_REDUCTION = 1,
+  PHOTON_MODULE_COMPACTION = 2,
+  PHOTON_MODULE_MAP_REDUCTION = 3
+} photon_module_kind;
+
+/* Load any generated module by its entry name. Compaction modules also
+ * define entry_scan and entry_scatter, and map-reduction modules
+ * entry_fold. Outputs and reduction passes have width bytes per element
+ * (1, 4 or 8). Layouts follow photon_module_load_layout; reductions take
+ * an empty layout. Launch with the operation that matches the kind. */
+int photon_module_load_entry(photon_context *ctx, const char *ptx,
+                             const char *entry, const char *layout, int kind,
+                             unsigned width, photon_id *module);
 /* A map module whose output elements have width bytes (1, 4 or 8). The
  * entry name follows that width. Input buffers may have any width. */
 int photon_map_load(photon_context *ctx, const char *ptx, const char *layout,

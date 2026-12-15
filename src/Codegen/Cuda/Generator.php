@@ -77,7 +77,7 @@ final class Generator
     /** @param list<FloatType|IntegerType|null> $types */
     public function filter(
         KernelFunction $kernel,
-        FloatType $type = FloatType::Float64,
+        FloatType|IntegerType $type = FloatType::Float64,
         string $layout = '',
         array $types = [],
     ): string {
@@ -93,11 +93,12 @@ final class Generator
             throw new \InvalidArgumentException('The first filter input must be a buffer');
         }
         // The scatter kernel adds offsets, output, length and status slots.
-        if (($types[0] ?? $type) !== $type) {
-            throw new \InvalidArgumentException("Filters keep {$type->name} values");
+        if (!$kernel->parameters) {
+            throw new \InvalidArgumentException('A filter needs a value parameter');
         }
+        $values = $types[0] ?? Resources::preferred($kernel->parameters[0]->type, $type);
         [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 508, 'return %s;', $types);
-        $entry = self::entry($type === FloatType::Float32 ? 'photon_filter_f32' : 'photon_filter', $layout);
+        $entry = ReductionGenerator::entry('photon_filter', $values, $layout);
         $parameters = implode(",\n    ", $signature);
         $arguments = implode(', ', array_map(static fn (int $k): string => "input$k", array_keys($signature)));
         $predicate = <<<CUDA
@@ -114,7 +115,7 @@ final class Generator
         CUDA;
         return $predicate . CompactionGenerator::kernels(
             $entry,
-            $this->scalar($type),
+            Symbols::element($values),
             $parameters,
             "photon_predicate($arguments, i, status)",
         );
@@ -125,28 +126,60 @@ final class Generator
      * the first reduction pass evaluates for each index, so no map result is
      * written. Bool kernels contribute 1.0 or 0.0, as maps store them.
      */
-    /** @param list<FloatType|IntegerType|null> $types */
+    /**
+     * The reduction combines the map output: an integer output reduces as
+     * 64-bit integers, and a float output must have the kernel precision.
+     *
+     * @param list<FloatType|IntegerType|null> $types
+     */
     public function mapReduce(
         KernelFunction $kernel,
         Reduction $operation,
-        FloatType $type = FloatType::Float64,
+        FloatType|IntegerType $type = FloatType::Float64,
         string $layout = '',
         array $types = [],
     ): string {
-        if ($kernel->returnType === ScalarType::Int64) {
+        $output = Resources::mapOutput($kernel, $type);
+        $precision = $type === FloatType::Float32 ? FloatType::Float32 : FloatType::Float64;
+        if ($output instanceof FloatType && $output !== $precision) {
             throw new CompilationException(
                 'PHT4002',
                 $kernel->position->file,
                 $kernel->position->line,
-                'Reduction requires a kernel that returns float or bool',
+                "Reduction requires {$precision->name} or integer map outputs",
             );
         }
         // The first pass adds output, length and status slots, as maps do.
         [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'return %s;', $types);
-        $entry = self::entry($type === FloatType::Float32 ? 'photon_map_reduce_f32' : 'photon_map_reduce', $layout);
+        $entry = ReductionGenerator::entry('photon_map_reduce', $output, $layout);
         $parameters = implode(",\n    ", $signature);
         $arguments = implode(', ', array_map(static fn (int $k): string => "input$k", array_keys($signature)));
-        $scalar = $this->scalar($type);
+        if ($output instanceof IntegerType) {
+            $result = $kernel->returnType === ScalarType::Boolean ? 'bool' : 'long long';
+            $value = <<<CUDA
+            $helpers
+            static __device__ __forceinline__ $result photon_value(
+                $parameters,
+                unsigned long long i,
+                int* status)
+            {
+            $declarations
+            $body
+            }
+
+
+            CUDA;
+            // Reduce the values that a map would store.
+            $element = Symbols::element($output);
+            return $value . ReductionGenerator::integers(
+                $operation,
+                $output,
+                $entry,
+                implode(', ', $signature),
+                ReductionGenerator::widen($output, "($element)photon_value($arguments, %s, status)"),
+            );
+        }
+        $scalar = $this->scalar($precision);
         $value = <<<CUDA
         $helpers
         static __device__ __forceinline__ $scalar photon_value(
@@ -162,7 +195,7 @@ final class Generator
         CUDA;
         return $value . ReductionGenerator::fused(
             $operation,
-            $type,
+            $precision,
             $entry,
             implode(', ', $signature),
             "photon_value($arguments, %s, status)",

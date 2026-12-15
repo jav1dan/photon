@@ -20,6 +20,12 @@
 - The CPU backend supports `reduce()` and `mapReduce()`. It adds in the order
   of the CUDA reduction, so Float64 sums match CUDA bit for bit and the CPU
   can serve as a reference.
+- Integer reductions, filters and compaction on every backend. `Reduction`
+  gains `BitAnd`, `BitOr` and `BitXor`; integer sums wrap modulo 2^64 and
+  reduce into a 64-bit buffer, and Min and Max order UInt64 unsigned.
+  `compact()` and `filter()` keep values of any element type, with masks of
+  any type. `photon_module_load_entry` loads any generated module with an
+  explicit entry, kind and output width.
 - Mixed element types. `upload()`, `uploadBinary()` and `allocate()` take an
   optional `FloatType` or `IntegerType`, so one map can read buffers of
   different types, and kernels may mix `int` and `float` parameters. Int

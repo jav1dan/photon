@@ -101,6 +101,27 @@ final class CudaGeneratorTest extends TestCase
         $generator->generate($bucket, FloatType::Float64, '', [], FloatType::Float64);
     }
 
+    public function testIntegerReductionsAndCompaction(): void
+    {
+        $generator = new ReductionGenerator();
+        $sum = $generator->integer(Reduction::Sum, IntegerType::Int32);
+        self::assertStringContainsString('void photon_reduce_int32(', $sum);
+        self::assertStringContainsString('void photon_reduce_int32_fold(', $sum);
+        self::assertStringContainsString('(unsigned long long)(long long)(input0[i])', $sum);
+        self::assertStringContainsString('(long long)b < (long long)a ? b : a', $generator->integer(Reduction::Min, IntegerType::UInt8));
+        self::assertStringContainsString('values[lane] = b < a ? b : a;', $generator->integer(Reduction::Min, IntegerType::UInt64));
+        self::assertStringContainsString('a = a ^ b;', $generator->integer(Reduction::BitXor, IntegerType::UInt32));
+        $compact = (new \Photon\Codegen\Cuda\CompactionGenerator())->generate(IntegerType::UInt8, FloatType::Float32);
+        self::assertStringContainsString('photon_compact_uint8_scatter(', $compact);
+        self::assertStringContainsString('unsigned char* out,', $compact);
+        self::assertStringContainsString('photon_keep(float x)', $compact);
+        $fused = (new Generator())->mapReduce((new Compiler())->compile('Mixed\\lowBits'), Reduction::Max, FloatType::Float64, '', [IntegerType::UInt8, null]);
+        self::assertStringContainsString('void photon_map_reduce_int64(', $fused);
+        self::assertStringContainsString('(long long)photon_value(', $fused);
+        $this->expectException(\InvalidArgumentException::class);
+        $generator->generate(Reduction::BitAnd, FloatType::Float64);
+    }
+
     public function testDeclaredRangesAreCheckedUnlessTheElementTypeImpliesThem(): void
     {
         $compiler = new Compiler();

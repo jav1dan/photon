@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Photon\Codegen\Cuda;
 
 use Photon\Memory\FloatType;
+use Photon\Memory\IntegerType;
 
 /**
  * Stable stream compaction over tiles of 2,048 elements: 256 threads process
@@ -16,29 +17,33 @@ final class CompactionGenerator
 {
     // Bump on any change to the emitted source to invalidate cached PTX,
     // including fused filters, which embed these kernels.
-    public const VERSION = '2';
+    public const VERSION = '3';
 
-    /** Builtin compaction of input0 by the mask in input1. */
-    public function generate(FloatType $type): string
+    /** Builtin compaction of input0 by the mask in input1; the mask type defaults to the value type. */
+    public function generate(FloatType|IntegerType $type, FloatType|IntegerType|null $mask = null): string
     {
-        $single = $type === FloatType::Float32;
-        $scalar = $single ? 'float' : 'double';
+        $mask ??= $type;
+        $flag = Symbols::element($mask);
         // A nonzero mask keeps the element. Testing the bits instead of
         // comparing with zero keeps FP64 units out of the loop. Both signed
         // zeros drop the element. NaN compares unequal to zero and keeps it.
-        $cast = $single ? '__float_as_uint' : '__double_as_longlong';
-        $magnitude = $single ? '0x7fffffffu' : '0x7fffffffffffffffull';
+        $test = match ($mask) {
+            FloatType::Float32 => '(__float_as_uint(x) & 0x7fffffffu) != 0',
+            FloatType::Float64 => '(__double_as_longlong(x) & 0x7fffffffffffffffull) != 0',
+            default => 'x != 0',
+        };
         $keep = <<<CUDA
-        static __device__ __forceinline__ bool photon_keep($scalar x)
+        static __device__ __forceinline__ bool photon_keep($flag x)
         {
-            return ($cast(x) & $magnitude) != 0;
+            return $test;
         }
 
         CUDA;
+        $element = Symbols::element($type);
         return $keep . self::kernels(
-            $single ? 'photon_compact_f32' : 'photon_compact',
-            $scalar,
-            "const $scalar* input0,\n    const $scalar* input1",
+            ReductionGenerator::entry('photon_compact', $type),
+            $element,
+            "const $element* input0,\n    const $flag* input1",
             'photon_keep(input1[i])',
         );
     }

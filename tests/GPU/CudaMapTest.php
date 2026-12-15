@@ -63,14 +63,14 @@ final class CudaMapTest extends TestCase
             $max = $runtime->reduce(Reduction::Max, $negative);
             self::assertSame([-2.5], $runtime->map('First\add', $max, 1.0)->toArray());
             $nan = $runtime->upload([2.0, NAN, 1.0]);
-            foreach (Reduction::cases() as $operation) {
+            foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                 self::assertNan($runtime->reduce($operation, $nan)->toArray()[0]);
             }
             // NaN inside a grid-stride tail, far beyond the first pass.
             foreach ([0, 2049, 600000] as $at) {
                 $values = array_fill(0, 600001, 1.0);
                 $tail = $runtime->upload(array_values(array_replace($values, [$at => NAN])));
-                foreach (Reduction::cases() as $operation) {
+                foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                     self::assertNan($runtime->reduce($operation, $tail)->toArray()[0], "$operation->name at $at");
                 }
             }
@@ -240,9 +240,6 @@ final class CudaMapTest extends TestCase
         } catch (KernelExecutionException $error) {
             self::assertStringContainsString('returns bool', $error->getMessage());
         }
-        $integers = $this->runtime(IntegerType::Int32);
-        $this->expectException(BufferException::class);
-        $integers->compact($integers->allocate(1), $integers->allocate(1));
     }
 
     public function testMapReduceMatchesReducingTheMap(): void
@@ -253,7 +250,7 @@ final class CudaMapTest extends TestCase
             foreach ([1, 255, 2048, 2049, 262145, 600001] as $length) {
                 $x = $runtime->upload(self::sample($length, $length));
                 $y = $runtime->upload(self::sample($length, $length + 1));
-                foreach (Reduction::cases() as $operation) {
+                foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                     $map = $runtime->map($norm, $x, $y);
                     $expected = $runtime->reduce($operation, $map)->toBinary();
                     $map->release();
@@ -276,7 +273,7 @@ final class CudaMapTest extends TestCase
             self::assertSame([1.0], $runtime->mapReduce(Reduction::Sum, 'Predicate\special', $values)->toArray());
             self::assertSame([0.0], $runtime->mapReduce(Reduction::Min, 'Predicate\above', $values, 2.0)->toArray());
             // NaN from the kernel and from the input reach every reduction.
-            foreach (Reduction::cases() as $operation) {
+            foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                 self::assertNan($runtime->mapReduce($operation, 'First\single', $values)->toArray()[0]);
             }
         }
@@ -295,7 +292,7 @@ final class CudaMapTest extends TestCase
             $values = array_values(array_replace($values, [intdiv($length, 2) => -0.0]));
             $x = $gpu->upload($values);
             $y = $cpu->upload($values);
-            foreach (Reduction::cases() as $operation) {
+            foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                 self::assertSame(
                     bin2hex($gpu->reduce($operation, $x)->toBinary()),
                     bin2hex($cpu->reduce($operation, $y)->toBinary()),
@@ -366,11 +363,64 @@ final class CudaMapTest extends TestCase
         $runtime->reduce(Reduction::Sum, $foreign);
     }
 
-    public function testReductionRejectsIntegerStorage(): void
+    public function testIntegerReductionsFiltersAndCompactionMatchTheCpu(): void
     {
-        $runtime = $this->runtime(IntegerType::Int32);
-        $this->expectException(BufferException::class);
-        $runtime->reduce(Reduction::Sum, $runtime->allocate(1));
+        mt_srand(23);
+        foreach ([IntegerType::UInt8, IntegerType::Int32, IntegerType::UInt32, IntegerType::Int64, IntegerType::UInt64] as $type) {
+            [$low, $high] = match ($type) {
+                IntegerType::UInt8 => [0, 255],
+                IntegerType::Int32 => [-0x80000000, 0x7FFFFFFF],
+                IntegerType::UInt32 => [0, 0xFFFFFFFF],
+                default => [PHP_INT_MIN, PHP_INT_MAX],
+            };
+            foreach ([1, 7, 2049, 300001] as $length) {
+                $values = [];
+                for ($i = 0; $i < $length; ++$i) {
+                    $values[] = mt_rand($low, $high);
+                }
+                $results = [];
+                foreach ([$this->runtime(), new Runtime(new CpuBackend())] as $runtime) {
+                    $buffer = $runtime->upload($values, $type);
+                    $result = [];
+                    foreach (Reduction::cases() as $operation) {
+                        $reduced = $runtime->reduce($operation, $buffer);
+                        $result[] = [$reduced->type, $reduced->toArray()];
+                        $fused = $runtime->mapReduce($operation, 'Mixed\\lowBits', $buffer, 0xFFFF);
+                        $result[] = [$fused->type, $fused->toArray()];
+                    }
+                    $odd = $runtime->filter('Mixed\\odd', $buffer);
+                    $result[] = [$odd->type, $odd->toArray()];
+                    $mask = $runtime->map('Mixed\\odd', $buffer);
+                    $floats = $runtime->map('Mixed\\toFloat', $buffer);
+                    $result[] = $runtime->compact($floats, $mask)->toArray();
+                    $result[] = $runtime->compact($buffer, $floats)->toArray();
+                    $result[] = $runtime->mapReduce(Reduction::Sum, 'Mixed\\odd', $buffer)->toArray();
+                    $results[] = $result;
+                }
+                self::assertSame($results[1], $results[0], "$type->name × $length");
+            }
+        }
+        $runtime = $this->runtime(IntegerType::UInt8);
+        $empty = $runtime->allocate(0);
+        self::assertSame([[0], [0], [-1]], [
+            $runtime->reduce(Reduction::Sum, $empty)->toArray(),
+            $runtime->reduce(Reduction::BitXor, $empty)->toArray(),
+            $runtime->reduce(Reduction::BitAnd, $empty)->toArray(),
+        ]);
+        self::assertSame(IntegerType::UInt8, $runtime->filter('Mixed\\odd', $empty)->type);
+        foreach ([
+            [fn () => $runtime->reduce(Reduction::Min, $empty), 'Minimum and maximum require a nonempty buffer'],
+            [fn () => $runtime->reduce(Reduction::BitOr, $runtime->upload([1.0], FloatType::Float64)), 'Bitwise reductions require integer buffers'],
+            [fn () => $runtime->reduce(Reduction::Sum, $runtime->upload([1.0], FloatType::Float32)), 'Reduction requires Float64 or integer buffers'],
+            [fn () => $runtime->mapReduce(Reduction::Sum, 'Mixed\\half', $runtime->upload([1.0], FloatType::Float64)), 'Reduction requires Float64 or integer buffers'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Accepted: $message");
+            } catch (BufferException $error) {
+                self::assertSame($message, $error->getMessage());
+            }
+        }
     }
 
     public function testBroadcastWithCompiledKernelAndBothPrecisions(): void
@@ -536,10 +586,7 @@ final class CudaMapTest extends TestCase
         foreach ([
             [fn () => $gpu->map('Mixed\\scale', $x, $x), 'Argument 1 requires an int or an integer buffer'],
             [fn () => $gpu->map('Mixed\\above', $x, 0.5), 'Argument 2 requires an int or an integer buffer'],
-            [fn () => $gpu->reduce(Reduction::Sum, $gpu->upload([1.0], FloatType::Float32)), 'Reduction requires Float64 buffers'],
-            [fn () => $gpu->filter('Mixed\\above', $gpu->upload([1.0, 2.0], FloatType::Float32), 1), 'Filters require Float64 values'],
-            [fn () => $gpu->mapReduce(Reduction::Sum, 'Mixed\\bucket', $x, $bytes, 1), 'Reduction requires a kernel that returns float or bool'],
-            [fn () => $gpu->compact($x, $bytes), 'Compaction requires Float64 buffers'],
+            [fn () => $gpu->reduce(Reduction::Sum, $gpu->upload([1.0], FloatType::Float32)), 'Reduction requires Float64 or integer buffers'],
         ] as [$call, $message]) {
             try {
                 $call();
@@ -608,8 +655,6 @@ final class CudaMapTest extends TestCase
         foreach ([
             fn () => $runtime->map('Bits\\float', $one),
             fn () => $runtime->map('Bits\\shift', $one, 1.0),
-            fn () => $runtime->mapReduce(Reduction::Sum, 'Bits\\identity', $one),
-            fn () => $runtime->filter('Bits\\unsigned', $one, $one),
             fn () => $this->runtime()->map('Bits\\identity', $this->runtime()->upload([1.0])),
         ] as $call) {
             try {

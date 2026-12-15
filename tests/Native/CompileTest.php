@@ -28,7 +28,7 @@ final class CompileTest extends TestCase
             foreach (FloatType::cases() as $type) {
                 $bridge = new NativeBridge(cache: $cache, type: $type);
                 $entry = $type === FloatType::Float32 ? 'photon_reduce_f32' : 'photon_reduce';
-                foreach (Reduction::cases() as $operation) {
+                foreach ([Reduction::Sum, Reduction::Min, Reduction::Max] as $operation) {
                     $program = $bridge->compile($operation, 'compute_86');
                     self::assertStringContainsString(".entry {$entry}(", $program->ptx);
                     self::assertStringContainsString('bar.sync', $program->ptx);

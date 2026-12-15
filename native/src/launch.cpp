@@ -150,7 +150,7 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Grid too large");
   auto result = std::make_unique<Buffer>(
-      count, module.width ? module.width : context.width, &context.pool);
+      count, module.output_width(context.width), &context.pool);
   if (count) {
     const auto &api = driver();
     // The status word lives in the context workspace: a fresh small
@@ -201,19 +201,20 @@ using Passes = std::vector<std::unique_ptr<Buffer>>;
 
 // Adds a pass buffer. Earlier passes stay allocated until the caller has
 // synchronized, so the pool cannot hand them out while a kernel reads them.
-CUdeviceptr pass(Context &context, Passes &passes, photon_id blocks) {
+CUdeviceptr pass(Context &context, Passes &passes, photon_id blocks,
+                 unsigned width) {
   return passes
-      .emplace_back(
-          std::make_unique<Buffer>(blocks, context.width, &context.pool))
+      .emplace_back(std::make_unique<Buffer>(blocks, width, &context.pool))
       ->ptr;
 }
 
 // Folds partial results with a plain reduction kernel until one remains.
 void fold(Context &context, CUfunction kernel, unsigned threads,
-          Passes &passes, CUdeviceptr source, photon_id count) {
+          unsigned width, Passes &passes, CUdeviceptr source,
+          photon_id count) {
   while (count > 1) {
     auto blocks = reduction_grid(context, count, threads);
-    auto result = pass(context, passes, blocks);
+    auto result = pass(context, passes, blocks, width);
     void *args[] = {&source, &result, &count};
     check(driver().launch(kernel, static_cast<unsigned>(blocks), 1, 1, threads,
                           1, 1, 0, nullptr, args, nullptr));
@@ -230,12 +231,13 @@ photon_id reduce(Context &context, const Module &module, Buffer &input) {
   Passes passes;
   auto count = input.count;
   auto source = input.ptr;
+  auto width = module.output_width(context.width);
   auto blocks = reduction_grid(context, count, module.threads);
-  auto result = pass(context, passes, blocks);
+  auto result = pass(context, passes, blocks, width);
   void *args[] = {&source, &result, &count};
   check(driver().launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                         module.threads, 1, 1, 0, nullptr, args, nullptr));
-  fold(context, module.kernel, module.threads, passes, result, blocks);
+  fold(context, module.kernel, module.threads, width, passes, result, blocks);
   check(driver().sync());
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
@@ -252,14 +254,15 @@ photon_id Invocation::reduce(const Module &module) const {
   auto status = context.workspace(1);
   check(api.clear(status, 0, 1));
   Passes passes;
+  auto width = module.output_width(context.width);
   auto blocks = reduction_grid(context, count, module.threads);
-  auto result = pass(context, passes, blocks);
+  auto result = pass(context, passes, blocks, width);
   auto length = count;
   auto args = inputs;
   args.insert(args.end(), {&result, &length, &status});
   check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                    module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
-  fold(context, module.fold, module.threads, passes, result, blocks);
+  fold(context, module.fold, module.threads, width, passes, result, blocks);
   check(api.sync());
   int failure = 0;
   check(api.download(&failure, status, sizeof failure));
@@ -282,8 +285,10 @@ photon_id Invocation::compact(const Module &module) const {
   require(module.kind == Module::Kind::Compaction,
           "Expected compaction module");
   require(inputs.size() == module.arity, "Kernel input count mismatch");
+  auto width = module.output_width(context.width);
   if (!count)
-    return context.buffers.store(std::make_unique<Buffer>(0, context.width, &context.pool));
+    return context.buffers.store(
+        std::make_unique<Buffer>(0, width, &context.pool));
   auto blocks = (count + compaction_tile - 1) / compaction_tile;
   require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
           "Compaction grid too large");
@@ -311,7 +316,7 @@ photon_id Invocation::compact(const Module &module) const {
                 failure_message(static_cast<int>(tail[1])));
   auto total = tail[0];
   require(total <= count, "Invalid compaction count");
-  auto result = std::make_unique<Buffer>(total, context.width, &context.pool);
+  auto result = std::make_unique<Buffer>(total, width, &context.pool);
   if (total) {
     auto args = inputs;
     args.insert(args.end(), {&offsets, &result->ptr, &length, &status});

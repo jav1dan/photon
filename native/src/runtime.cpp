@@ -1,3 +1,4 @@
+#include <vector>
 #include "compiler.hpp"
 #include "launch.hpp"
 #include <cstdint>
@@ -302,6 +303,42 @@ photon_id load_map(Context &ctx, const char *ptx, const char *layout,
   return ctx.modules.store(std::move(module));
 }
 } // namespace
+
+int photon_module_load_entry(photon_context *token, const char *ptx,
+                             const char *entry, const char *layout, int kind,
+                             unsigned width, photon_id *module) {
+  return active(token, [&](Context &ctx) {
+    output(module);
+    require(ptx && *ptx, "Missing PTX");
+    require(entry && *entry, "Missing entry name");
+    require(layout, "Missing argument layout");
+    require(width == 1 || width == 4 || width == 8, "Invalid element width");
+    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_MAP_REDUCTION,
+            "Invalid module kind");
+    std::string kinds(layout);
+    check_layout(kinds);
+    require(kind != PHOTON_MODULE_REDUCTION || kinds.empty(),
+            "Reductions take no argument layout");
+    std::string name(entry);
+    std::vector<std::string> names{name};
+    if (kind == PHOTON_MODULE_COMPACTION)
+      names.insert(names.end(), {name + "_scan", name + "_scatter"});
+    if (kind == PHOTON_MODULE_MAP_REDUCTION)
+      names.push_back(name + "_fold");
+    std::string text(ptx);
+    require(text.find(".version ") != std::string::npos, "Expected PTX text");
+    for (const auto &each : names)
+      require(text.find(".entry " + each + "(") != std::string::npos,
+              "Missing PTX entry");
+    static const Module::Kind modules[] = {
+        Module::Kind::Map, Module::Kind::Reduction, Module::Kind::Compaction,
+        Module::Kind::MapReduction};
+    auto loaded = std::make_unique<Module>(text, ctx.device, name.c_str(),
+                                           kinds, modules[kind]);
+    loaded->width = width;
+    *module = ctx.modules.store(std::move(loaded));
+  });
+}
 
 int photon_module_load_layout(photon_context *token, const char *ptx,
                               const char *layout, photon_id *module) {

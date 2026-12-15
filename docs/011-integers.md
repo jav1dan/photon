@@ -129,8 +129,7 @@ compares a sample of GPU results with the CPU backend.
 
 ## Limits
 
-Integer backends run maps only. Reduction, compaction, filters and fused
-map-reduce reject integer buffers. Kernels cannot mix float and int
-parameters, because a backend owns one element type. Floats may still
-appear as locals and literals inside an integer kernel, but operators never
-convert between the two kinds.
+Integer buffers reduce, filter and compact on every backend; see
+[reductions](009-reduce.md#integer-reductions). Arithmetic operators never
+convert between ints and floats implicitly except where PHP does: an int
+operand in float arithmetic, and comparisons of an int with a float.
