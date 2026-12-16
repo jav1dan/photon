@@ -11,6 +11,7 @@ use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
+use Photon\Backend\Contracts\DeferredBackend;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
@@ -174,8 +175,50 @@ final readonly class Runtime
         }
     }
 
+    /**
+     * Wait for queued work. Inside batch(), this also reports a kernel
+     * failure that the queue collected.
+     */
     public function synchronize(): void
     {
         $this->backend->synchronize();
+    }
+
+    /**
+     * Run $work with deferred launches: map(), reduce(), mapReduce(),
+     * scan(), histogram(), sort() and the BigIntegers operations return
+     * their buffers without waiting for the GPU, so consecutive operations
+     * queue back to back and PHP code between them overlaps with the GPU.
+     * Operations keep their order, and buffers may be passed on, released
+     * or downloaded at any time. A download waits for the queue.
+     *
+     * A kernel failure, such as a division by zero, surfaces at the next
+     * download, synchronize() or when batch() returns, as the same
+     * KernelExecutionException, rather than from the call that queued the
+     * kernel. filter() and compact() wait for their counts. Backends
+     * without deferred mode run the work as usual. Batches may nest.
+     *
+     * @template T
+     * @param callable(self): T $work
+     * @return T
+     */
+    public function batch(callable $work): mixed
+    {
+        if (!$this->backend instanceof DeferredBackend || $this->backend->defer(true)) {
+            // Run as usual, or inside an enclosing batch.
+            return $work($this);
+        }
+        try {
+            $result = $work($this);
+        } catch (\Throwable $error) {
+            try {
+                $this->backend->defer(false);
+            } catch (\Throwable) {
+                // The work's own exception explains the batch better.
+            }
+            throw $error;
+        }
+        $this->backend->defer(false);
+        return $result;
     }
 }

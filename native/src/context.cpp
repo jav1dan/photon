@@ -30,6 +30,7 @@ void Context::close() {
     buffers.clear();
     programs.clear();
     scratch.reset();
+    sticky.reset();
     pool.trim();
   }
   check(driver().destroy(handle));
@@ -46,8 +47,69 @@ Context::~Context() {
     buffers.disown();
     if (scratch)
       scratch->disown();
+    if (sticky)
+      sticky->disown();
     pool.disown();
     driver().destroy(handle);
+  }
+}
+
+const char *failure_message(int failure) {
+  switch (failure) {
+  case 2:
+    return "Modulo by zero in CUDA kernel";
+  case 3:
+    return "Bit shift by negative number in CUDA kernel";
+  case 4:
+    return "Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel";
+  case 5:
+    return "Kernel argument outside its declared range in CUDA kernel";
+  case 6:
+    return "Table index outside the table in CUDA kernel";
+  case 7:
+    return "Histogram value outside the bins in CUDA kernel";
+  case 8:
+    return "BigInt operand not below the modulus in CUDA kernel";
+  default:
+    return "Division by zero in CUDA kernel";
+  }
+}
+
+CUdeviceptr Context::status() {
+  const auto &api = driver();
+  if (deferred) {
+    if (!sticky) {
+      sticky = std::make_unique<Buffer>(1, sizeof(int));
+      check(api.clear(sticky->ptr, 0, 1));
+    }
+    return sticky->ptr;
+  }
+  auto word = workspace(1);
+  check(api.clear(word, 0, 1));
+  return word;
+}
+
+void Context::finish(CUdeviceptr status) {
+  if (deferred)
+    return;
+  const auto &api = driver();
+  check(api.sync());
+  int failure = 0;
+  check(api.download(&failure, status, sizeof failure));
+  if (failure)
+    throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+}
+
+void Context::settle() {
+  const auto &api = driver();
+  check(api.sync());
+  if (!sticky)
+    return;
+  int failure = 0;
+  check(api.download(&failure, sticky->ptr, sizeof failure));
+  if (failure) {
+    check(api.clear(sticky->ptr, 0, 1));
+    throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
   }
 }
 

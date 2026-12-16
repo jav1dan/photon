@@ -153,28 +153,6 @@ photon_id Invocation::map(const char *source) const {
   return run(module);
 }
 
-// Kernels report the first error class they hit through the status word.
-static const char *failure_message(int failure) {
-  switch (failure) {
-  case 2:
-    return "Modulo by zero in CUDA kernel";
-  case 3:
-    return "Bit shift by negative number in CUDA kernel";
-  case 4:
-    return "Division of PHP_INT_MIN by -1 is not an integer in CUDA kernel";
-  case 5:
-    return "Kernel argument outside its declared range in CUDA kernel";
-  case 6:
-    return "Table index outside the table in CUDA kernel";
-  case 7:
-    return "Histogram value outside the bins in CUDA kernel";
-  case 8:
-    return "BigInt operand not below the modulus in CUDA kernel";
-  default:
-    return "Division by zero in CUDA kernel";
-  }
-}
-
 photon_id Invocation::run(const Module &module, float *milliseconds) const {
   require(module.kind == Module::Kind::Map, "Expected map module");
   require(inputs.size() == module.arity, "Kernel input count mismatch");
@@ -187,8 +165,9 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
     const auto &api = driver();
     // The status word lives in the context workspace: a fresh small
     // allocation after freeing a large buffer can cost a millisecond.
-    auto status = context.workspace(1);
-    check(api.clear(status, 0, 1));
+    auto status = milliseconds ? context.workspace(1) : context.status();
+    if (milliseconds)
+      check(api.clear(status, 0, 1));
     auto length = count;
     auto args = inputs;
     args.insert(args.end(), {&result->ptr, &length, &status});
@@ -197,15 +176,18 @@ photon_id Invocation::run(const Module &module, float *milliseconds) const {
       timer.emplace().start.record();
     check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                      module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
-    if (timer)
+    if (timer) {
+      // Profiling always waits, to time the launch alone.
       timer->stop.record();
-    check(api.sync());
-    if (timer)
+      check(api.sync());
       check(api.elapsed(milliseconds, timer->start.handle, timer->stop.handle));
-    int failure = 0;
-    check(api.download(&failure, status, sizeof failure));
-    if (failure)
-      throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+      int failure = 0;
+      check(api.download(&failure, status, sizeof failure));
+      if (failure)
+        throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+    } else {
+      context.finish(status);
+    }
     result->initialized = true;
   }
   return context.buffers.store(std::move(result));
@@ -270,7 +252,8 @@ photon_id reduce(Context &context, const Module &module, Buffer &input) {
   check(driver().launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                         module.threads, 1, 1, 0, nullptr, args, nullptr));
   fold(context, module.kernel, module.threads, width, passes, result, blocks);
-  check(driver().sync());
+  if (!context.deferred)
+    check(driver().sync());
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
 }
@@ -283,8 +266,7 @@ photon_id Invocation::reduce(const Module &module) const {
   require(inputs.size() == module.arity, "Kernel input count mismatch");
   require(count, "Expected nonempty input");
   const auto &api = driver();
-  auto status = context.workspace(1);
-  check(api.clear(status, 0, 1));
+  auto status = context.status();
   Passes passes;
   auto width = module.output_width(context.width);
   auto blocks = reduction_grid(context, count, module.threads);
@@ -295,11 +277,7 @@ photon_id Invocation::reduce(const Module &module) const {
   check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
                    module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
   fold(context, module.fold, module.threads, width, passes, result, blocks);
-  check(api.sync());
-  int failure = 0;
-  check(api.download(&failure, status, sizeof failure));
-  if (failure)
-    throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+  context.finish(status);
   passes.back()->initialized = true;
   return context.buffers.store(std::move(passes.back()));
 }
@@ -354,7 +332,8 @@ photon_id Invocation::compact(const Module &module) const {
     args.insert(args.end(), {&offsets, &result->ptr, &length, &status});
     check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
                      module.threads, 1, 1, 0, nullptr, args.data(), nullptr));
-    check(api.sync());
+    if (!context.deferred)
+      check(api.sync());
   }
   result->initialized = true;
   return context.buffers.store(std::move(result));
@@ -399,7 +378,8 @@ photon_id scan(Context &context, const Module &module, Buffer &input) {
     Passes passes;
     scan_level(context, module, module.kernel, input.ptr, result->ptr,
                input.count, width, passes);
-    check(driver().sync());
+    if (!context.deferred)
+      check(driver().sync());
   }
   result->initialized = true;
   return context.buffers.store(std::move(result));
@@ -416,8 +396,7 @@ photon_id histogram(Context &context, const Module &module, Buffer &input,
   auto result = std::make_unique<Buffer>(bins, 8, &context.pool);
   check(api.clear(result->ptr, 0, bins * 2));
   if (input.count) {
-    auto status = context.workspace(1);
-    check(api.clear(status, 0, 1));
+    auto status = context.status();
     photon_id local = bins * 4 <= 48 * 1024 ? 1 : 0;
     auto blocks = std::min((input.count + 2047) / 2048, reduction_blocks);
     auto count = input.count;
@@ -425,11 +404,7 @@ photon_id histogram(Context &context, const Module &module, Buffer &input,
     check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1, 256,
                      1, 1, local ? static_cast<unsigned>(bins * 4) : 0,
                      nullptr, args, nullptr));
-    check(api.sync());
-    int failure = 0;
-    check(api.download(&failure, status, sizeof failure));
-    if (failure)
-      throw Error(PHOTON_EXECUTION_ERROR, failure_message(failure));
+    context.finish(status);
   }
   result->initialized = true;
   return context.buffers.store(std::move(result));
@@ -474,7 +449,8 @@ photon_id sort(Context &context, const Module &module, Buffer &input) {
       }
       source = target;
     }
-    check(api.sync());
+    if (!context.deferred)
+      check(api.sync());
   }
   result->initialized = true;
   return context.buffers.store(std::move(result));

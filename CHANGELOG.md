@@ -4,6 +4,12 @@
 
 ### Added
 
+- `Runtime::batch()` queues CUDA launches without waiting for each
+  kernel, so chains of operations run back to back and PHP code overlaps
+  with the GPU. Kernel failures surface at the next download,
+  `synchronize()` or the end of the batch. Backends opt in with
+  `DeferredBackend`; the native library gains `photon_defer`, and
+  `photon_synchronize` reports deferred failures. Rebuild `libphoton.so`.
 - Early returns. A kernel may return from branches and loops as long as
   every path ends with a return, so guard clauses such as
   `if ($x < 0.0) { return 0.0; }` compile. On CUDA a map stores its result

@@ -11,7 +11,9 @@
   the predicate twice per element. Backends without a fused filter, such
   as the CPU, build a temporary mask.
   Loops are bounded at compile time to 10,000 iterations.
-- CUDA execution is synchronous. The CPU backend requires explicit
+- CUDA launches wait for their kernels outside `Runtime::batch()`. One
+  stream per context orders all work; there are no user-visible streams
+  or events. The CPU backend requires explicit
   selection. Hardware availability, driver compatibility and a secure
   writable cache path are required for CUDA execution.
 - A context keeps loaded modules until teardown. Long-running processes

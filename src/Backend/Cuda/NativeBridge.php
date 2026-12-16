@@ -41,6 +41,7 @@ final class NativeBridge
     private readonly object $api;
     private readonly CData $context;
     private bool $closed = false;
+    private bool $deferred = false;
 
     /** @var array<string, int> */
     private array $modules = [];
@@ -516,6 +517,16 @@ final class NativeBridge
     public function synchronize(): void
     {
         $this->check($this->api->photon_synchronize($this->context));
+    }
+
+    /** Start or end deferred mode and return whether it was on. */
+    public function defer(bool $enabled): bool
+    {
+        $previous = $this->deferred;
+        // The mode changes even when ending it reports a failure.
+        $this->deferred = $enabled;
+        $this->check($this->api->photon_defer($this->context, $enabled ? 1 : 0));
+        return $previous;
     }
 
     private function id(CData $out): int

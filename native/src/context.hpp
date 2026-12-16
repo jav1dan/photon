@@ -92,6 +92,8 @@ public:
   void disown() { handle = nullptr; }
 };
 
+const char *failure_message(int failure);
+
 class Context final {
 public:
   photon_device device{};
@@ -106,6 +108,20 @@ public:
   // millisecond.
   std::unique_ptr<Buffer> scratch;
   CUdeviceptr workspace(photon_id count);
+
+  // Deferred mode queues launches without waiting for them. Every
+  // operation runs on the legacy default stream, so launches, copies and
+  // reused pool blocks stay in issue order. Kernels report failures into
+  // one sticky status word that settle() reads at downloads and
+  // synchronization, instead of a word cleared and read per launch.
+  bool deferred = false;
+  std::unique_ptr<Buffer> sticky;
+  // The status word for the next launch, cleared unless deferred.
+  CUdeviceptr status();
+  // Wait for the queue unless deferred, then raise a failure it reported.
+  void finish(CUdeviceptr status);
+  // Wait for the queue and raise the first failure the sticky word holds.
+  void settle();
 
   const unsigned width;
   // The name encodes the output width: integer kernels share it.

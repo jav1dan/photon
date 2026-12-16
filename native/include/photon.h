@@ -47,7 +47,13 @@ int photon_free_memory(photon_context *ctx, photon_id *bytes);
 /* Freed buffers return to a per-context pool for reuse by buffers of the
  * same size, up to a quarter of device memory. Trim frees the pool. */
 int photon_trim(photon_context *ctx);
+/* Wait for queued work and report a kernel failure that deferred mode
+ * collected. */
 int photon_synchronize(photon_context *ctx);
+/* Deferred mode (enabled = 1) queues launches without waiting for them.
+ * Kernel failures surface at the next download, photon_synchronize or
+ * when deferred mode ends (enabled = 0), which waits for the queue. */
+int photon_defer(photon_context *ctx, int enabled);
 
 /* Trusted PHoton-generated source. Module loading copies the code. */
 int photon_nvrtc_version(int *major, int *minor);

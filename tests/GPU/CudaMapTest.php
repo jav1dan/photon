@@ -916,6 +916,84 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testBatchesQueueWorkAndMatchImmediateLaunches(): void
+    {
+        mt_srand(101);
+        foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+            $runtime = $this->runtime($precision);
+            $values = array_map(static fn (): float => mt_rand() / mt_getrandmax(), range(1, 70001));
+            $work = static function (Runtime $runtime) use ($values): array {
+                $x = $runtime->upload($values);
+                $y = $x;
+                for ($k = 0; $k < 20; ++$k) {
+                    $next = $runtime->map('First\\add', $y, 0.25);
+                    if ($y !== $x) {
+                        // Released blocks return to the pool while queued kernels may read them.
+                        $y->release();
+                    }
+                    $y = $next;
+                    $runtime->upload(array_fill(0, 70001, 9.0))->release();
+                }
+                return [
+                    $y->toArray(),
+                    $runtime->reduce(Reduction::Sum, $y)->toArray(),
+                    $runtime->mapReduce(Reduction::Max, 'Second\\norm', $x, $y)->toArray(),
+                    $runtime->scan(Reduction::Sum, $y)->toArray(),
+                    $runtime->sort($y)->toArray(),
+                    $runtime->filter('Returns\\inBand', $x)->toArray(),
+                ];
+            };
+            self::assertSame($work($runtime), $runtime->batch($work), $precision->name);
+            self::assertSame(42, $runtime->batch(static fn (Runtime $inner): int => $inner->batch(static fn (): int => 42)));
+        }
+        $runtime = $this->runtime();
+        $x = $runtime->upload([1.0, 2.0]);
+        $zero = $runtime->upload([1.0, 0.0]);
+        // The failure surfaces at the download, not at the launch.
+        $runtime->batch(function (Runtime $runtime) use ($x, $zero): void {
+            $quotient = $runtime->map('Second\\divide', $x, $zero);
+            $sum = $runtime->map('First\\add', $quotient, 1.0);
+            try {
+                $sum->toArray();
+                self::fail('Expected a deferred division by zero');
+            } catch (KernelExecutionException $error) {
+                self::assertSame('Division by zero in CUDA kernel', $error->getMessage());
+            }
+            // The failure was reported once.
+            self::assertSame([1.0, 2.0], $runtime->map('First\\add', $x, 0.0)->toArray());
+        });
+        // A failure nobody downloads surfaces when the batch ends.
+        try {
+            $runtime->batch(static fn (Runtime $runtime) => $runtime->map('Second\\divide', $x, $zero));
+            self::fail('Expected a division by zero at the end of the batch');
+        } catch (KernelExecutionException $error) {
+            self::assertSame('Division by zero in CUDA kernel', $error->getMessage());
+        }
+        // The work's own exception wins, and the runtime launches immediately again.
+        try {
+            $runtime->batch(static function (Runtime $runtime) use ($x, $zero): never {
+                $runtime->map('Second\\divide', $x, $zero);
+                throw new \RuntimeException('work failed');
+            });
+        } catch (\RuntimeException $error) {
+            self::assertSame('work failed', $error->getMessage());
+        }
+        try {
+            $runtime->map('Second\\divide', $x, $zero);
+            self::fail('Expected an immediate division by zero');
+        } catch (KernelExecutionException $error) {
+            self::assertSame('Division by zero in CUDA kernel', $error->getMessage());
+        }
+        $runtime->batch(static function (Runtime $runtime) use ($x, $zero): void {
+            $runtime->map('Second\\divide', $x, $zero);
+            try {
+                $runtime->synchronize();
+                self::fail('Expected synchronize() to report the failure');
+            } catch (KernelExecutionException) {
+            }
+        });
+    }
+
     public function testBigIntegersMatchTheCpu(): void
     {
         mt_srand(61);

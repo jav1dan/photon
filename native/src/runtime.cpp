@@ -116,7 +116,19 @@ int photon_trim(photon_context *token) {
 }
 
 int photon_synchronize(photon_context *ctx) {
-  return active(ctx, [](Context &) { check(driver().sync()); });
+  return active(ctx, [](Context &context) { context.settle(); });
+}
+
+int photon_defer(photon_context *ctx, int enabled) {
+  return active(ctx, [&](Context &context) {
+    if (enabled) {
+      context.deferred = true;
+      return;
+    }
+    // Leaving deferred mode reports what the queue failed on.
+    context.deferred = false;
+    context.settle();
+  });
 }
 
 int photon_nvrtc_version(int *major, int *minor) {
@@ -479,6 +491,9 @@ int photon_buffer_download(photon_context *token, photon_id buffer, char *bytes,
                            photon_id count) {
   return active(token, [&](Context &ctx) {
     ctx.buffers.get(buffer).download(bytes, count);
+    // The copy waited for the queue; report a failure it holds.
+    if (ctx.deferred)
+      ctx.settle();
   });
 }
 

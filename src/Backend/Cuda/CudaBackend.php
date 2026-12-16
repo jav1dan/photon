@@ -6,6 +6,7 @@ namespace Photon\Backend\Cuda;
 
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\BlockBackend;
+use Photon\Backend\Contracts\DeferredBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
@@ -24,7 +25,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend, MultiwordBackend
+final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend, MultiwordBackend, DeferredBackend
 {
     /** @var Resources<int, \Closure(string, Reduction|bool, list<FloatType|IntegerType|null>): int> */
     private readonly Resources $resources;
@@ -303,5 +304,10 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
     public function synchronize(): void
     {
         $this->bridge->synchronize();
+    }
+
+    public function defer(bool $enabled): bool
+    {
+        return $this->bridge->defer($enabled);
     }
 }

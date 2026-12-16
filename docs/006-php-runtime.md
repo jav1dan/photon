@@ -46,9 +46,47 @@ of eight. `upload()` accepts a list of PHP floats and `toArray()` decodes a
 fresh copy. An empty map checks ownership, arity and length, then returns
 an empty buffer without launching a kernel.
 
-`map()` is synchronous. CUDA results stay on the device until an explicit
-download or release. `synchronize()` also exposes the native barrier and
-returns immediately on CPU. Division by zero raises KernelExecutionException
+`map()` waits for its kernel by default. CUDA results stay on the device
+until an explicit download or release. `synchronize()` also exposes the
+native barrier and returns immediately on CPU.
+
+## Batches
+
+`Runtime::batch()` runs a callback with deferred launches. Inside it,
+`map()`, `reduce()`, `mapReduce()`, `scan()`, `histogram()`, `sort()` and
+the `BigIntegers` operations queue their kernels and return at once, so
+consecutive launches run back to back and PHP code between them overlaps
+with the GPU. `filter()` and `compact()` still wait for their element
+counts. The callback's return value is returned.
+
+```php
+$result = $runtime->batch(function (Runtime $runtime) use ($kernel, $x): array {
+    $y = $runtime->map($kernel, $x, 0.5);
+    $z = $runtime->map($kernel, $y, 0.25);
+    $y->release();
+    prepareNextInput();         // runs while the GPU computes
+    return $z->toArray();       // waits for the queue
+});
+```
+
+All work of a context runs on the CUDA legacy default stream, so
+operations keep their order. A buffer released inside a batch returns to
+the pool and can back a later buffer at once: kernels queued earlier
+finish before any later operation touches the memory.
+
+Kernels report failures, such as a division by zero, through one sticky
+status word while a batch runs. The failure surfaces as the usual
+KernelExecutionException at the next download, `synchronize()` or when
+`batch()` returns, not from the call that queued the kernel. Once
+reported, the word is clear. If the callback throws, its exception wins
+and a queued failure is dropped. Batches may nest; the outermost one
+waits. The CPU backend runs a batch as ordinary calls.
+
+On an RTX 3060 a chain of 100 maps of a compiled kernel over 1,000 Float64
+elements takes 2.1 ms with immediate launches and 1.2 ms in a batch, 21
+and 12 µs per map. Over 10 million elements, where the GPU dominates, a
+batch saves the 30 ms that 20 ms of PHP work and the download overlap
+with the 100 kernels. Division by zero raises KernelExecutionException
 on either backend. Invalid buffers raise BufferException. CUDA failures
 are translated into PHP exceptions, including native compiler logs and
 out-of-memory diagnostics.

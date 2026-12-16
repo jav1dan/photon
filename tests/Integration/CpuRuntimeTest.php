@@ -586,4 +586,12 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame(array_map(\Casts\pairs(...), $n, $k), $integers->map('Casts\\pairs', $integers->upload($n, IntegerType::UInt8), $integers->upload($k, IntegerType::UInt8))->toArray());
         self::assertSame([-112.0, 112.0], $runtime->map('Casts\\grid', $runtime->upload([0.0, 1.0]))->toArray());
     }
+
+    public function testBatchesRunImmediatelyOnTheCpu(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        self::assertSame([2.0], $runtime->batch(static fn (Runtime $runtime): array => $runtime->map('First\\add', $runtime->upload([1.0]), 1.0)->toArray()));
+        $this->expectException(KernelExecutionException::class);
+        $runtime->batch(static fn (Runtime $runtime) => $runtime->map('Second\\divide', $runtime->upload([1.0]), 0.0));
+    }
 }

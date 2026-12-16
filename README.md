@@ -111,6 +111,11 @@ print_r($xyz->toArray()); // [13.0, 13.0, 17.0]
 $kernel->release();
 ```
 
+Wrap a chain of operations in `$runtime->batch(fn (Runtime $r) => ...)`
+to queue the launches without waiting for each kernel. Kernel failures
+then surface at the next download or when the batch ends; see
+[batches](docs/006-php-runtime.md#batches).
+
 Use `uploadBinary()` and `toBinary()` for packed little-endian data.
 Call `release()` to free a buffer early. The [runtime guide](docs/006-php-runtime.md)
 explains handle ownership and cleanup. CUDA keeps released
