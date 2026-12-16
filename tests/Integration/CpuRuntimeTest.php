@@ -594,4 +594,19 @@ final class CpuRuntimeTest extends TestCase
         $this->expectException(KernelExecutionException::class);
         $runtime->batch(static fn (Runtime $runtime) => $runtime->map('Second\\divide', $runtime->upload([1.0]), 0.0));
     }
+
+    public function testKernelNamesCompileOnce(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $x = $runtime->upload([1.0, 2.0]);
+        $start = hrtime(true);
+        for ($k = 0; $k < 200; ++$k) {
+            $runtime->map('\\FIRST\\add', $x, 1.0);
+        }
+        // Without the cache every call parses and analyzes the source again, about 6 ms.
+        self::assertLessThan(0.3, (hrtime(true) - $start) / 1e9);
+        // A kernel from compile() belongs to the caller; releasing it leaves names working.
+        $runtime->compile('First\\add')->release();
+        self::assertSame([2.0, 3.0], $runtime->map('First\\add', $x, 1.0)->toArray());
+    }
 }

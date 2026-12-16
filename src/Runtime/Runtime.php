@@ -13,7 +13,6 @@ use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\DeferredBackend;
 use Photon\Backend\Contracts\ReductionBackend;
-use Photon\Compiler\TypeSystem\ScalarType;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
 use Photon\Memory\FloatType;
@@ -21,8 +20,22 @@ use Photon\Memory\IntegerType;
 
 final readonly class Runtime
 {
+    /**
+     * Kernels compiled for names passed to map(), mapReduce() and filter().
+     * PHP cannot redefine a loaded function, so a name keeps its meaning for
+     * the life of the process.
+     */
+    private KernelRegistry $kernels;
+
     public function __construct(private Backend $backend, private Compiler $compiler = new Compiler())
     {
+        $this->kernels = new KernelRegistry();
+    }
+
+    /** The compiled kernel for a function name, compiled on first use. */
+    private function kernel(string $function): CompiledKernel
+    {
+        return $this->kernels->get($function, fn (): CompiledKernel => $this->backend->compile(new KernelDefinition($function, $this->compiler)));
     }
 
     public function getDeviceInfo(): DeviceInfo
@@ -54,12 +67,13 @@ final readonly class Runtime
 
     public function compile(string $function): CompiledKernel
     {
+        // The caller owns, and may release, the kernel it receives.
         return $this->backend->compile(new KernelDefinition($function, $this->compiler));
     }
 
     public function map(string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
-        $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
+        $kernel = is_string($function) ? $this->kernel($function) : $function;
         return $this->backend->execute($kernel, ...array_values($inputs));
     }
 
@@ -78,7 +92,7 @@ final readonly class Runtime
      */
     public function mapReduce(Reduction $operation, string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
-        $kernel = is_string($function) ? new KernelDefinition($function, $this->compiler) : $function;
+        $kernel = is_string($function) ? $this->kernel($function) : $function;
         if ($this->backend instanceof MapReductionBackend) {
             return $this->backend->mapReduce($operation, $kernel, ...array_values($inputs));
         }
@@ -153,11 +167,8 @@ final readonly class Runtime
      */
     public function filter(string|CompiledKernel $predicate, Buffer $values, Buffer|float|int ...$arguments): Buffer
     {
-        $kernel = is_string($predicate) ? new KernelDefinition($predicate, $this->compiler) : $predicate;
-        $boolean = $kernel instanceof CompiledKernel
-            ? $kernel->predicate
-            : $kernel->ir->returnType === ScalarType::Boolean;
-        if (!$boolean) {
+        $kernel = is_string($predicate) ? $this->kernel($predicate) : $predicate;
+        if (!$kernel->predicate) {
             throw new KernelExecutionException('Filter requires a kernel that returns bool');
         }
         if ($this->backend instanceof FilterBackend) {

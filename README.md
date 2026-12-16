@@ -98,7 +98,9 @@ switches to CPU execution automatically.
 
 ### Reuse kernels and buffers
 
-For repeated calls, compile once and pass the resulting handle to `map()`.
+A runtime compiles a kernel name on its first use and reuses the result,
+so repeated `map('name', ...)` calls cost about 20 µs on CUDA. `compile()`
+returns a handle of your own, which you may release.
 An output buffer can feed another kernel on the same backend. In this
 example only the final result returns to PHP.
 

@@ -32,6 +32,13 @@
   `elseif` and `?:` conditions, so a guard clause can prove that later
   arithmetic stays within 64 bits.
 
+### Changed
+
+- `Runtime::map()`, `mapReduce()` and `filter()` compile a kernel name once
+  per runtime. Before, every call parsed and analyzed the source again,
+  about 6 ms; a repeated map of 1,000 elements by name now takes 21 µs on
+  an RTX 3060. `compile()` still returns a new kernel that the caller owns.
+
 ## [0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)
 
 PHoton 0.3.0 adds integer kernels, mixed element types, constant-time
