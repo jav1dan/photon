@@ -1,0 +1,27 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_7b67c488b37275 35-41
+README.md
+  s_b78d39dcf8f6bf::t_7de508f544547d 101-103
+src/Runtime/KernelRegistry.php
+  s_b78d39dcf8f6bf::t_74e91c3762773d 1-18
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_fc88be13b895e4 23-29,32-38,70,76,95,170-171
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_b3c40174747a13 597-611
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "de61245cd68681bcd47772c8587133db5f12c757",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
