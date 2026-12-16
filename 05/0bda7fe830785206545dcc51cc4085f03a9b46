@@ -1,0 +1,27 @@
+src/Codegen/Cuda/StatementEmitter.php
+  s_b78d39dcf8f6bf::t_372e3a7914d8a6 37-40
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_5c95278eed7a67 37-38,147-153
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_cd7a6faac5b0cb 34-35,164-179,244-245,247,252
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_5f3e2b5af4bc4b 117-119
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_384d2dbd3436df 447-460
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "050bda7fe830785206545dcc51cc4085f03a9b46",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
