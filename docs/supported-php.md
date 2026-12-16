@@ -28,6 +28,8 @@ Use local scalars for temporary values. An `array` parameter with
 `#[Table(type)]` is a read-only lookup table that the kernel reads as
 `$table[$index]` with an int index; see [lookup tables](type-system.md#lookup-tables).
 Kernels may call your own functions; see [calling functions](#calling-functions).
+An int parameter marked `#[Row]` or `#[Column]` receives the position of
+the element instead of an argument; see [row and column indexes](015-matrices.md#row-and-column-indexes).
 Other arrays, objects, references, global state, calls of other functions
 and dynamic loop bounds are outside the kernel language. Catch CompilationException for a diagnostic ID, source
 file and line. See [type rules](type-system.md) for numeric restrictions.

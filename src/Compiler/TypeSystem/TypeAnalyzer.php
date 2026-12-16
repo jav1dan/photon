@@ -38,6 +38,9 @@ final class TypeAnalyzer
             if ($type === null || !$param->var instanceof Variable) {
                 throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float or int parameter, or an array with #[Table]');
             }
+            if ($type !== ScalarType::Int64 && $param->getAttribute('photon.index') !== null) {
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), '#[Row] and #[Column] require an int parameter');
+            }
             if ($type !== ScalarType::Int64 && $param->getAttribute('photon.range') !== null) {
                 throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Range attributes require an int parameter');
             }

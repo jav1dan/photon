@@ -74,10 +74,68 @@ final readonly class Runtime
         return $this->backend->compile(new KernelDefinition($function, $this->compiler));
     }
 
+    /**
+     * Apply a kernel to each element. #[Row] and #[Column] parameters take
+     * no argument: the buffers form one row, so the row is 0 and the column
+     * is the element index.
+     */
     public function map(string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
         $kernel = is_string($function) ? $this->kernel($function) : $function;
-        return $this->backend->execute($kernel, ...array_values($inputs));
+        return $this->backend->execute($kernel, ...self::arguments($kernel, $inputs, PHP_INT_MAX));
+    }
+
+    /**
+     * Apply a kernel to each element of matrices of one shape, and of
+     * scalars, into a matrix of that shape. #[Row] and #[Column] parameters
+     * take no argument and receive the row and column of the element.
+     */
+    public function mapMatrix(string|CompiledKernel $function, Matrix|float|int ...$inputs): Matrix
+    {
+        $kernel = is_string($function) ? $this->kernel($function) : $function;
+        $shape = null;
+        $arguments = [];
+        foreach (array_values($inputs) as $input) {
+            if ($input instanceof Matrix) {
+                $shape ??= [$input->rows, $input->columns];
+                if ([$input->rows, $input->columns] !== $shape) {
+                    throw new BufferException("Matrix shapes differ: {$shape[0]} x {$shape[1]} and {$input->rows} x {$input->columns}");
+                }
+                $arguments[] = $input->buffer;
+            } else {
+                $arguments[] = $input;
+            }
+        }
+        if ($shape === null) {
+            throw new BufferException('At least one input matrix is required');
+        }
+        $result = $this->backend->execute($kernel, ...self::arguments($kernel, $arguments, max($shape[1], 1)));
+        return new Matrix($result, $shape[0], $shape[1]);
+    }
+
+    /**
+     * The arguments with the row length in place of each #[Row] and
+     * #[Column] parameter.
+     *
+     * @param array<Buffer|float|int> $inputs
+     * @return list<Buffer|float|int>
+     */
+    private static function arguments(CompiledKernel $kernel, array $inputs, int $columns): array
+    {
+        $inputs = array_values($inputs);
+        if (array_filter($kernel->indexes) === []) {
+            return $inputs;
+        }
+        $expected = $kernel->arity - count(array_filter($kernel->indexes));
+        if (count($inputs) !== $expected) {
+            throw new BufferException("Expected $expected arguments besides #[Row] and #[Column] parameters");
+        }
+        $arguments = [];
+        foreach ($kernel->indexes as $index) {
+            $arguments[] = $index === null ? array_shift($inputs) : $columns;
+        }
+        /** @var list<Buffer|float|int> $arguments */
+        return $arguments;
     }
 
     public function reduce(Reduction $operation, Buffer $input): Buffer
@@ -96,13 +154,14 @@ final readonly class Runtime
     public function mapReduce(Reduction $operation, string|CompiledKernel $function, Buffer|float|int ...$inputs): Buffer
     {
         $kernel = is_string($function) ? $this->kernel($function) : $function;
+        $inputs = self::arguments($kernel, $inputs, PHP_INT_MAX);
         if ($this->backend instanceof MapReductionBackend) {
-            return $this->backend->mapReduce($operation, $kernel, ...array_values($inputs));
+            return $this->backend->mapReduce($operation, $kernel, ...$inputs);
         }
         if (!$this->backend instanceof ReductionBackend) {
             throw new KernelExecutionException('Backend does not support reductions');
         }
-        $values = $this->backend->execute($kernel, ...array_values($inputs));
+        $values = $this->backend->execute($kernel, ...$inputs);
         try {
             return $this->backend->reduce($operation, $values);
         } finally {
@@ -234,14 +293,18 @@ final readonly class Runtime
         if (!$kernel->predicate) {
             throw new KernelExecutionException('Filter requires a kernel that returns bool');
         }
+        if (($kernel->indexes[0] ?? null) !== null) {
+            throw new KernelExecutionException('The first filter parameter receives the values, not an index');
+        }
+        $arguments = array_slice(self::arguments($kernel, [$values, ...array_values($arguments)], PHP_INT_MAX), 1);
         if ($this->backend instanceof FilterBackend) {
-            return $this->backend->filter($kernel, $values, ...array_values($arguments));
+            return $this->backend->filter($kernel, $values, ...$arguments);
         }
         if (!$this->backend instanceof CompactionBackend) {
             throw new KernelExecutionException('Backend does not support compaction');
         }
         // Without a fused filter, evaluate the predicate into a temporary mask.
-        $mask = $this->backend->execute($kernel, $values, ...array_values($arguments));
+        $mask = $this->backend->execute($kernel, $values, ...$arguments);
         try {
             return $this->backend->compact($values, $mask);
         } finally {

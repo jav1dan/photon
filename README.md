@@ -277,7 +277,10 @@ A `Matrix` is a row-major buffer with its dimensions. `matmul()` multiplies
 float matrices with a tiled shared-memory kernel, without cuBLAS: each
 element adds its products in order with separately rounded steps, so the
 CPU backend returns the same bits. On an RTX 3060 two 4096 x 4096 Float32
-matrices multiply in 50 ms (2.8 TFLOP/s). See [matrices](docs/015-matrices.md).
+matrices multiply in 50 ms (2.8 TFLOP/s). `mapMatrix()` applies a kernel
+to each element, and int parameters marked `#[Row]` or `#[Column]` receive
+the position of the element instead of an argument; in `map()` the column
+is the element index. See [matrices](docs/015-matrices.md).
 
 ### Big integers
 

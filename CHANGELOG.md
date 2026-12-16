@@ -15,6 +15,10 @@
   shared-memory kernel compiled by NVRTC and match the CPU backend bit for
   bit. The native library gains `photon_matmul`, `photon_transpose` and
   the module kinds `PHOTON_MODULE_MATMUL` and `PHOTON_MODULE_TRANSPOSE`.
+- `Runtime::mapMatrix()` and the `#[Row]` and `#[Column]` parameter
+  attributes. Index parameters receive the row and column of the element
+  instead of an argument; in `map()`, `filter()` and `mapReduce()` the
+  row is 0 and the column is the element index.
 - Early returns. A kernel may return from branches and loops as long as
   every path ends with a return, so guard clauses such as
   `if ($x < 0.0) { return 0.0; }` compile. On CUDA a map stores its result

@@ -20,6 +20,7 @@ require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
+require_once __DIR__ . '/../Fixtures/indexes.php';
 require_once __DIR__ . '/../Fixtures/geometry.php';
 require_once __DIR__ . '/../Fixtures/calls.php';
 require_once __DIR__ . '/../Fixtures/casts.php';
@@ -203,6 +204,17 @@ final class CudaGeneratorTest extends TestCase
             } catch (\InvalidArgumentException) {
             }
         }
+    }
+
+    public function testIndexParametersDeriveFromTheRowLength(): void
+    {
+        $kernel = (new Compiler())->compile('Indexes\\lower');
+        self::assertSame('bss', Generator::layout($kernel));
+        $source = (new Generator())->generate($kernel);
+        self::assertStringContainsString('photon_map_bss(', $source);
+        self::assertStringContainsString('long long v1 = (long long)(i / input1);', $source);
+        self::assertStringContainsString('long long v2 = (long long)(i % input2);', $source);
+        self::assertStringContainsString('%row:Int64 row, %column:Int64 column', (new \Photon\Compiler\IR\Printer())->print($kernel));
     }
 
     public function testMatrixKernels(): void

@@ -13,6 +13,7 @@ use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
+require_once __DIR__ . '/../Fixtures/indexes.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
@@ -639,5 +640,37 @@ final class CpuRuntimeTest extends TestCase
         $a->release();
         $this->expectException(BufferException::class);
         $runtime->transpose($a);
+    }
+
+    public function testRowAndColumnParametersReceiveIndexes(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $x = $runtime->matrix([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+        self::assertSame([[1.0, 3.0, 5.0], [8.0, 11.0, 14.0]], $runtime->mapMatrix('Indexes\\scaled', $x)->toArray());
+        self::assertSame([[1.0, 0.0, 0.0], [4.0, 5.0, 0.0]], $runtime->mapMatrix('Indexes\\lower', $x)->toArray());
+        $grid = $runtime->mapMatrix('Indexes\\checker', $runtime->matrix([[0, 0], [0, 0], [0, 0]], IntegerType::Int64));
+        self::assertSame([[0, 1], [65536, 65537], [131072, 131073]], $grid->toArray());
+        // One-dimensional calls see one row.
+        $values = $runtime->upload([10.0, 20.0, 30.0]);
+        self::assertSame([10.0, 21.0, 32.0], $runtime->map('Indexes\\position', $values)->toArray());
+        self::assertSame([10.0, 20.0, 30.0], $runtime->map('Indexes\\rowOnly', $values)->toArray());
+        self::assertSame([10.0, 30.0], $runtime->filter('Indexes\\evenIndex', $values)->toArray());
+        self::assertSame([63.0], $runtime->mapReduce(Reduction::Sum, 'Indexes\\position', $values)->toArray());
+        self::assertSame([7, 6, 5], $runtime->map('Indexes\\masked', $runtime->upload([7, 7, 7], IntegerType::Int64))->toArray());
+        self::assertSame([[], [], []], $runtime->mapMatrix('Indexes\\scaled', new \Photon\Memory\Matrix($runtime->upload([]), 3, 0))->toArray());
+        foreach ([
+            fn () => $runtime->mapMatrix('Indexes\\scaled', $x, 1.0),
+            fn () => $runtime->mapMatrix('Indexes\\position', $x, $runtime->matrix([[1.0, 2.0]])),
+            fn () => $runtime->mapMatrix('Indexes\\checker', 1),
+            fn () => $runtime->map('Indexes\\position', $values, 1),
+        ] as $invalid) {
+            try {
+                $invalid();
+                self::fail('Expected invalid arguments');
+            } catch (BufferException) {
+            }
+        }
+        $this->expectExceptionMessage('The first filter parameter receives the values, not an index');
+        $runtime->filter('Indexes\\indexFirst', $values);
     }
 }

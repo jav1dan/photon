@@ -300,16 +300,21 @@ final class Generator
     }
 
     /**
-     * The argument layout when every non-table argument is a buffer: '' for
-     * kernels without tables, else 'b' per buffer and 'ts' per table.
+     * The argument layout when every other argument is a buffer: '' for
+     * kernels without tables or indexes, else 'b' per buffer, 'ts' per
+     * table and 's' per #[Row] or #[Column] parameter.
      */
     public static function layout(KernelFunction $kernel): string
     {
         $layout = '';
         foreach ($kernel->parameters as $parameter) {
-            $layout .= $parameter->table !== null ? 'ts' : 'b';
+            $layout .= match (true) {
+                $parameter->table !== null => 'ts',
+                $parameter->index !== null => 's',
+                default => 'b',
+            };
         }
-        return str_contains($layout, 't') ? $layout : '';
+        return strspn($layout, 'b') === strlen($layout) ? '' : $layout;
     }
 
     private static function entry(string $base, string $layout): string

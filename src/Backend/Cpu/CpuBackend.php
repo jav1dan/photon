@@ -19,6 +19,7 @@ use Photon\Memory\Buffer;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Backend\IntegerArgument;
+use Photon\Backend\IndexArgument;
 use Photon\Backend\TableArgument;
 use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
@@ -118,7 +119,7 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
      * and bool results store 1 or 0.
      *
      * @param \Closure(float|int|list<float|int>...): (float|int|bool) $call
-     * @param list<string|float|IntegerArgument|TableArgument> $columns
+     * @param list<string|float|IntegerArgument|TableArgument|IndexArgument> $columns
      * @param list<FloatType|IntegerType|null> $types
      */
     private function run(\Closure $call, array $columns, int $length, array $types, FloatType|IntegerType $output): Buffer
@@ -151,7 +152,11 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
             for ($i = 0; $i < $length; ++$i) {
                 $args = [];
                 foreach ($arguments as $index => $argument) {
-                    $args[] = $columnar[$index] && is_array($argument) ? $argument[$i] : $argument;
+                    $args[] = match (true) {
+                        $columnar[$index] && is_array($argument) => $argument[$i],
+                        $argument instanceof IndexArgument => $argument->at($i),
+                        default => $argument,
+                    };
                 }
                 $value = $call(...$args);
                 $result[] = $output instanceof IntegerType ? $output->wrap((int) $value) : (float) $value;

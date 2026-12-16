@@ -11,6 +11,8 @@ use PhpParser\Node\Stmt\Return_;
 use PhpParser\NodeFinder;
 use Photon\Attributes\ConstantTime;
 use Photon\Attributes\Output;
+use Photon\Attributes\Column;
+use Photon\Attributes\Row;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Attributes\Int32;
@@ -106,6 +108,7 @@ final class Analyzer
         $names = [];
         $secret = [];
         $public = [];
+        $indexes = [];
         foreach ($function->params as $param) {
             if ($param->byRef || $param->variadic || $param->default !== null
                 || !$param->var instanceof Variable || !is_string($param->var->name) || isset($names[$param->var->name])) {
@@ -113,7 +116,13 @@ final class Analyzer
             }
             $name = $param->var->name;
             $names[$name] = true;
-            [$secrecy, $range, $table] = $this->parameterAttributes($source, $param);
+            [$secrecy, $range, $table, $index] = $this->parameterAttributes($source, $param);
+            if ($index !== null) {
+                // The runtime supplies indexes, which reveal nothing.
+                $indexes[] = $name;
+                $param->setAttribute('photon.index', $index);
+                $range = [0, 0xFFFFFFFF];
+            }
             if ($secrecy === Secret::class) {
                 $secret[] = $name;
             } elseif ($secrecy === NotSecret::class) {
@@ -126,11 +135,14 @@ final class Analyzer
                 $param->setAttribute('photon.table', $table);
             }
         }
+        if ($indexes !== [] && count($indexes) === count($names)) {
+            throw new SemanticException('PHT1003', $file, $line, 'A kernel needs an argument besides #[Row] and #[Column] parameters');
+        }
         if ($constant || $secret !== []) {
             // #[ConstantTime] makes every parameter secret unless marked
             // #[NotSecret]. Without it, only #[Secret] parameters are secret.
             $function->setAttribute('photon.public', $constant
-                ? $public
+                ? [...$public, ...$indexes]
                 : array_values(array_diff(array_keys($names), $secret)));
         } elseif ($public !== []) {
             throw new SemanticException('PHT1002', $file, $line, '#[NotSecret] requires #[ConstantTime] or a #[Secret] parameter');
@@ -245,24 +257,29 @@ final class Analyzer
     }
 
     /**
-     * @return array{?string, ?array{int, int}, FloatType|IntegerType|null} The secrecy attribute class, the declared range and the table element type.
+     * @return array{?string, ?array{int, int}, FloatType|IntegerType|null, 'row'|'column'|null} The secrecy attribute class, the declared range, the table element type and the index kind.
      */
     private function parameterAttributes(KernelSource $source, \PhpParser\Node\Param $param): array
     {
         $secrecy = null;
         $range = null;
         $table = null;
+        $index = null;
         $line = $param->getStartLine();
         foreach ($param->attrGroups as $group) {
             foreach ($group->attrs as $attribute) {
                 $name = ltrim((string) $attribute->name, '\\');
                 $class = null;
-                foreach ([Secret::class, NotSecret::class, Table::class, Range::class, ...array_keys(self::RANGES)] as $candidate) {
+                foreach ([Secret::class, NotSecret::class, Table::class, Range::class, Row::class, Column::class, ...array_keys(self::RANGES)] as $candidate) {
                     if (strcasecmp($name, $candidate) === 0) {
                         $class = $candidate;
                     }
                 }
-                if ($class === Secret::class || $class === NotSecret::class) {
+                if (($class === Row::class || $class === Column::class) && $index === null && $attribute->args === []) {
+                    $index = $class === Row::class ? 'row' : 'column';
+                } elseif ($class === Row::class || $class === Column::class) {
+                    throw new SemanticException('PHT1003', $source->file, $line, 'Expected one #[Row] or #[Column] without arguments');
+                } elseif ($class === Secret::class || $class === NotSecret::class) {
                     if ($secrecy !== null || $attribute->args !== []) {
                         throw new SemanticException('PHT1003', $source->file, $line, 'Expected one #[Secret] or #[NotSecret] without arguments');
                     }
@@ -282,7 +299,10 @@ final class Analyzer
         if ($range !== null && $table !== null) {
             throw new SemanticException('PHT1003', $source->file, $line, 'A #[Table] parameter takes no range attribute');
         }
-        return [$secrecy, $range, $table];
+        if ($index !== null && ($range !== null || $table !== null || $secrecy !== null)) {
+            throw new SemanticException('PHT1003', $source->file, $line, '#[Row] and #[Column] take no other parameter attributes');
+        }
+        return [$secrecy, $range, $table, $index];
     }
 
     /** @return array{int, int} */

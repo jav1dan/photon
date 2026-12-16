@@ -146,6 +146,10 @@ final class Symbols
         if ($parameter->type === ScalarType::Int64) {
             // Unsigned elements zero-extend and Int32 sign-extends, as decode() does.
             $value = $broadcast ? "(long long)input$index" : "(long long)input{$index}[i]";
+            if ($parameter->index !== null) {
+                // The argument is the row length.
+                $value = $parameter->index === 'row' ? "(long long)(i / input$index)" : "(long long)(i % input$index)";
+            }
             $this->declarations[] = "    long long $name = $value;";
             $range = $parameter->range;
             $stored = $element instanceof IntegerType && !$broadcast ? $element->range() : null;

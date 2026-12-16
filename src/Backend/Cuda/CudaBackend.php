@@ -16,6 +16,7 @@ use Photon\Runtime\Reduction;
 use Photon\Exception\BufferException;
 use Photon\Backend\Resources;
 use Photon\Backend\IntegerArgument;
+use Photon\Backend\IndexArgument;
 use Photon\Backend\TableArgument;
 use Photon\Codegen\Cuda\Generator;
 use Photon\Exception\BackendUnavailableException;
@@ -127,7 +128,7 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
 
     /**
      * @param \Closure(string, bool, list<FloatType|IntegerType|null>): int $resolve
-     * @param list<int|float|IntegerArgument|TableArgument> $handles
+     * @param list<int|float|IntegerArgument|TableArgument|IndexArgument> $handles
      * @param list<FloatType|IntegerType|null> $types
      */
     private function run(
@@ -147,7 +148,7 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
      * The argument layout and one value per slot. A table passes its
      * buffer and then its length.
      *
-     * @param list<int|float|IntegerArgument|TableArgument> $handles
+     * @param list<int|float|IntegerArgument|TableArgument|IndexArgument> $handles
      * @return array{string, list<int|float|IntegerArgument>}
      */
     private static function slots(array $handles): array
@@ -162,7 +163,8 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
                 continue;
             }
             $layout .= is_int($handle) ? 'b' : 's';
-            $slots[] = $handle;
+            // The kernel derives the row or column from the row length.
+            $slots[] = $handle instanceof IndexArgument ? new IntegerArgument($handle->columns) : $handle;
         }
         return [str_contains($layout, 's') ? $layout : '', $slots];
     }

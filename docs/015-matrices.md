@@ -20,6 +20,42 @@ print_r($t->toArray());                               // one list per row
 every other runtime operation, so `map()` applies a kernel to each element
 and `reduce()` folds all of them.
 
+## Row and column indexes
+
+`mapMatrix()` applies a kernel to each element of matrices of one shape,
+and to scalars, and returns a matrix of that shape. An int parameter
+marked `#[Photon\Attributes\Row]` or `#[Photon\Attributes\Column]`
+takes no argument: it receives the row or column of the element, counted
+from 0.
+
+```php
+use Photon\Attributes\{Column, Kernel, Row};
+
+#[Kernel]
+function lower(float $x, #[Row] int $row, #[Column] int $column): float
+{
+    if ($column > $row) {
+        return 0.0;
+    }
+    return $x;
+}
+
+$triangle = $runtime->mapMatrix('lower', $a);
+```
+
+`map()`, `filter()` and `mapReduce()` treat their buffers as one row: the
+row is 0 and the column is the element index. In `filter()`, the first
+parameter still receives the values, so it cannot be an index.
+
+The runtime passes the row length in the argument slot of an index
+parameter, and the kernel divides the element index by it, so indexes
+cost no memory traffic. An index lies in [0, 2^32 - 1] for range
+analysis, and a larger one stops the kernel with the range error; this
+bounds 1-D calls with index parameters to 2^32 elements. Index parameters
+take no other attributes, are public in constant-time kernels, and a
+kernel needs at least one other parameter. A call needs at least one
+matrix or buffer, which sets the number of elements.
+
 ## Products
 
 `matmul($a, $b)` multiplies an m x k and a k x n matrix of one float type

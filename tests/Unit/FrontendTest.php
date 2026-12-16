@@ -334,6 +334,22 @@ final class FrontendTest extends TestCase
         yield 'range expression' => ['', "(#[{$a}Range(0, 1 << 8)] int \$x): int"];
         yield 'range arity' => ['', "(#[{$a}Range(0)] int \$x): int"];
         yield 'alias argument' => ['', "(#[{$a}UInt8(0, 3)] int \$x): int"];
+        yield 'index argument' => ['', "(#[{$a}Row(1)] int \$r, float \$x): int"];
+        yield 'row and column' => ['', "(#[{$a}Row, {$a}Column] int \$r, float \$x): int"];
+        yield 'index range' => ['', "(#[{$a}Column, {$a}Range(0, 3)] int \$c, float \$x): int"];
+        yield 'secret index' => ['', "(#[{$a}Column, {$a}Secret] int \$c, float \$x): int"];
+        yield 'only indexes' => ['', "(#[{$a}Row] int \$r, #[{$a}Column] int \$x): int"];
+    }
+
+    public function testIndexParametersRequireInts(): void
+    {
+        try {
+            $this->analyze('return $x;', '', '(#[\\Photon\\Attributes\\Row] float $r, float $x): float');
+            self::fail('Expected rejection');
+        } catch (CompilationException $error) {
+            self::assertSame('PHT2001', $error->id);
+            self::assertStringEndsWith('#[Row] and #[Column] require an int parameter', $error->getMessage());
+        }
     }
 
     #[DataProvider('parameterAttributes')]

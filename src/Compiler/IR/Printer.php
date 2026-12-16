@@ -19,7 +19,8 @@ final class Printer
     {
         $parameters = array_map(
             static fn (Parameter $param): string => '%' . $param->name . ':'
-                . ($param->table === null ? $param->type->name : "table<{$param->table->name}>"),
+                . ($param->table === null ? $param->type->name : "table<{$param->table->name}>")
+                . ($param->index === null ? '' : " {$param->index}"),
             $kernel->parameters,
         );
         return sprintf(

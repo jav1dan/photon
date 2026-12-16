@@ -24,6 +24,7 @@ use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
 require_once __DIR__ . '/../Fixtures/functions.php';
+require_once __DIR__ . '/../Fixtures/indexes.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/constant.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
@@ -1054,6 +1055,46 @@ final class CudaMapTest extends TestCase
         }
         $this->expectExceptionMessage('Cannot multiply a 1 x 2 matrix by a 1 x 2 matrix');
         $runtime->matmul($runtime->matrix([[1.0, 2.0]]), $runtime->matrix([[1.0, 2.0]]));
+    }
+
+    public function testRowAndColumnParametersMatchTheCpu(): void
+    {
+        mt_srand(23);
+        foreach ([FloatType::Float64, FloatType::Float32] as $type) {
+            $gpu = $this->runtime($type);
+            $cpu = new Runtime(new CpuBackend(type: $type));
+            // 37 x 70 leaves partial blocks; 1 x n and n x 1 are edge shapes.
+            foreach ([[37, 70], [1, 300], [300, 1]] as [$rows, $columns]) {
+                $values = [];
+                for ($e = 0; $e < $rows * $columns; ++$e) {
+                    $values[] = mt_rand(-1000, 1000) / 7.0;
+                }
+                foreach (['Indexes\\scaled', 'Indexes\\lower'] as $kernel) {
+                    self::assertSame(
+                        $cpu->mapMatrix($kernel, new Matrix($cpu->upload($values), $rows, $columns))->buffer->toBinary(),
+                        $gpu->mapMatrix($kernel, new Matrix($gpu->upload($values), $rows, $columns))->buffer->toBinary(),
+                        "$kernel {$type->name} {$rows}x{$columns}",
+                    );
+                }
+            }
+            $values = array_map(static fn (int $k): float => $k / 3.0, range(0, 70000));
+            foreach (['map', 'filter'] as $operation) {
+                $kernel = $operation === 'map' ? 'Indexes\\position' : 'Indexes\\evenIndex';
+                self::assertSame(
+                    $cpu->{$operation}($kernel, $cpu->upload($values))->toBinary(),
+                    $gpu->{$operation}($kernel, $gpu->upload($values))->toBinary(),
+                );
+            }
+            $sum = $gpu->mapReduce(Reduction::Max, 'Indexes\\position', $gpu->upload($values))->toArray();
+            self::assertSame($cpu->mapReduce(Reduction::Max, 'Indexes\\position', $cpu->upload($values))->toArray(), $sum);
+        }
+        $runtime = $this->runtime();
+        $grid = $runtime->mapMatrix('Indexes\\checker', $runtime->matrix([[0, 0], [0, 0], [0, 0]], IntegerType::Int64));
+        self::assertSame([[0, 1], [65536, 65537], [131072, 131073]], $grid->toArray());
+        // The constant-time PTX check accepts the public index.
+        self::assertSame([7, 6, 5], $runtime->map('Indexes\\masked', $runtime->upload([7, 7, 7], IntegerType::Int64))->toArray());
+        $kernel = $runtime->compile('Indexes\\rowOnly');
+        self::assertSame([[1.0], [-2.0]], $runtime->mapMatrix($kernel, $runtime->matrix([[1.0], [2.0]]))->toArray());
     }
 
     public function testBigIntegersMatchTheCpu(): void

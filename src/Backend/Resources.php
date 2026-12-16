@@ -83,6 +83,7 @@ final class Resources
             $ir->returnType,
             $ir->output,
             array_map(static fn ($parameter): FloatType|IntegerType|null => $parameter->table, $ir->parameters),
+            array_map(static fn ($parameter): ?string => $parameter->index, $ir->parameters),
         );
         $this->kernels[$kernel] = $data;
         return $kernel;
@@ -210,9 +211,10 @@ final class Resources
      * Int parameters take integer buffers and int arguments. Float
      * parameters take floating-point buffers and float or int arguments.
      * #[Table] parameters take a buffer of their element type and any length.
+     * #[Row] and #[Column] parameters take the positive row length.
      *
      * @param array<Buffer|float|int> $inputs
-     * @param \Closure(K, list<B|float|IntegerArgument|TableArgument>, int, list<FloatType|IntegerType|null>, FloatType|IntegerType): Buffer $launch
+     * @param \Closure(K, list<B|float|IntegerArgument|TableArgument|IndexArgument>, int, list<FloatType|IntegerType|null>, FloatType|IntegerType): Buffer $launch
      */
     public function execute(
         Backend $owner,
@@ -220,14 +222,15 @@ final class Resources
         array $inputs,
         \Closure $launch,
     ): Buffer {
-        [$kinds, $result, $declared, $tables] = $kernel instanceof KernelDefinition
+        [$kinds, $result, $declared, $tables, $indexes] = $kernel instanceof KernelDefinition
             ? [
                 array_map(static fn ($parameter): ScalarType => $parameter->type, $kernel->ir->parameters),
                 $kernel->ir->returnType,
                 $kernel->ir->output,
                 array_map(static fn ($parameter): FloatType|IntegerType|null => $parameter->table, $kernel->ir->parameters),
+                array_map(static fn ($parameter): ?string => $parameter->index, $kernel->ir->parameters),
             ]
-            : [$kernel->parameters, $kernel->result, $kernel->output, $kernel->tables];
+            : [$kernel->parameters, $kernel->result, $kernel->output, $kernel->tables, $kernel->indexes];
         if (!$inputs || count($inputs) !== $kernel->arity) {
             throw new BufferException("Expected $kernel->arity input buffers");
         }
@@ -238,6 +241,15 @@ final class Resources
             $integer = ($kinds[$index] ?? null) === ScalarType::Int64;
             $argument = $index + 1;
             $table = $tables[$index] ?? null;
+            $position = $indexes[$index] ?? null;
+            if ($position !== null) {
+                if (!is_int($input) || $input < 1) {
+                    throw new BufferException("Argument $argument is a $position index and takes the positive row length");
+                }
+                $data[] = new IndexArgument($input, $position === 'row');
+                $types[] = null;
+                continue;
+            }
             if ($table !== null) {
                 // Every index reads the whole table, so its length is free.
                 if (!$input instanceof Buffer || $input->type !== $table) {

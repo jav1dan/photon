@@ -16,6 +16,7 @@ final class CompiledKernel
      * @param \Closure(self): void $free
      * @param list<ScalarType> $parameters
      * @param list<FloatType|IntegerType|null> $tables
+     * @param list<'row'|'column'|null> $indexes
      */
     public function __construct(
         public readonly int $arity,
@@ -30,6 +31,8 @@ final class CompiledKernel
         public readonly FloatType|IntegerType|null $output = null,
         /** @internal Element types of #[Table] parameters, null for others. */
         public readonly array $tables = [],
+        /** @internal 'row' or 'column' for #[Row] and #[Column] parameters, null for others. */
+        public readonly array $indexes = [],
     ) {
     }
 

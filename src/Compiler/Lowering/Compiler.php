@@ -88,6 +88,11 @@ final readonly class Compiler
                 },
                 self::range($parameter->getAttribute('photon.range')),
                 $table,
+                match ($parameter->getAttribute('photon.index')) {
+                    'row' => 'row',
+                    'column' => 'column',
+                    default => null,
+                },
             );
         }
         $statements = new StatementLowerer(new ExpressionLowerer($source->file));
