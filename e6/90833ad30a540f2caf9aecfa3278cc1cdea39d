@@ -1,0 +1,49 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_fb05626b049390 7-12
+README.md
+  s_b78d39dcf8f6bf::t_25dca7c558ced0 114-118
+docs/006-php-runtime.md
+  s_b78d39dcf8f6bf::t_d0ed4cbc328ba4 49-89
+docs/limitations.md
+  s_b78d39dcf8f6bf::t_fae48c2d4866e5 14-16
+native/include/photon.h
+  s_b78d39dcf8f6bf::t_0178475a2978f8 50-51,53-56
+native/src/context.cpp
+  s_b78d39dcf8f6bf::t_745749d748447e 33,50-51,57-115
+native/src/context.hpp
+  s_b78d39dcf8f6bf::t_3c27f86f02177c 95-96,112-125
+native/src/launch.cpp
+  s_b78d39dcf8f6bf::t_219b52e63c9c5a 168-170,179-180,182,184-190,255-256,269,280,335-336,381-382,399,407,452-453
+native/src/runtime.cpp
+  s_b78d39dcf8f6bf::t_988336efb046d3 119-131,494-496
+src/Backend/Contracts/DeferredBackend.php
+  s_b78d39dcf8f6bf::t_04096aeb1730a8 1-19
+src/Backend/Cuda/CudaBackend.php
+  s_b78d39dcf8f6bf::t_f6e7a2d2a48f47 9,28,308-312
+src/Backend/Cuda/NativeApi.php
+  s_b78d39dcf8f6bf::t_6da6132229584a 32
+src/Backend/Cuda/NativeBridge.php
+  s_b78d39dcf8f6bf::t_e26ab02aa818ad 44,522-531
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_50447743d239a5 14,178-181,186-223
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_fda41926d054e7 919-996
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_1af8885b6f2a04 589-596
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e690833ad30a540f2caf9aecfa3278cc1cdea39d",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
