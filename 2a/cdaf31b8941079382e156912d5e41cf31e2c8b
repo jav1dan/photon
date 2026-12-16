@@ -1,0 +1,59 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_6741ddfb62e323 19-24
+README.md
+  s_b78d39dcf8f6bf::t_c3cba5e7e3c3aa 418-419
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_33c219afa887d4 65-66,70-82
+docs/011-integers.md
+  s_b78d39dcf8f6bf::t_3c01efea55d9e7 70-73
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_25d3fbdb60dd3a 25
+src/Backend/Cpu/CpuBackend.php
+  s_b78d39dcf8f6bf::t_cb8e16c26d6d75 139-147
+src/Backend/Cpu/Interpreter.php
+  s_b78d39dcf8f6bf::t_96c9f5ae32c038 66-82,164
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_6fd22d822361b7 32
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_b784e49dc940e9 93-99,113-124
+src/Compiler/IR/Printer.php
+  s_b78d39dcf8f6bf::t_4b53c5abfd9b00 82
+src/Compiler/IR/Truncation.php
+  s_b78d39dcf8f6bf::t_f1ecedb3a21197 1-19
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_c10d9152c21e99 65-66,78-101
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_b24d88ccda5b3c 122-125
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_f89cbbab972def 68-71,84-90
+src/Compiler/TypeSystem/FlowAnalyzer.php
+  s_b78d39dcf8f6bf::t_ddebe2f0df7d1a 23-25,29-30,33,40,52,54,65-66,81,84,87-93,111,145-149,162
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_dd8642eb5ceb7c 22-24,29-32,59,140-144,146-147,152-157,319-328
+tests/Fixtures/casts.php
+  s_b78d39dcf8f6bf::t_e81788ab054a98 1-65
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_34d58ae1822510 33,879-918
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_aac8bb35e81955 22,570-588
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_6212c055f04b5b 25,150-160
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_86df832294b9dc 192-195,220-223,289-290,449-450
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2acdaf31b8941079382e156912d5e41cf31e2c8b",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
