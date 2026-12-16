@@ -17,6 +17,8 @@ require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
+require_once __DIR__ . '/../Fixtures/geometry.php';
+require_once __DIR__ . '/../Fixtures/calls.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -546,5 +548,22 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([0, 1, 7, 8, -1], $runtime->map('Returns\\firstOne', $n)->toArray());
         self::assertSame([-1, 9, -1], $runtime->map('Returns\\guardedSquare', $runtime->upload([PHP_INT_MIN, -3, 3037000500], IntegerType::Int64))->toArray());
         self::assertSame([7, 7 ^ 0x5A], $runtime->map('Returns\\mixed', $runtime->upload([7, 7], IntegerType::Int64), $runtime->upload([0, 5], IntegerType::Int64))->toArray());
+    }
+
+    public function testKernelsCallUserFunctions(): void
+    {
+        foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+            $runtime = new Runtime(new CpuBackend($precision));
+            $x = $runtime->upload([-1.0, 0.0, 0.5, 1.0, 2.0]);
+            self::assertSame([10.0, 10.0, 15.0, 20.0, 20.0], $runtime->map('Calls\\fade', $x, 10.0, 20.0)->toArray());
+            self::assertSame([5.0], $runtime->map('Calls\\distance', $runtime->upload([4.0]), $runtime->upload([2.0]))->toArray());
+            self::assertSame([25.0], $runtime->map('Calls\\distanceSquared', $runtime->upload([4.0]), $runtime->upload([2.0]))->toArray());
+            self::assertSame([0.5], $runtime->filter('Calls\\selected', $x)->toArray());
+            self::assertSame([1.5, 2.5], $runtime->map('Calls\\halfOf', $runtime->upload([3, 5], IntegerType::Int64))->toArray());
+        }
+        $runtime = new Runtime(new CpuBackend(IntegerType::Int64));
+        self::assertSame([8, 16, 160], $runtime->map('Calls\\collatz', $runtime->upload([1, 2, 7], IntegerType::UInt32))->toArray());
+        $keyed = $runtime->map('Calls\\keyed', $runtime->upload([5], IntegerType::Int64), $runtime->upload([9], IntegerType::Int64))->toArray();
+        self::assertSame([\Calls\keyed(5, 9)], $keyed);
     }
 }

@@ -25,6 +25,8 @@ final readonly class ExpressionEmitter
             $expr instanceof IR\LogicalOperation, $expr instanceof IR\Comparison, $expr instanceof IR\BinaryOperation
                 => $this->binary($expr),
             $expr instanceof IR\FunctionCall => $this->call($expr),
+            $expr instanceof IR\Call => Symbols::function($expr->function) . '('
+                . implode(', ', [...array_map($this->emit(...), $expr->arguments), 'status']) . ')',
             $expr instanceof IR\Index => $this->symbols->table($expr, $this->emit($expr->index)),
             // C evaluates only the selected operand, as PHP does.
             $expr instanceof IR\Conditional => '(' . $this->emit($expr->condition) . ' ? ' . $this->emit($expr->then)

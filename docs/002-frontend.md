@@ -52,7 +52,10 @@ as `\sqrt($x)` for standalone analysis.
   - rounding and division: floor, ceil, round, fmod, fdiv, hypot;
   - min and max with two or more operands.
 - The bool functions is_nan, is_finite and is_infinite.
-- Calls take positional arguments to internal PHP functions only. round takes
+- Calls of user functions that follow the same rules without attributes,
+  with positional arguments and no recursion. See
+  [calling functions](supported-php.md#calling-functions).
+- Calls take positional arguments. round takes
   no precision argument, and log takes no base. abs and pow need at least one
   float operand, because PHP returns an int otherwise. Every operand of min
   and max must be a float, because PHP returns the selected operand.

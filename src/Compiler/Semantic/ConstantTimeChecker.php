@@ -42,10 +42,27 @@ final class ConstantTimeChecker
         if (!is_array($public)) {
             return;
         }
-        $this->secrets = [];
+        $secret = [];
         foreach ($function->params as $param) {
-            if ($param->var instanceof Expr\Variable && is_string($param->var->name)
-                && !in_array($param->var->name, $public, true)) {
+            $secret[] = !($param->var instanceof Expr\Variable && in_array($param->var->name, $public, true));
+        }
+        $this->inspectFunction($source, $secret);
+    }
+
+    /**
+     * Check a kernel, or a function it calls, whose parameters are secret
+     * as listed. A called function is checked at each call with the
+     * secrecy of its arguments, as if inlined; its result counts as secret
+     * when any argument is.
+     *
+     * @param list<bool> $secret
+     */
+    private function inspectFunction(KernelSource $source, array $secret): void
+    {
+        $function = $source->function;
+        $this->secrets = [];
+        foreach ($function->params as $index => $param) {
+            if (($secret[$index] ?? true) && $param->var instanceof Expr\Variable && is_string($param->var->name)) {
                 $this->secrets[$param->var->name] = true;
             }
         }
@@ -120,6 +137,12 @@ final class ConstantTimeChecker
             $fail('PHT5004', 'the table index depends on secret data, and the address reaches the cache');
         }
         if (!$node instanceof Expr\FuncCall) {
+            return;
+        }
+        $helper = $node->getAttribute('photon.helper');
+        if ($helper instanceof KernelSource) {
+            $secret = array_values(array_map(fn ($argument): bool => $this->secret($argument->value), $node->getArgs()));
+            (new self())->inspectFunction($helper, $secret);
             return;
         }
         $name = $node->getAttribute('photon.builtin');

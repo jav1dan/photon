@@ -8,6 +8,15 @@ final class Printer
 {
     public function print(KernelFunction $kernel): string
     {
+        $text = '';
+        foreach ($kernel->helpers as $helper) {
+            $text .= $this->print($helper) . "\n";
+        }
+        return $text . $this->function($kernel);
+    }
+
+    private function function(KernelFunction $kernel): string
+    {
         $parameters = array_map(
             static fn (Parameter $param): string => '%' . $param->name . ':'
                 . ($param->table === null ? $param->type->name : "table<{$param->table->name}>"),
@@ -77,6 +86,8 @@ final class Printer
                 $this->expression($expr->else),
             ),
             $expr instanceof Index => '%' . $expr->table . '[' . $this->expression($expr->index) . ']',
+            $expr instanceof Call => 'call ' . $expr->function . '('
+                . implode(', ', array_map($this->expression(...), $expr->arguments)) . ')',
             $expr instanceof FunctionCall => $expr->name . '('
                 . implode(', ', array_map($this->expression(...), $expr->arguments)) . ')',
             default => throw new \LogicException('Unknown expression ' . $expr::class),

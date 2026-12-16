@@ -115,6 +115,17 @@ final class Interpreter
         return null;
     }
 
+    /** @param array<string, float|int|bool> $scope */
+    private function invoke(IR\Call $call, array $scope): float|int|bool
+    {
+        $function = $this->kernel->helpers[$call->function] ?? throw new \LogicException("Unknown function $call->function");
+        $local = [];
+        foreach ($function->parameters as $index => $parameter) {
+            $local[$parameter->type->name . ':' . $parameter->name] = $this->value($call->arguments[$index], $scope);
+        }
+        return $this->block($function->body, $local) ?? throw new \LogicException('Missing return');
+    }
+
     private static function key(IR\Variable $variable): string
     {
         return $variable->type->name . ':' . $variable->name;
@@ -133,6 +144,7 @@ final class Interpreter
                 : $this->value($expr->left, $scope) === true || $this->value($expr->right, $scope) === true,
             $expr instanceof IR\Comparison => self::compare($expr->operator, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
             $expr instanceof IR\BinaryOperation => $this->binary($expr, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
+            $expr instanceof IR\Call => $this->invoke($expr, $scope),
             $expr instanceof IR\Conditional => $this->value($this->value($expr->condition, $scope) === true ? $expr->then : $expr->else, $scope),
             $expr instanceof IR\Index => $this->index($expr, (int) $this->value($expr->index, $scope)),
             $expr instanceof IR\FunctionCall => $this->call($expr, array_map(fn ($argument) => $this->value($argument, $scope), $expr->arguments)),

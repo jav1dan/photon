@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Photon\Codegen\Cuda\Generator;
+use Photon\Codegen\Cuda\Symbols;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
 use Photon\Memory\FloatType;
@@ -19,6 +20,8 @@ require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
+require_once __DIR__ . '/../Fixtures/geometry.php';
+require_once __DIR__ . '/../Fixtures/calls.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -116,6 +119,28 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringNotContainsString('out[i]', $filter);
         $printed = (new \Photon\Compiler\IR\Printer())->print((new Compiler())->compile('Returns\\safeRatio'));
         self::assertStringContainsString('return select(==(%b:Float64, 0:Float64):Boolean, 0:Float64, /(%a:Float64, %b:Float64):Float64):Float64', $printed);
+    }
+
+    public function testCalledFunctionsBecomeInlineDeviceFunctions(): void
+    {
+        $kernel = (new Compiler())->compile('Calls\\fade');
+        self::assertSame(['Geometry\\lerp', 'Geometry\\clamp', 'Calls\\smoothstep'], array_keys($kernel->helpers));
+        $source = (new Generator())->generate($kernel, FloatType::Float32);
+        $clamp = Symbols::function('Geometry\\clamp');
+        $smooth = Symbols::function('Calls\\smoothstep');
+        self::assertMatchesRegularExpression('/^photon_fn_Geometry_clamp_[0-9a-f]{8}$/', $clamp);
+        self::assertStringContainsString("static __device__ __forceinline__ float $clamp(float v0, float v1, float v2, int* status)", $source);
+        // Callees come first, and min and max are emitted once.
+        self::assertLessThan(strpos($source, "float $smooth("), strpos($source, "float $clamp("));
+        self::assertSame(1, preg_match_all('/float photon_max2?\(/', $source));
+        self::assertStringContainsString('out[i] = ' . Symbols::function('Geometry\\lerp') . "(v1, v2, $smooth(0.0f, 1.0f, v0, status), status);", str_replace(['__uint_as_float(0x00000000U)', '__uint_as_float(0x3f800000U)'], ['0.0f', '1.0f'], $source));
+        $printed = (new \Photon\Compiler\IR\Printer())->print((new Compiler())->compile('Calls\\halfOf'));
+        self::assertStringContainsString('function Geometry\\lerp(%a:Float64, %b:Float64, %t:Float64) -> Float64 {', $printed);
+        self::assertStringContainsString('return call Geometry\\lerp(convert(0:Int64):Float64, convert(%n:Int64):Float64, 0.5:Float64):Float64', $printed);
+        $collatz = (new Generator())->generate((new Compiler())->compile('Calls\\collatz'), IntegerType::Int64);
+        // The kernel and a called function share the shift helpers.
+        self::assertSame(1, substr_count($collatz, 'long long photon_shl('));
+        self::assertStringContainsString('static __device__ __forceinline__ long long ' . Symbols::function('Calls\\step') . '(long long v0, int* status)', $collatz);
     }
 
     public function testTablesTakeAnAddressAndALengthSlot(): void

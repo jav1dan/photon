@@ -28,6 +28,11 @@ use Photon\Exception\UnsupportedSyntaxException;
 
 final class Analyzer
 {
+    /** @var array<string, KernelSource> Helper functions of the current kernel, by case-folded name. */
+    private array $helpers = [];
+    /** @var array<string, true> Helpers whose validation is in progress, to reject recursion. */
+    private array $active = [];
+
     /** Range attribute class => its inclusive bounds. */
     private const RANGES = [
         UInt8::class => [0, 0xFF],
@@ -133,9 +138,87 @@ final class Analyzer
         if (!self::returns($function->stmts)) {
             throw new SemanticException('PHT1004', $file, $function->getEndLine(), 'Expected a return value at the end of every path');
         }
+        $this->helpers = [];
+        $this->active = [];
         foreach ((new NodeFinder())->findInstanceOf($function->stmts, FuncCall::class) as $call) {
             $this->resolveCall($source, $call);
         }
+    }
+
+    /**
+     * Validate a user function that a kernel calls. It follows the kernel
+     * rules without attributes: plain typed parameters and a return value on
+     * every path. Calls in its body resolve the same way, and recursion is
+     * rejected.
+     */
+    private function validateHelper(KernelSource $source): void
+    {
+        $function = $source->function;
+        $file = $source->file;
+        $line = $function->getStartLine();
+        foreach ($function->attrGroups as $group) {
+            foreach ($group->attrs as $attribute) {
+                if (strcasecmp((string) $attribute->name, Kernel::class) !== 0 || $attribute->args !== []) {
+                    throw new SemanticException('PHT1012', $file, $line, 'A called function may only carry #[Kernel]');
+                }
+            }
+        }
+        if ($function->byRef) {
+            throw new SemanticException('PHT1012', $file, $line, 'A called function must return by value');
+        }
+        $names = [];
+        foreach ($function->params as $param) {
+            if ($param->byRef || $param->variadic || $param->default !== null || $param->attrGroups !== []
+                || !$param->var instanceof Variable || !is_string($param->var->name) || isset($names[$param->var->name])) {
+                throw new SemanticException('PHT1012', $file, $param->getStartLine(), 'A called function needs distinct plain parameters without attributes or defaults');
+            }
+            $names[$param->var->name] = true;
+        }
+        if (!self::returns($function->stmts)) {
+            throw new SemanticException('PHT1004', $file, $function->getEndLine(), 'Expected a return value at the end of every path');
+        }
+        foreach ((new NodeFinder())->findInstanceOf($function->stmts, FuncCall::class) as $call) {
+            $this->resolveCall($source, $call);
+        }
+    }
+
+    /**
+     * The user function a call names, as PHP resolves it: the namespaced
+     * name first, then the global one. Null for internal functions and
+     * Photon's own functions.
+     */
+    private function helper(KernelSource $source, FuncCall $call, string $local, string $global): ?KernelSource
+    {
+        foreach (array_unique(array_filter([$local, $global])) as $candidate) {
+            $declared = isset($source->declarations[$candidate]);
+            $reflection = function_exists($candidate) ? new \ReflectionFunction($candidate) : null;
+            if (!$declared && $reflection === null) {
+                continue;
+            }
+            if (str_starts_with($candidate, 'photon\\') || ($reflection?->isInternal() ?? false)) {
+                return null;
+            }
+            if (isset($this->active[$candidate])) {
+                throw new SemanticException('PHT1012', $source->file, $call->getStartLine(), "Recursive call to $candidate");
+            }
+            if (isset($this->helpers[$candidate])) {
+                return $this->helpers[$candidate];
+            }
+            $file = $declared ? $source->file : $reflection->getFileName();
+            if (!is_string($file) || !is_file($file)) {
+                throw new SemanticException('PHT1012', $source->file, $call->getStartLine(), "Expected a file-backed function $candidate");
+            }
+            $helper = (new \Photon\Compiler\Parser\FunctionParser())->parse(
+                $file,
+                $candidate,
+                $declared ? null : ($reflection->getStartLine() ?: null),
+            );
+            $this->active[$candidate] = true;
+            $this->validateHelper($helper);
+            unset($this->active[$candidate]);
+            return $this->helpers[$candidate] = $helper;
+        }
+        return null;
     }
 
     /**
@@ -245,10 +328,19 @@ final class Analyzer
         }
         $qualified = $name->getAttribute('namespacedName');
         $local = $qualified instanceof Name ? strtolower((string) $qualified) : '';
+        $helper = $this->helper($source, $call, $local, $global);
+        if ($helper !== null) {
+            $arity = count($helper->function->params);
+            $this->checkArguments($source, $call, (string) $name, $arity, $arity);
+            $call->setAttribute('photon.helper', $helper);
+            return;
+        }
         if (($local !== '' && (isset($source->declarations[$local]) || function_exists($local)))
             || !(isset(MathFunctions::ARITY[$global]) || $global === 'intdiv') || isset($source->declarations[$global])
             || !function_exists($global) || !(new \ReflectionFunction($global))->isInternal()) {
-            throw new SemanticException('PHT1010', $source->file, $line, "Unsupported function $name");
+            $hint = function_exists($global) || ($local !== '' && function_exists($local))
+                ? '' : '; user functions in other files must be loaded before compiling';
+            throw new SemanticException('PHT1010', $source->file, $line, "Unsupported function $name$hint");
         }
         [$minimum, $maximum] = MathFunctions::ARITY[$global] ?? [2, 2];
         $this->checkArguments($source, $call, (string) $name, $minimum, $maximum);

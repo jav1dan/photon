@@ -30,7 +30,9 @@ error, because it would have no effect.
 ## Source check
 
 Values computed from a secret are secret, through locals, loops and
-function calls. The frontend rejects, with diagnostics PHT5001 to PHT5003:
+function calls. A called user function is checked at each call with the
+parameters that receive secret arguments marked secret, and its result is
+secret when any argument is. The frontend rejects, with diagnostics PHT5001 to PHT5003:
 
 - `if` and `elseif` conditions that depend on a secret, and `&&` or `||`
   with a secret operand, because they short-circuit;

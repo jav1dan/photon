@@ -33,6 +33,44 @@ final readonly class Compiler
 
     private function lower(KernelSource $source): KernelFunction
     {
+        $helpers = [];
+        $this->helpers($source, $helpers);
+        $kernel = $this->function($source);
+        return new KernelFunction(
+            $kernel->position,
+            $kernel->name,
+            $kernel->parameters,
+            $kernel->returnType,
+            $kernel->body,
+            $kernel->public,
+            $kernel->output,
+            $helpers,
+        );
+    }
+
+    /**
+     * Lower the user functions that a function calls, callees first.
+     *
+     * @param array<string, KernelFunction> $helpers
+     */
+    private function helpers(KernelSource $source, array &$helpers): void
+    {
+        $calls = (new \PhpParser\NodeFinder())->findInstanceOf($source->function->stmts, \PhpParser\Node\Expr\FuncCall::class);
+        foreach ($calls as $call) {
+            $helper = $call->getAttribute('photon.helper');
+            if (!$helper instanceof KernelSource) {
+                continue;
+            }
+            $name = (string) $helper->function->namespacedName;
+            if (!isset($helpers[$name])) {
+                $this->helpers($helper, $helpers);
+                $helpers[$name] = $this->function($helper);
+            }
+        }
+    }
+
+    private function function(KernelSource $source): KernelFunction
+    {
         $function = $source->function;
         $parameters = [];
         foreach ($function->params as $parameter) {

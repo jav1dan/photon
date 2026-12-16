@@ -184,16 +184,42 @@ final class Symbols
     {
         $key = $variable->type->name . ':' . $variable->name;
         if (!isset($this->names[$key])) {
-            $type = match ($variable->type) {
-                ScalarType::Float64 => $this->scalar,
-                ScalarType::Boolean => 'bool',
-                ScalarType::Int64 => 'long long',
-            };
+            $type = $this->type($variable->type);
             $name = 'v' . count($this->names);
             $this->names[$key] = $name;
             $this->declarations[] = "    $type $name;";
         }
         return $this->names[$key];
+    }
+
+    /** The device function of a called user function. */
+    public static function function(string $name): string
+    {
+        return 'photon_fn_' . preg_replace('/[^A-Za-z0-9]/', '_', $name) . '_' . substr(hash('crc32b', strtolower($name)), 0, 8);
+    }
+
+    /** Name a parameter of a called user function and return its C declaration. */
+    public function parameter(IR\Parameter $parameter): string
+    {
+        $name = 'v' . count($this->names);
+        $this->names[$parameter->type->name . ':' . $parameter->name] = $name;
+        return $this->type($parameter->type) . " $name";
+    }
+
+    public function type(ScalarType $type): string
+    {
+        return match ($type) {
+            ScalarType::Float64 => $this->scalar,
+            ScalarType::Boolean => 'bool',
+            ScalarType::Int64 => 'long long',
+        };
+    }
+
+    /** Take over the helpers that the code of another symbol table uses. */
+    public function absorb(self $other): void
+    {
+        $this->integers += $other->integers;
+        $this->helpers += $other->helpers;
     }
 
     public function declarations(): string

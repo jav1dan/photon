@@ -273,6 +273,18 @@ final class Generator
             $symbols->bind($parameter, $index, $broadcast, $element);
         }
         $body = (new StatementEmitter($symbols, $result))->block($kernel->body);
+        // Called user functions, callees first, inlined so that the PTX
+        // check of constant-time kernels sees one function.
+        $functions = '';
+        foreach ($kernel->helpers as $helper) {
+            $local = new Symbols($type, $this->php);
+            $parameters = [...array_map($local->parameter(...), $helper->parameters), 'int* status'];
+            $code = (new StatementEmitter($local, 'return %s;'))->block($helper->body);
+            $declarations = $local->declarations();
+            $functions .= "\nstatic __device__ __forceinline__ {$local->type($helper->returnType)} " . Symbols::function($helper->name)
+                . '(' . implode(', ', $parameters) . ")\n{\n" . ($declarations === '' ? '' : "$declarations\n") . "$code\n}\n";
+            $symbols->absorb($local);
+        }
         $helpers = <<<CUDA
         static __device__ $scalar photon_div($scalar x, $scalar y, int* status)
         {
@@ -284,7 +296,7 @@ final class Generator
         }
 
         CUDA;
-        return [$inputs, $symbols->declarations(), $body, $helpers . $symbols->helpers()];
+        return [$inputs, $symbols->declarations(), $body, $helpers . $symbols->helpers() . $functions];
     }
 
     /**

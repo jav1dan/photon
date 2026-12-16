@@ -11,6 +11,11 @@
 - The ternary operator `$condition ? $a : $b` with a bool condition and
   operands of one type. Only the selected operand is evaluated, as in PHP.
   Constant-time kernels reject secret conditions.
+- Kernels call user functions with float or int parameters, including
+  other kernels and functions in other loaded files. CUDA emits them as
+  inline device functions, and the range analysis and constant-time checks
+  examine each call with the ranges and secrecy of its arguments.
+  Recursion is rejected with PHT1012.
 - The range analysis narrows int variables by the comparisons in `if`,
   `elseif` and `?:` conditions, so a guard clause can prove that later
   arithmetic stays within 64 bits.

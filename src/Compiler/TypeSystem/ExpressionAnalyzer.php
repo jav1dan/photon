@@ -18,8 +18,12 @@ use Photon\Memory\IntegerType;
 
 final readonly class ExpressionAnalyzer
 {
-    /** @param array<string, FloatType|IntegerType> $tables Element types of #[Table] parameters. */
-    public function __construct(private string $file, private array $tables = [])
+    /**
+     * @param array<string, FloatType|IntegerType> $tables Element types of #[Table] parameters.
+     * @param (\Closure(\Photon\Compiler\Source\KernelSource): array{list<ScalarType>, ScalarType})|null $helpers
+     *        Type-checks a called user function once and returns its parameter and return types.
+     */
+    public function __construct(private string $file, private array $tables = [], private ?\Closure $helpers = null)
     {
     }
 
@@ -134,6 +138,23 @@ final readonly class ExpressionAnalyzer
     /** @param array<string, ScalarType> $scope */
     private function call(Expr\FuncCall $call, array $scope): ScalarType
     {
+        $helper = $call->getAttribute('photon.helper');
+        if ($helper instanceof \Photon\Compiler\Source\KernelSource && $this->helpers !== null) {
+            [$parameters, $result] = ($this->helpers)($helper);
+            foreach ($call->getArgs() as $index => $arg) {
+                $type = $this->infer($arg->value, $scope);
+                // PHP converts an int argument for a float parameter.
+                if ($type !== $parameters[$index] && !($type === ScalarType::Int64 && $parameters[$index] === ScalarType::Float64)) {
+                    throw new TypeMismatchException(
+                        'PHT2003',
+                        $this->file,
+                        $arg->getStartLine(),
+                        'Argument ' . ($index + 1) . ' of ' . $helper->function->namespacedName . " expects {$parameters[$index]->name}, got $type->name",
+                    );
+                }
+            }
+            return $result;
+        }
         $name = $call->getAttribute('photon.builtin');
         if (is_string($name) && isset(IntegerFunctions::SIGNATURES[$name])) {
             [$parameters, $result] = IntegerFunctions::SIGNATURES[$name];

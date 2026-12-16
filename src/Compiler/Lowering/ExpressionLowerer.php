@@ -113,8 +113,19 @@ final readonly class ExpressionLowerer
         return new IR\Index($this->position($expr), $this->type($expr), $expr->var->name, $this->lower($expr->dim), $element);
     }
 
-    private function call(Expr\FuncCall $expr): IR\FunctionCall
+    private function call(Expr\FuncCall $expr): IR\FunctionCall|IR\Call
     {
+        $helper = $expr->getAttribute('photon.helper');
+        if ($helper instanceof \Photon\Compiler\Source\KernelSource) {
+            $arguments = [];
+            foreach ($expr->getArgs() as $index => $arg) {
+                $value = $this->lower($arg->value);
+                $parameter = $helper->function->params[$index] ?? null;
+                $float = \Photon\Compiler\TypeSystem\TypeAnalyzer::parameterType($parameter?->type) === ScalarType::Float64;
+                $arguments[] = $float ? $this->promote($value) : $value;
+            }
+            return new IR\Call($this->position($expr), $this->type($expr), (string) $helper->function->namespacedName, $arguments);
+        }
         $name = $expr->getAttribute('photon.builtin');
         if (!is_string($name)) {
             throw new \LogicException('Expected a resolved math function');

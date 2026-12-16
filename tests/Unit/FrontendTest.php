@@ -173,8 +173,8 @@ final class FrontendTest extends TestCase
         yield 'pow arity' => ['return pow($x);', '1011'];
         yield 'named argument' => ['return sqrt(num: $x);', '1011'];
         yield 'dynamic call' => ['return $x($x);', '1010'];
-        yield 'recursive call' => ['return compute($x);', '1010'];
-        yield 'shadowed' => ['return sqrt($x);', '1010', 'function SQRT($a) { return $a; }'];
+        yield 'recursive call' => ['return compute($x);', '1012'];
+        yield 'shadowed' => ['return sqrt($x);', '2001', 'function SQRT($a) { return $a; }'];
         yield 'aliased user' => ['return sin($x);', '1010', 'use function Other\\sin;'];
         yield 'nullable' => ['return $x;', '2001', '', '(?float $x): float'];
         yield 'union' => ['return $x;', '2001', '', '(float $x): float|int'];
@@ -191,6 +191,19 @@ final class FrontendTest extends TestCase
         yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
         yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
         $int = '(int $x): int';
+        yield 'helper recursion' => ['return f($x);', '1012', 'function f(int $a): int { return g($a); } function g(int $a): int { return f($a); }', $int];
+        yield 'helper attribute' => ['return f($x);', '1012', '#[\\Photon\\Attributes\\ConstantTime] function f(int $a): int { return $a; }', $int];
+        yield 'helper parameter attribute' => ['return f($x);', '1012', 'function f(#[\\Photon\\Attributes\\UInt8] int $a): int { return $a; }', $int];
+        yield 'helper default' => ['return f($x);', '1012', 'function f(int $a = 1): int { return $a; }', $int];
+        yield 'helper by reference' => ['return f($x);', '1012', 'function f(int &$a): int { return $a; }', $int];
+        yield 'helper arity' => ['return f($x, 2);', '1011', 'function f(int $a): int { return $a; }', $int];
+        yield 'helper named argument' => ['return f(a: $x);', '1011', 'function f(int $a): int { return $a; }', $int];
+        yield 'helper argument type' => ['return f(1.5);', '2003', 'function f(int $a): int { return $a; }', $int];
+        yield 'helper result type' => ['return f($x);', '2003', 'function f(int $a): float { return 1.0; }', $int];
+        yield 'helper missing return' => ['return f($x);', '1004', 'function f(int $a): int { if ($a > 0) { return $a; } }', $int];
+        yield 'helper body' => ['return f($x);', '1004', 'function f(int $a): int { while (true) {} return $a; }', $int];
+        yield 'helper overflow' => ['return f($x);', '2004', 'function f(int $a): int { return $a * $a; }', $int];
+        yield 'helper inner overflow' => ['return f($x & 0xFF);', '2004', 'function f(int $a): int { return g($a) * g($a); } function g(int $a): int { return $a << 40; }', $int];
         yield 'ternary range' => ['return ($x > 5 ? $x : 1) + 1;', '2004', '', $int];
         yield 'guard either side' => ['if ($x > 0 && $x < 9) { return 0; } return $x * 2;', '2004', '', $int];
         yield 'integer sum' => ['return $x + 1;', '2004', '', $int];
@@ -210,7 +223,7 @@ final class FrontendTest extends TestCase
         yield 'intrinsic arity' => ['return \\Photon\\u64\\rotl($x);', '1011', '', $int];
         yield 'internal intrinsic' => ['return \\Photon\\mod\\reduce($x, 7);', '1010', '', $int];
         yield 'unknown intrinsic' => ['return \\Photon\\u64\\div($x, 7);', '1010', '', $int];
-        yield 'shadowed intrinsic' => ['return add($x, 1);', '1010', 'function add($a, $b) { return 0; }', $int];
+        yield 'shadowed intrinsic' => ['return add($x, 1);', '2001', 'function add($a, $b) { return 0; }', $int];
     }
 
     #[DataProvider('errors')]
@@ -264,6 +277,9 @@ final class FrontendTest extends TestCase
         yield 'public shift' => ['$x <<= 3; return ($x >> $m) ^ \\Photon\\u64\\shr($y, $m);', null];
         yield 'public modulus' => ['return \\Photon\\mod\\pow($x, $y, $m);', null];
         yield 'public division' => ['return intdiv($m, 3) % $m;', null];
+        yield 'secret helper branch' => ['return f($x);', '5001', '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a): int { if ($a > 0) { return 1; } return 0; }'];
+        yield 'public helper branch' => ['return f($m) ^ $x;', null, '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a): int { if ($a > 0) { return 1; } return 0; }'];
+        yield 'secret helper result' => ['if (f($m, $x) > 0) { return 1; } return 0;', '5001', '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a, int $b): int { return $a ^ $b; }'];
         yield 'secret ternary' => ['return $x === 1 ? $m : 0;', '5001'];
         yield 'public ternary' => ['return $m > 0 ? $x : $y;', null];
         yield 'public early return' => ['if ($m === 0) { return $x; } return $y ^ $x;', null];
@@ -284,10 +300,10 @@ final class FrontendTest extends TestCase
     }
 
     #[DataProvider('constantTime')]
-    public function testConstantTime(string $body, ?string $code, string $signature = '(int $x, int $y, #[\Photon\Attributes\NotSecret] int $m): int'): void
+    public function testConstantTime(string $body, ?string $code, string $signature = '(int $x, int $y, #[\Photon\Attributes\NotSecret] int $m): int', string $functions = ''): void
     {
         try {
-            $this->analyze($body, '#[\\Photon\\Attributes\\ConstantTime]', $signature);
+            $this->analyze($body, $functions . "\n#[\\Photon\\Attributes\\ConstantTime]", $signature);
             self::assertNull($code);
         } catch (CompilationException $error) {
             self::assertSame('PHT' . $code, $error->id, $error->getMessage());

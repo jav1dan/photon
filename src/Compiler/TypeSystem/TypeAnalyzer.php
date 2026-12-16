@@ -28,7 +28,7 @@ final class TypeAnalyzer
             }
             $tables[$param->var->name] = $table;
         }
-        $expressions = new ExpressionAnalyzer($source->file, $tables);
+        $expressions = new ExpressionAnalyzer($source->file, $tables, $this->helper(...));
         $scope = [];
         foreach ($function->params as $param) {
             if ($param->var instanceof Variable && is_string($param->var->name) && isset($tables[$param->var->name])) {
@@ -62,6 +62,43 @@ final class TypeAnalyzer
             throw new \LogicException('Semantic validation must precede type checking');
         }
         (new RangeAnalyzer($source->file))->check($function);
+    }
+
+    /**
+     * Type-check a called user function once and return its parameter and
+     * return types. Its ranges are checked at each call, with the ranges of
+     * the arguments.
+     *
+     * @return array{list<ScalarType>, ScalarType}
+     */
+    private function helper(KernelSource $source): array
+    {
+        $function = $source->function;
+        $signature = $function->getAttribute('photon.signature');
+        if (is_array($signature)) {
+            /** @var array{list<ScalarType>, ScalarType} $signature */
+            return $signature;
+        }
+        $expressions = new ExpressionAnalyzer($source->file, [], $this->helper(...));
+        $scope = [];
+        $parameters = [];
+        foreach ($function->params as $param) {
+            $type = self::parameterType($param->type);
+            if ($type === null || !$param->var instanceof Variable || !is_string($param->var->name)) {
+                throw new TypeMismatchException('PHT2001', $source->file, $param->getStartLine(), 'Expected float or int parameter');
+            }
+            $scope[$param->var->name] = $type;
+            $param->var->setAttribute('photon.type', $type);
+            $parameters[] = $type;
+        }
+        $returns = self::returnType($function->returnType)
+            ?? throw new TypeMismatchException('PHT2001', $source->file, $function->getStartLine(), 'Expected float, int or bool return type');
+        if ((new FlowAnalyzer($source->file, $expressions, $returns))->block($function->stmts, $scope) !== null) {
+            throw new \LogicException('Semantic validation must precede type checking');
+        }
+        $signature = [$parameters, $returns];
+        $function->setAttribute('photon.signature', $signature);
+        return $signature;
     }
 
     public static function parameterType(?\PhpParser\Node $type): ?ScalarType

@@ -29,8 +29,10 @@ final class RangeAnalyzer
     /** @var array<string, array{int, int}> */
     private array $env = [];
     private bool $report = true;
+    /** @var list<array{int, int}|null> Ranges of the returns of the called function being analyzed. */
+    private array $returned = [];
 
-    public function __construct(private readonly string $file)
+    public function __construct(private string $file)
     {
     }
 
@@ -62,7 +64,7 @@ final class RangeAnalyzer
             if ($stmt instanceof Stmt\Expression) {
                 $env = $this->assign($stmt->expr, $env);
             } elseif ($stmt instanceof Stmt\Return_ && $stmt->expr !== null) {
-                $this->range($stmt->expr);
+                $this->returned[] = $this->range($stmt->expr);
                 return null;
             } elseif ($stmt instanceof Stmt\If_) {
                 $paths = [];
@@ -147,6 +149,39 @@ final class RangeAnalyzer
         // Variables first assigned in the body keep their ranges after the loop.
         $out = $this->block($stmt->stmts, $state) ?? $state;
         return self::joinAll($state, $out) + $out;
+    }
+
+    /**
+     * Analyze a called function with the ranges of its arguments, as if
+     * inlined, and return the join of the ranges it returns.
+     *
+     * @param list<array{int, int}> $arguments
+     * @return array{int, int}|null
+     */
+    private function helper(\Photon\Compiler\Source\KernelSource $source, array $arguments): ?array
+    {
+        $env = [];
+        foreach ($source->function->params as $index => $param) {
+            if ($param->var instanceof Expr\Variable && is_string($param->var->name)
+                && $param->var->getAttribute('photon.type') === ScalarType::Int64) {
+                $env[$param->var->name] = $arguments[$index] ?? self::TOP;
+            }
+        }
+        $saved = [$this->env, $this->returned, $this->file];
+        $this->returned = [];
+        $this->file = $source->file;
+        $this->block($source->function->stmts, $env);
+        /** @var list<array{int, int}|null> $returned Filled by the returns of the analyzed body. */
+        $returned = $this->returned;
+        [$this->env, $this->returned, $this->file] = $saved;
+        $range = null;
+        foreach ($returned as $each) {
+            if ($each === null) {
+                return null;
+            }
+            $range = $range === null ? $each : [min($range[0], $each[0]), max($range[1], $each[1])];
+        }
+        return $range;
     }
 
     /**
@@ -271,6 +306,11 @@ final class RangeAnalyzer
             $arguments = [];
             foreach ($expr->getArgs() as $arg) {
                 $arguments[] = $this->range($arg->value) ?? self::TOP;
+            }
+            $helper = $expr->getAttribute('photon.helper');
+            if ($helper instanceof \Photon\Compiler\Source\KernelSource) {
+                $range = $this->helper($helper, $arguments);
+                return $int ? $range : null;
             }
             $name = $expr->getAttribute('photon.builtin');
             return $int && is_string($name) ? self::call($name, $arguments) : null;

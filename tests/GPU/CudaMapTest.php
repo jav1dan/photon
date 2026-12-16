@@ -28,6 +28,8 @@ require_once __DIR__ . '/../Fixtures/constant.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
+require_once __DIR__ . '/../Fixtures/geometry.php';
+require_once __DIR__ . '/../Fixtures/calls.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -831,6 +833,42 @@ final class CudaMapTest extends TestCase
                     $runtime->map('Returns\\firstOne', $runtime->upload($integers, IntegerType::UInt32))->toArray(),
                     $runtime->map('Returns\\guardedSquare', $runtime->upload($longs, IntegerType::Int64))->toArray(),
                     $runtime->map('Returns\\mixed', $runtime->upload($longs, IntegerType::Int64), $runtime->upload($integers, IntegerType::Int64))->toArray(),
+                ];
+            }
+            self::assertSame($results[1], $results[0], "$length integers");
+        }
+    }
+
+    public function testUserFunctionCallsMatchTheCpu(): void
+    {
+        mt_srand(83);
+        foreach ([1, 1000, 70001] as $length) {
+            $xs = array_map(static fn (): float => mt_rand() / mt_getrandmax() * 3 - 1, range(1, $length));
+            $ys = array_map(static fn (): float => mt_rand() / mt_getrandmax() * 4 - 2, range(1, $length));
+            $ints = array_map(static fn (): int => mt_rand(-1000000, 1000000), range(1, $length));
+            foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+                $results = [];
+                foreach ([$this->runtime($precision), new Runtime(new CpuBackend($precision))] as $runtime) {
+                    [$x, $y] = [$runtime->upload($xs), $runtime->upload($ys)];
+                    $results[] = [
+                        $runtime->map('Calls\\fade', $x, -3.0, 7.0)->toArray(),
+                        $runtime->map('Calls\\distance', $x, $y)->toArray(),
+                        $runtime->map('Calls\\distanceSquared', $x, $y)->toArray(),
+                        $runtime->map('Calls\\halfOf', $runtime->upload($ints, IntegerType::Int64))->toArray(),
+                        $runtime->filter('Calls\\selected', $x)->toArray(),
+                        $runtime->mapReduce(Reduction::Sum, 'Calls\\selected', $x)->toArray(),
+                        $runtime->mapReduce(Reduction::Max, 'Calls\\distance', $x, $y)->toArray(),
+                    ];
+                }
+                self::assertSame($results[1], $results[0], "$length $precision->name");
+            }
+            $words = array_map(static fn (): int => mt_rand(0, 0xFFFFFFFF), range(1, $length));
+            $longs = array_map(static fn (): int => mt_rand(PHP_INT_MIN, PHP_INT_MAX), range(1, $length));
+            $results = [];
+            foreach ([$this->runtime(IntegerType::Int64), new Runtime(new CpuBackend(IntegerType::Int64))] as $runtime) {
+                $results[] = [
+                    $runtime->map('Calls\\collatz', $runtime->upload($words, IntegerType::UInt32))->toArray(),
+                    $runtime->map('Calls\\keyed', $runtime->upload($longs, IntegerType::Int64), 0x1234)->toArray(),
                 ];
             }
             self::assertSame($results[1], $results[0], "$length integers");
