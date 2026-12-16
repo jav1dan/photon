@@ -637,6 +637,12 @@ final class CpuRuntimeTest extends TestCase
             } catch (BufferException) {
             }
         }
+        try {
+            $runtime->matrix([1.0, 2.0]);
+            self::fail('Expected a list of rows');
+        } catch (BufferException $error) {
+            self::assertSame('Expected a list of rows, each a list of values', $error->getMessage());
+        }
         $a->release();
         $this->expectException(BufferException::class);
         $runtime->transpose($a);

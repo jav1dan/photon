@@ -211,7 +211,10 @@ final readonly class Runtime
         $columns = is_array($rows[0] ?? null) ? count($rows[0]) : 0;
         $values = [];
         foreach ($rows as $row) {
-            if (!is_array($row) || count($row) !== $columns || !array_is_list($row)) {
+            if (!is_array($row)) {
+                throw new BufferException('Expected a list of rows, each a list of values');
+            }
+            if (count($row) !== $columns || !array_is_list($row)) {
                 throw new BufferException("Expected rows that are lists of $columns values");
             }
             array_push($values, ...$row);
