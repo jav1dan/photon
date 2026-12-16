@@ -1,0 +1,65 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_c7babb4da76fb4 14-18
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_5d20011167397f 55-58
+docs/012-constant-time.md
+  s_b78d39dcf8f6bf::t_8fb197b5d9050e 33-35
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_20adf51c19c973 30-31,34-68
+src/Backend/Cpu/Interpreter.php
+  s_b78d39dcf8f6bf::t_504edef48a78d3 118-128,147
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_05170518043a98 28-29
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_08fde9b2b3b7cd 276-287,299
+src/Codegen/Cuda/Symbols.php
+  s_b78d39dcf8f6bf::t_42df5017175205 187,195-224
+src/Compiler/IR/Call.php
+  s_b78d39dcf8f6bf::t_4748e9063e79cc 1-21
+src/Compiler/IR/KernelFunction.php
+  s_b78d39dcf8f6bf::t_aeb764fe5b3314 17-18,29
+src/Compiler/IR/Printer.php
+  s_b78d39dcf8f6bf::t_524c85dabc3693 10-18,89-90
+src/Compiler/Lowering/Compiler.php
+  s_b78d39dcf8f6bf::t_4b3b86eac41290 35-72
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_7f94a6521acd42 116,118-128
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_0b4da0b8946081 31-35,141-179,185-223,331-337,341-343
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_09409ef88527e7 45,47-65,142-147
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_4aeac155721e85 21-26,141-157
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_47d41611c15441 32-33,35,67,154-186,310-314
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_3ad996d48e7312 31,67-103
+tests/Fixtures/calls.php
+  s_b78d39dcf8f6bf::t_15d9b8be6ebe9e 1-91
+tests/Fixtures/geometry.php
+  s_b78d39dcf8f6bf::t_1a4edb1fa1070a 1-26
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_de06adf24223f5 31-32,842-877
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_48c8e8a187c5a9 20-21,552-568
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_0f13c9bbc0dc77 6,23-24,124-145
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_7588887b303fba 176-177,194-206,226,280-282,303,306
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "312df719853c267339973a99dd5d9a7f680d6c8d",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
