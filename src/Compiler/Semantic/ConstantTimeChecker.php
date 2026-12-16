@@ -34,6 +34,8 @@ final class ConstantTimeChecker
 
     /** @var array<string, true> */
     private array $secrets = [];
+    /** @var array<string, true> Called functions already checked, by function and argument secrecy. */
+    private array $checked = [];
 
     public function check(KernelSource $source): void
     {
@@ -142,7 +144,13 @@ final class ConstantTimeChecker
         $helper = $node->getAttribute('photon.helper');
         if ($helper instanceof KernelSource) {
             $secret = array_values(array_map(fn ($argument): bool => $this->secret($argument->value), $node->getArgs()));
-            (new self())->inspectFunction($helper, $secret);
+            $key = $helper->function->namespacedName . '|' . implode('', array_map(intval(...), $secret));
+            if (!isset($this->checked[$key])) {
+                $child = new self();
+                $child->checked = &$this->checked;
+                $child->inspectFunction($helper, $secret);
+                $this->checked[$key] = true;
+            }
             return;
         }
         $name = $node->getAttribute('photon.builtin');

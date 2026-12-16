@@ -444,6 +444,20 @@ final class FrontendTest extends TestCase
         yield 'negated guard' => ['if (!($x >= 0 && 1000 >= $x)) { return 0; } return $x * $x;', '(int $x): int'];
     }
 
+    public function testCallChainsAnalyzeEachCallOnce(): void
+    {
+        // Each function calls the next twice: 2^24 inlined walks without memoisation.
+        $functions = 'function f24(int $a): int { return $a & 0xFF; }';
+        for ($k = 23; $k >= 0; --$k) {
+            $next = $k + 1;
+            $functions .= sprintf(' function f%d(int $a): int { if ($a > 0) { return f%2$d($a) + f%2$d($a ^ 1); } return f%2$d($a); }', $k, $next);
+        }
+        $start = hrtime(true);
+        $kernel = $this->analyze('return f0($x);', $functions . "\n#[\\Photon\\Attributes\\ConstantTime]", '(#[\Photon\Attributes\NotSecret] int $x): int');
+        self::assertSame('compute', $kernel->function->name->toString());
+        self::assertLessThan(5.0, (hrtime(true) - $start) / 1e9);
+    }
+
     #[DataProvider('provenRanges')]
     public function testRangesProveIntegerArithmetic(string $body, string $signature): void
     {

@@ -114,6 +114,9 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringEndsWith("    out[i] = v0;\n}\n", $map);
         $ratio = (new Generator())->generate((new Compiler())->compile('Returns\\safeRatio'));
         self::assertStringContainsString('out[i] = ((v1 == __longlong_as_double(0x0000000000000000ULL)) ? __longlong_as_double(0x0000000000000000ULL) : photon_div(v0, v1, status));', $ratio);
+        // A device function whose final if returns on every branch ends unreachable.
+        $sign = (new Generator())->mapReduce((new Compiler())->compile('Returns\\sign'), Reduction::Sum);
+        self::assertMatchesRegularExpression('/return __longlong_as_double\(0x0000000000000000ULL\);\n        }\n    }\n    __builtin_unreachable\(\);\n}/', $sign);
         $filter = (new Generator())->filter((new Compiler())->compile('Returns\\inBand'));
         self::assertStringContainsString('return false;', $filter);
         self::assertStringNotContainsString('out[i]', $filter);

@@ -34,6 +34,10 @@ final readonly class StatementEmitter
                 default => throw new \LogicException('Unknown statement ' . $stmt::class),
             };
         }
+        if ($body && str_starts_with($this->result, 'return') && $last !== null && !$statements[$last] instanceof IR\ReturnStatement) {
+            // Every branch of the final if returns; tell the compiler so.
+            $lines[] = $indent . '__builtin_unreachable();';
+        }
         return implode("\n", $lines);
     }
 

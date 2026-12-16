@@ -31,6 +31,8 @@ final class RangeAnalyzer
     private bool $report = true;
     /** @var list<array{int, int}|null> Ranges of the returns of the called function being analyzed. */
     private array $returned = [];
+    /** @var array<string, array{int, int}|null> Results of called functions by function, argument ranges and reporting. */
+    private array $calls = [];
 
     public function __construct(private string $file)
     {
@@ -160,6 +162,22 @@ final class RangeAnalyzer
      */
     private function helper(\Photon\Compiler\Source\KernelSource $source, array $arguments): ?array
     {
+        // A call chain that calls each function twice would otherwise take
+        // exponential time. A result computed while reporting has passed
+        // every check; one computed without may not be reused when reporting.
+        $key = $source->function->namespacedName . '|' . json_encode($arguments) . '|' . (int) $this->report;
+        if (array_key_exists($key, $this->calls)) {
+            return $this->calls[$key];
+        }
+        return $this->calls[$key] = $this->analyzeCall($source, $arguments);
+    }
+
+    /**
+     * @param list<array{int, int}> $arguments
+     * @return array{int, int}|null
+     */
+    private function analyzeCall(\Photon\Compiler\Source\KernelSource $source, array $arguments): ?array
+    {
         $env = [];
         foreach ($source->function->params as $index => $param) {
             if ($param->var instanceof Expr\Variable && is_string($param->var->name)
@@ -223,13 +241,15 @@ final class RangeAnalyzer
         if (!$truth) {
             $relation = ['<' => '>=', '<=' => '>', '>' => '<=', '>=' => '<', '==' => '!=', '!=' => '=='][$relation];
         }
-        $saved = $this->env;
+        // The condition was already checked; this pass only reads its ranges.
+        $saved = [$this->env, $this->report];
         $this->env = $env;
+        $this->report = false;
         $sides = [[$condition->left, $this->range($condition->right), $relation]];
         // b < a bounds a from the other side.
         $mirror = ['<' => '>', '<=' => '>=', '>' => '<', '>=' => '<=', '==' => '==', '!=' => '!='][$relation];
         $sides[] = [$condition->right, $this->range($condition->left), $mirror];
-        $this->env = $saved;
+        [$this->env, $this->report] = $saved;
         foreach ($sides as [$variable, $bound, $operator]) {
             if (!$variable instanceof Expr\Variable || !is_string($variable->name) || $bound === null) {
                 continue;
