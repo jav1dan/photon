@@ -29,6 +29,7 @@ final readonly class ExpressionEmitter
                 . implode(', ', [...array_map($this->emit(...), $expr->arguments), 'status']) . ')',
             $expr instanceof IR\Index => $this->symbols->table($expr, $this->emit($expr->index)),
             // C evaluates only the selected operand, as PHP does.
+            $expr instanceof IR\Truncation => $this->symbols->truncation() . '(' . $this->emit($expr->operand) . ')',
             $expr instanceof IR\Conditional => '(' . $this->emit($expr->condition) . ' ? ' . $this->emit($expr->then)
                 . ' : ' . $this->emit($expr->else) . ')',
             default => throw new \LogicException('Unknown expression ' . $expr::class),

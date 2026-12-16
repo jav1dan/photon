@@ -62,15 +62,24 @@ as `\sqrt($x)` for standalone analysis.
 - fdiv returns IEEE infinities and NaN and never raises a division error.
   round rounds halves away from zero, as PHP does.
 - Boolean literals, same-type equality and numeric ordering, boolean
-  `&&`, `||`, `!`, and if/elseif/else.
+  `&&`, `||`, `!`, and if/elseif/else. Use float literals for float
+  comparisons. The AST retains both operands in source order.
 - The ternary `$condition ? $a : $b` with a bool condition and operands of
   one type. It evaluates only the selected operand, as PHP does, so
   `$b == 0.0 ? 0.0 : $a / $b` never divides by zero. The short form `?:`
-  is not supported. Use float literals for float
-  comparisons. The AST retains both operands in source order.
-- Non-nested for loops with signed integer literal initialization and bound,
-  a matching comparison and a unit increment or decrement. At most 10,000
-  iterations. The counter cannot be reassigned in the body.
+  is not supported.
+- The casts `(float)`, `(int)` and `(bool)` of int, float and bool values,
+  with PHP's results. `(int)` of a float truncates toward zero, turns NaN
+  and infinities into 0 and wraps floats outside the int range modulo
+  2^64, as PHP does on 64-bit platforms; PHP 8.5 also warns about those,
+  which the CPU backend suppresses. `(bool)` is false only for zero,
+  including -0.0, so NaN is true. Constant-time kernels reject `(int)` of a
+  secret float. Other casts are rejected.
+- For loops with signed integer literal initialization and bound, a
+  matching comparison and a unit increment or decrement, nested to any
+  depth. At most 10,000 iterations per loop and 1,000,000 for the innermost
+  body across nested loops. Counters cannot be reassigned in the body,
+  including by inner loops.
 
 Every block receives a map of definitely initialized variables and their
 types. Assignments preserve the existing type. Branch exits intersect their

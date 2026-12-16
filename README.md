@@ -415,7 +415,8 @@ the CPU backend.
   and one final `float` or `bool` return, or `int` parameters and an `int` or
   `bool` return on an integer backend.
 - Kernels support arithmetic, [35 math functions](docs/002-frontend.md#checked-subset),
-  local variables, branches and non-nested `for` loops of up to 10,000 iterations.
+  local variables, branches, early returns, `?:`, scalar casts, calls of your
+  own functions and nested `for` loops of up to 10,000 iterations each.
 - Each map produces one result per index. CUDA supports up to 509 inputs.
   Cross-index reads inside a map are outside the [supported subset](docs/limitations.md).
 

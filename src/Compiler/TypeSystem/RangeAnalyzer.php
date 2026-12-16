@@ -19,12 +19,17 @@ use Photon\Exception\TypeMismatchException;
  *
  * Parameters start with their declared range, such as #[UInt32], or the full
  * int range. Literals, masks, shifts, `%`, `intdiv()` and the intrinsics
- * narrow ranges. Branches join their ranges, and loops repeat until the
- * ranges stop changing, widening any range that keeps growing.
+ * narrow ranges. Branches join their ranges. Loops repeat once per
+ * iteration, or until the ranges stop changing; past a budget of body
+ * evaluations, ranges that keep growing widen to the full int range.
  */
 final class RangeAnalyzer
 {
     private const TOP = [PHP_INT_MIN, PHP_INT_MAX];
+    /** Loop body evaluations per kernel before growing ranges widen. */
+    private const BUDGET = 20000;
+
+    private int $rounds = 0;
 
     /** @var array<string, array{int, int}> */
     private array $env = [];
@@ -51,6 +56,7 @@ final class RangeAnalyzer
             }
         }
         $this->report = true;
+        $this->rounds = 0;
         $this->block($function->stmts, $env);
     }
 
@@ -131,14 +137,24 @@ final class RangeAnalyzer
         }
         $report = $this->report;
         $this->report = false;
+        // Round r joins the states at the head of iterations 0 to r, so
+        // after as many rounds as the loop runs, the state covers every
+        // iteration exactly: a counter that adds 1 per iteration stays
+        // within the iteration count. Once the analysis has spent its
+        // budget, ranges that still grow widen to the full int range.
         $state = $env;
-        for ($round = 0; $round < 64; ++$round) {
+        for ($round = 0; $round < self::BUDGET; ++$round) {
+            ++$this->rounds;
             $next = self::joinAll($env, $this->block($stmt->stmts, $state) ?? $env);
             if ($next === $state) {
                 break;
             }
-            if ($round >= 2) {
-                // Widen ranges that still grow, so the iteration ends.
+            $exact = $this->rounds <= self::BUDGET;
+            if ($exact && $round + 1 >= $bounds->iterations) {
+                $state = $next;
+                break;
+            }
+            if (!$exact && $round >= 2) {
                 foreach ($next as $name => $range) {
                     if (($state[$name] ?? null) !== $range) {
                         $next[$name] = self::TOP;
@@ -299,6 +315,16 @@ final class RangeAnalyzer
         if ($expr instanceof Expr\BooleanNot) {
             $this->range($expr->expr);
             return null;
+        }
+        if ($expr instanceof Expr\Cast) {
+            $operand = $this->range($expr->expr);
+            $type = $expr->expr->getAttribute('photon.type');
+            return match (true) {
+                !$expr instanceof Expr\Cast\Int_ => null,
+                $type === ScalarType::Int64 => $operand,
+                $type === ScalarType::Boolean => [0, 1],
+                default => self::TOP,
+            };
         }
         if ($expr instanceof Expr\Ternary && $expr->if !== null) {
             $this->range($expr->cond);

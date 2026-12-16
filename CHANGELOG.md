@@ -16,6 +16,12 @@
   inline device functions, and the range analysis and constant-time checks
   examine each call with the ranges and secrecy of its arguments.
   Recursion is rejected with PHT1012.
+- The casts `(float)`, `(int)` and `(bool)` with PHP's results, including
+  `(int)` of NaN, infinities and floats outside the int range.
+- Nested for loops, with at most 1,000,000 iterations of the innermost body.
+- The range analysis follows loops iteration by iteration within a budget
+  of 20,000 body evaluations, so int counters and sums with a known bound
+  compile instead of widening to the full int range.
 - The range analysis narrows int variables by the comparisons in `if`,
   `elseif` and `?:` conditions, so a guard clause can prove that later
   arithmetic stays within 64 bits.

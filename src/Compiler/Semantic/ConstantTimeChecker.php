@@ -119,6 +119,10 @@ final class ConstantTimeChecker
         if (($node instanceof Stmt\If_ || $node instanceof Stmt\ElseIf_) && $this->secret($node->cond)) {
             $fail('PHT5001', 'the condition depends on secret data; use Photon\ct\select()');
         }
+        if ($node instanceof Expr\Cast\Int_ && $node->expr->getAttribute('photon.type') === \Photon\Compiler\TypeSystem\ScalarType::Float64
+            && $this->secret($node->expr)) {
+            $fail('PHT5002', '(int) of a secret float branches on its magnitude');
+        }
         if ($node instanceof Expr\Ternary && $this->secret($node->cond)) {
             $fail('PHT5001', 'the ternary condition depends on secret data; use Photon\ct\select()');
         }

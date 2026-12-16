@@ -20,19 +20,24 @@ final readonly class FlowAnalyzer
     ) {
     }
 
+    /** At most this many iterations of the innermost body per thread, across nested loops. */
+    public const MAX_ITERATIONS = 1_000_000;
+
     /**
      * @param array<Stmt> $statements
      * @param array<string, ScalarType> $scope
+     * @param list<string> $counters Counters of the enclosing loops, which the statements may not assign.
+     * @param int $iterations Product of the iteration counts of the enclosing loops.
      * @return array<string, ScalarType>|null The scope after the statements, or null when every path returns.
      */
-    public function block(array $statements, array $scope, ?string $counter = null): ?array
+    public function block(array $statements, array $scope, array $counters = [], int $iterations = 1): ?array
     {
         foreach ($statements as $stmt) {
             if ($scope === null) {
                 throw new UnsupportedSyntaxException('PHT1004', $this->file, $stmt->getStartLine(), 'Unreachable statement after return');
             }
             if ($stmt instanceof Stmt\Expression) {
-                $this->assign($stmt->expr, $scope, $counter);
+                $this->assign($stmt->expr, $scope, $counters);
             } elseif ($stmt instanceof Stmt\Return_) {
                 if ($stmt->expr === null) {
                     throw new UnsupportedSyntaxException('PHT1004', $this->file, $stmt->getStartLine(), 'Expected a return value');
@@ -44,9 +49,9 @@ final readonly class FlowAnalyzer
                 foreach ([$stmt, ...$stmt->elseifs] as $branch) {
                     $condition = $this->expressions->infer($branch->cond, $scope);
                     $this->expressions->expect($branch->cond, $condition, ScalarType::Boolean);
-                    $paths[] = $this->block($branch->stmts, $scope, $counter);
+                    $paths[] = $this->block($branch->stmts, $scope, $counters, $iterations);
                 }
-                $paths[] = $this->block($stmt->else->stmts ?? [], $scope, $counter);
+                $paths[] = $this->block($stmt->else->stmts ?? [], $scope, $counters, $iterations);
                 // Paths that return do not reach the next statement.
                 $paths = array_values(array_filter($paths, static fn (?array $path): bool => $path !== null));
                 $merged = $paths[0] ?? null;
@@ -57,8 +62,8 @@ final readonly class FlowAnalyzer
                     }
                 }
                 $scope = $merged;
-            } elseif ($stmt instanceof Stmt\For_ && $counter === null) {
-                $scope = $this->loop($stmt, $scope);
+            } elseif ($stmt instanceof Stmt\For_) {
+                $scope = $this->loop($stmt, $scope, $counters, $iterations);
             } else {
                 throw new UnsupportedSyntaxException(
                     'PHT1004',
@@ -73,11 +78,19 @@ final readonly class FlowAnalyzer
 
     /**
      * @param array<string, ScalarType> $scope
+     * @param list<string> $counters
      * @return array<string, ScalarType>
      */
-    private function loop(Stmt\For_ $stmt, array $scope): array
+    private function loop(Stmt\For_ $stmt, array $scope, array $counters, int $iterations): array
     {
         $loop = LoopBounds::analyze($stmt, $this->file);
+        if (in_array($loop->counter, $counters, true)) {
+            throw new SemanticException('PHT3003', $this->file, $stmt->getStartLine(), 'Loop counter is read-only');
+        }
+        $iterations *= max(1, $loop->iterations);
+        if ($iterations > self::MAX_ITERATIONS) {
+            throw new SemanticException('PHT3002', $this->file, $stmt->getStartLine(), 'Nested loops run over ' . self::MAX_ITERATIONS . ' iterations');
+        }
         $stmt->setAttribute('photon.loop', $loop);
         if (isset($scope[$loop->counter])) {
             $this->expressions->expect($stmt, $scope[$loop->counter], ScalarType::Int64);
@@ -95,7 +108,7 @@ final readonly class FlowAnalyzer
             }
         }
         $this->expressions->infer($stmt->cond[0], $scope);
-        $after = $this->block($stmt->stmts, $scope, $loop->counter);
+        $after = $this->block($stmt->stmts, $scope, [...$counters, $loop->counter], $iterations);
         return $loop->iterations > 0 && $after !== null ? $after : $scope;
     }
 
@@ -129,8 +142,11 @@ final readonly class FlowAnalyzer
         return $operation;
     }
 
-    /** @param array<string, ScalarType> $scope */
-    private function assign(Expr $assignment, array &$scope, ?string $counter): void
+    /**
+     * @param array<string, ScalarType> $scope
+     * @param list<string> $counters
+     */
+    private function assign(Expr $assignment, array &$scope, array $counters): void
     {
         $operation = self::operation($assignment);
         if (!$assignment instanceof Expr\Assign && !$assignment instanceof AssignOp || (!$assignment instanceof Expr\Assign && $operation === null)) {
@@ -143,7 +159,7 @@ final readonly class FlowAnalyzer
         }
         $name = $this->expressions->variable($assignment->var);
         $line = $assignment->getStartLine();
-        if ($name === $counter) {
+        if (in_array($name, $counters, true)) {
             throw new SemanticException('PHT3003', $this->file, $line, 'Loop counter is read-only');
         }
         if ($operation !== null) {

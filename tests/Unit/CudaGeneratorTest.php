@@ -22,6 +22,7 @@ require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
 require_once __DIR__ . '/../Fixtures/geometry.php';
 require_once __DIR__ . '/../Fixtures/calls.php';
+require_once __DIR__ . '/../Fixtures/casts.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -144,6 +145,17 @@ final class CudaGeneratorTest extends TestCase
         // The kernel and a called function share the shift helpers.
         self::assertSame(1, substr_count($collatz, 'long long photon_shl('));
         self::assertStringContainsString('static __device__ __forceinline__ long long ' . Symbols::function('Calls\\step') . '(long long v0, int* status)', $collatz);
+    }
+
+    public function testCastsAndNestedLoops(): void
+    {
+        $truncate = (new Generator())->generate((new Compiler())->compile('Casts\\truncate'), FloatType::Float32);
+        self::assertStringContainsString('static __device__ __forceinline__ long long photon_truncate(double x)', $truncate);
+        self::assertStringContainsString('out[i] = photon_truncate(v0);', $truncate);
+        $truthy = (new Generator())->generate((new Compiler())->compile('Casts\\truthy'));
+        self::assertStringContainsString('((v0 != __longlong_as_double(0x0000000000000000ULL)) ? __longlong_as_double(0x3ff0000000000000ULL) : __longlong_as_double(0x0000000000000000ULL))', $truthy);
+        $pairs = (new Generator())->generate((new Compiler())->compile('Casts\\pairs'), IntegerType::Int64);
+        self::assertSame(2, substr_count($pairs, 'for (int k = 0; k < 40; ++k, '));
     }
 
     public function testTablesTakeAnAddressAndALengthSlot(): void

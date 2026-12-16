@@ -189,7 +189,10 @@ final class FrontendTest extends TestCase
         yield 'extreme bounds' => ['for ($i=-9223372036854775807; $i<9223372036854775807; ++$i) {} return $x;', '3002'];
         yield 'counter shadows parameter' => ['for ($x=0; $x<2; ++$x) {} return $x;', '2003'];
         yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
-        yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
+        yield 'nested counter reuse' => ['for ($i=0; $i<2; $i++) {for ($i=0; $i<2; $i++) {}} return $x;', '3003'];
+        yield 'nested counter assignment' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) { $i = 1; }} return $x;', '3003'];
+        yield 'nested iterations' => ['for ($i=0; $i<1000; $i++) {for ($j=0; $j<1000; $j++) {for ($k=0; $k<2; $k++) {}}} return $x;', '3002'];
+        yield 'nested bound' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<$i; $j++) {}} return $x;', '3001'];
         $int = '(int $x): int';
         yield 'helper recursion' => ['return f($x);', '1012', 'function f(int $a): int { return g($a); } function g(int $a): int { return f($a); }', $int];
         yield 'helper attribute' => ['return f($x);', '1012', '#[\\Photon\\Attributes\\ConstantTime] function f(int $a): int { return $a; }', $int];
@@ -214,7 +217,10 @@ final class FrontendTest extends TestCase
         yield 'growing loop' => ['for ($i = 0; $i < 9999; ++$i) { $x = $x * 2; } return $x;', '2004', '', '(#[\\Photon\\Attributes\\UInt8] int $x): int'];
         yield 'unmasked chain' => ['$y = $x + $x; return $y + ($y << 31);', '2004', '', '(#[\\Photon\\Attributes\\UInt32] int $x): int'];
         yield 'float bitwise' => ['return $x & 1;', '2003'];
-        yield 'bool bitwise' => ['return (int) true;', '1004', '', $int];
+        yield 'string cast' => ['return (string) $x;', '1004', '', $int];
+        yield 'array cast' => ['$y = (array) $x; return $x;', '1004', '', $int];
+        yield 'cast keeps result type' => ['return (float) $x;', '2003', '', $int];
+        yield 'cast range' => ['return (int) ($x * 0.5) + 1;', '2004', '', '(float $x): int'];
         yield 'bool xor' => ['return true ^ $x;', '2003', '', $int];
         yield 'float shift' => ['return $x << 1.0;', '2003', '', $int];
         yield 'integer compound type' => ['$y = 1.0; $y &= $x; return $x;', '2003', '', $int];
@@ -280,6 +286,8 @@ final class FrontendTest extends TestCase
         yield 'secret helper branch' => ['return f($x);', '5001', '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a): int { if ($a > 0) { return 1; } return 0; }'];
         yield 'public helper branch' => ['return f($m) ^ $x;', null, '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a): int { if ($a > 0) { return 1; } return 0; }'];
         yield 'secret helper result' => ['if (f($m, $x) > 0) { return 1; } return 0;', '5001', '(int $x, int $y, #[\\Photon\\Attributes\\NotSecret] int $m): int', 'function f(int $a, int $b): int { return $a ^ $b; }'];
+        yield 'secret float truncation' => ['return (int) ($a * 2.0);', '5002', '(float $a, float $b): int'];
+        yield 'secret int cast' => ['return (int) ($x > 0) ^ (int) $y;', null];
         yield 'secret ternary' => ['return $x === 1 ? $m : 0;', '5001'];
         yield 'public ternary' => ['return $m > 0 ? $x : $y;', null];
         yield 'public early return' => ['if ($m === 0) { return $x; } return $y ^ $x;', null];
@@ -438,6 +446,8 @@ final class FrontendTest extends TestCase
         yield 'counter' => ['$s = 0; for ($i = 0; $i < 100; ++$i) { $s = $i * $i + 5; } return $s * 2;', '(int $x): int'];
         yield 'branches' => ['if ($x > 0) { $t = $x & 3; } else { $t = 7; } return $t * 100;', '(int $x): int'];
         yield 'ternary' => ['$t = $x > 0 ? $x & 3 : 7; return $t * 100;', '(int $x): int'];
+        yield 'cast bool' => ['return (int) ($x > 0) * 1000 + (int) (bool) $x;', '(int $x): int'];
+        yield 'nested ranges' => ['$s = 0; for ($i = 0; $i < 100; ++$i) { for ($j = 0; $j < 100; ++$j) { $s = $i * $j + $s % 7; } } return $s * 2;', '(int $x): int'];
         yield 'guard' => ['if ($x < 0 || $x > 1000) { return 0; } return $x * $x;', '(int $x): int'];
         yield 'guarded branches' => ['if ($x >= 1 << 31) { return -1; } elseif ($x > -10) { return $x * $x; } else { return 0; }', '(int $x): int'];
         yield 'narrowed ternary' => ['return $x >= 0 && $x <= 0xFFFF ? $x * $x : 0;', '(int $x): int'];

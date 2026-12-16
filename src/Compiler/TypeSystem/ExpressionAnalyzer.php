@@ -65,6 +65,10 @@ final readonly class ExpressionAnalyzer
             $expr instanceof Expr\FuncCall => $this->call($expr, $scope),
             $expr instanceof Expr\ArrayDimFetch => $this->index($expr, $scope),
             $expr instanceof Expr\Ternary => $this->ternary($expr, $scope),
+            // PHP converts any scalar; the operand only needs a type.
+            $expr instanceof Expr\Cast\Double => $this->cast($expr, $scope, ScalarType::Float64),
+            $expr instanceof Expr\Cast\Int_ => $this->cast($expr, $scope, ScalarType::Int64),
+            $expr instanceof Expr\Cast\Bool_ => $this->cast($expr, $scope, ScalarType::Boolean),
             default => throw new UnsupportedSyntaxException(
                 'PHT1004',
                 $this->file,
@@ -73,6 +77,13 @@ final readonly class ExpressionAnalyzer
             ),
         };
         $expr->setAttribute('photon.type', $type);
+        return $type;
+    }
+
+    /** @param array<string, ScalarType> $scope */
+    private function cast(Expr\Cast $cast, array $scope, ScalarType $type): ScalarType
+    {
+        $this->infer($cast->expr, $scope);
         return $type;
     }
 

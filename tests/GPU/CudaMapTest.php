@@ -30,6 +30,7 @@ require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
 require_once __DIR__ . '/../Fixtures/geometry.php';
 require_once __DIR__ . '/../Fixtures/calls.php';
+require_once __DIR__ . '/../Fixtures/casts.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -869,6 +870,46 @@ final class CudaMapTest extends TestCase
                 $results[] = [
                     $runtime->map('Calls\\collatz', $runtime->upload($words, IntegerType::UInt32))->toArray(),
                     $runtime->map('Calls\\keyed', $runtime->upload($longs, IntegerType::Int64), 0x1234)->toArray(),
+                ];
+            }
+            self::assertSame($results[1], $results[0], "$length integers");
+        }
+    }
+
+    public function testCastsAndNestedLoopsMatchTheCpu(): void
+    {
+        mt_srand(97);
+        $specials = [NAN, INF, -INF, 1e19, -1e19, 9.2233720368547758e18, -9.2233720368547758e18, 9.223372036854774e18, -2.9, 2.9, -0.0, 1.5e300, 3.0e19, -3.0e19, 1.8446744073709552e19, 4.0e18, -0.5];
+        foreach ([1, 1000, 70001] as $length) {
+            $floats = array_map(static function (): float {
+                $magnitude = 10 ** (mt_rand(0, 4000) / 100 - 5);
+                return mt_rand(0, 1) === 1 ? $magnitude : -$magnitude;
+            }, range(1, $length));
+            array_splice($floats, 0, count($specials), $specials);
+            $floats = array_slice($floats, 0, $length);
+            foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+                $results = [];
+                foreach ([$this->runtime($precision), new Runtime(new CpuBackend($precision))] as $runtime) {
+                    $x = $runtime->upload($floats);
+                    $results[] = array_map(
+                        static fn (array $values): array => array_map(static fn ($value) => is_float($value) && is_nan($value) ? 'NaN' : $value, $values),
+                        [
+                            $runtime->map('Casts\\truncate', $x)->toArray(),
+                            $runtime->map('Casts\\truthy', $x)->toArray(),
+                            $runtime->map('Casts\\bucket', $x, 7)->toArray(),
+                            $runtime->map('Casts\\grid', $x)->toArray(),
+                        ],
+                    );
+                }
+                self::assertSame($results[1], $results[0], "$length $precision->name");
+            }
+            $bytes = array_map(static fn (): int => mt_rand(0, 255), range(1, $length));
+            $longs = array_map(static fn (): int => mt_rand(PHP_INT_MIN, PHP_INT_MAX), range(1, $length));
+            $results = [];
+            foreach ([$this->runtime(IntegerType::Int64), new Runtime(new CpuBackend(IntegerType::Int64))] as $runtime) {
+                $results[] = [
+                    $runtime->map('Casts\\flags', $runtime->upload($longs, IntegerType::Int64))->toArray(),
+                    $runtime->map('Casts\\pairs', $runtime->upload($bytes, IntegerType::UInt8), $runtime->upload(array_reverse($bytes), IntegerType::UInt8))->toArray(),
                 ];
             }
             self::assertSame($results[1], $results[0], "$length integers");

@@ -67,7 +67,10 @@ Parameters start with their declared range or with the full int range:
 Literals, loop counters, `&` with a nonnegative mask, `|`, `^`, shifts by
 known amounts, `%`, `intdiv()` and the wrapping functions narrow ranges.
 Branches join the ranges of their paths, and loops repeat until ranges stop
-changing; a range that keeps growing widens to the full int range.
+changing, at most once per iteration, so a counter that adds 1 per
+iteration stays within the iteration count. After 20,000 loop body
+evaluations per kernel, ranges that keep growing widen to the full int
+range.
 Conditions of `if`, `elseif` and `?:` that compare an int variable with an
 int expression, combined with `!`, `&&` and `||`, narrow the variable in
 each branch, and a guard clause that returns narrows it for the rest of

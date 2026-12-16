@@ -63,6 +63,23 @@ final class Interpreter
         return $value < 0 ? -$result : $result;
     }
 
+    /** `(int)` of a float as PHP converts it, without PHP 8.5's warning for floats outside the int range. */
+    public static function truncate(float $value): int
+    {
+        if (!is_finite($value)) {
+            return 0;
+        }
+        if ($value >= -9223372036854775808.0 && $value < 9223372036854775808.0) {
+            return (int) $value;
+        }
+        // Such floats are multiples of 2048, so fmod and the subtraction are exact.
+        $m = fmod($value, 18446744073709551616.0);
+        if ($m < 0.0) {
+            $m += 18446744073709551616.0;
+        }
+        return $m >= 9223372036854775808.0 ? (int) ($m - 18446744073709551616.0) : (int) $m;
+    }
+
     /** @param float|int|list<float|int> ...$arguments Tables arrive as lists. */
     public function __invoke(float|int|array ...$arguments): float|int|bool
     {
@@ -144,6 +161,7 @@ final class Interpreter
                 : $this->value($expr->left, $scope) === true || $this->value($expr->right, $scope) === true,
             $expr instanceof IR\Comparison => self::compare($expr->operator, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
             $expr instanceof IR\BinaryOperation => $this->binary($expr, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
+            $expr instanceof IR\Truncation => self::truncate((float) $this->value($expr->operand, $scope)),
             $expr instanceof IR\Call => $this->invoke($expr, $scope),
             $expr instanceof IR\Conditional => $this->value($this->value($expr->condition, $scope) === true ? $expr->then : $expr->else, $scope),
             $expr instanceof IR\Index => $this->index($expr, (int) $this->value($expr->index, $scope)),

@@ -79,6 +79,7 @@ final class Printer
                     $this->expression($expr->left),
                     $this->expression($expr->right),
                 ),
+            $expr instanceof Truncation => 'truncate(' . $this->expression($expr->operand) . ')',
             $expr instanceof Conditional => sprintf(
                 'select(%s, %s, %s)',
                 $this->expression($expr->condition),

@@ -62,6 +62,8 @@ final readonly class ExpressionLowerer
             $expr instanceof Expr\BinaryOp => $this->binary($expr),
             $expr instanceof Expr\FuncCall => $this->call($expr),
             $expr instanceof Expr\ArrayDimFetch => $this->index($expr),
+            $expr instanceof Expr\Cast\Double, $expr instanceof Expr\Cast\Int_, $expr instanceof Expr\Cast\Bool_
+                => $this->cast($expr, $this->lower($expr->expr)),
             $expr instanceof Expr\Ternary && $expr->if !== null => new IR\Conditional(
                 $at,
                 $this->type($expr),
@@ -70,6 +72,30 @@ final readonly class ExpressionLowerer
                 $this->lower($expr->else),
             ),
             default => throw new \LogicException('Unexpected expression ' . $expr->getType()),
+        };
+    }
+
+    private function cast(Expr\Cast $cast, IR\Expression $value): IR\Expression
+    {
+        $at = $this->position($cast);
+        $target = $this->type($cast);
+        if ($value->type === $target) {
+            return $value;
+        }
+        return match ($target) {
+            ScalarType::Float64 => $value->type === ScalarType::Int64
+                ? new IR\TypeConversion($at, $value)
+                : new IR\Conditional($at, ScalarType::Float64, $value, new IR\Constant($at, 1.0), new IR\Constant($at, 0.0)),
+            ScalarType::Int64 => $value->type === ScalarType::Float64
+                ? new IR\Truncation($at, $value)
+                : new IR\Conditional($at, ScalarType::Int64, $value, new IR\Constant($at, 1), new IR\Constant($at, 0)),
+            // Zero, including -0.0, is false; NaN is true, as NaN != 0.0.
+            ScalarType::Boolean => new IR\Comparison(
+                $at,
+                IR\Relation::NotEqual,
+                $value,
+                new IR\Constant($at, $value->type === ScalarType::Float64 ? 0.0 : 0),
+            ),
         };
     }
 

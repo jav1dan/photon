@@ -22,7 +22,7 @@ function clamp01(float $x): float
 ```
 
 Use arithmetic, boolean expressions, branches, early returns, the ternary
-operator `?:` with a bool condition, bounded non-nested for
+operator `?:` with a bool condition, bounded for loops, which may nest, casts to float, int and bool,
 loops and the [listed math functions](002-frontend.md#checked-subset).
 Use local scalars for temporary values. An `array` parameter with
 `#[Table(type)]` is a read-only lookup table that the kernel reads as

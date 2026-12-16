@@ -136,8 +136,15 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
         }
         $result = [];
         // PHP warns about an undefined array key and reads null; CUDA stops.
-        set_error_handler(static function (int $level, string $message): never {
-            throw new KernelExecutionException("Table index outside the table: $message");
+        set_error_handler(static function (int $level, string $message): bool {
+            // PHP 8.5 warns about conversions whose results PHP defines and CUDA reproduces.
+            if (str_contains($message, 'is not representable as an int') || str_contains($message, 'NAN value was coerced to bool')) {
+                return true;
+            }
+            if (str_starts_with($message, 'Undefined array key')) {
+                throw new KernelExecutionException("Table index outside the table: $message");
+            }
+            throw new KernelExecutionException($message);
         }, E_WARNING);
         try {
             for ($i = 0; $i < $length; ++$i) {

@@ -19,6 +19,7 @@ require_once __DIR__ . '/../Fixtures/tables.php';
 require_once __DIR__ . '/../Fixtures/returns.php';
 require_once __DIR__ . '/../Fixtures/geometry.php';
 require_once __DIR__ . '/../Fixtures/calls.php';
+require_once __DIR__ . '/../Fixtures/casts.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -565,5 +566,24 @@ final class CpuRuntimeTest extends TestCase
         self::assertSame([8, 16, 160], $runtime->map('Calls\\collatz', $runtime->upload([1, 2, 7], IntegerType::UInt32))->toArray());
         $keyed = $runtime->map('Calls\\keyed', $runtime->upload([5], IntegerType::Int64), $runtime->upload([9], IntegerType::Int64))->toArray();
         self::assertSame([\Calls\keyed(5, 9)], $keyed);
+    }
+
+    public function testCastsAndNestedLoops(): void
+    {
+        $specials = [NAN, INF, -INF, 1e19, -1e19, 9.2233720368547758e18, -9.2233720368547758e18, 9.223372036854774e18, -2.9, 2.9, -0.0, 1.5e300, 3.0e19];
+        $expected = [0, 0, 0, -8446744073709551616, 8446744073709551616, PHP_INT_MIN, PHP_INT_MIN, 9223372036854773760, -2, 2, 0, 0, -6893488147419103232];
+        $runtime = new Runtime(new CpuBackend());
+        self::assertSame($expected, $runtime->map('Casts\\truncate', $runtime->upload($specials))->toArray());
+        self::assertSame([1.0, 0.0, 0.0, 3.0], $runtime->map('Casts\\truthy', $runtime->upload([NAN, 0.0, -0.0, 2.0]))->toArray());
+        self::assertSame([0.0, 0.25, 0.75], $runtime->map('Casts\\bucket', $runtime->upload([-1.0, 0.3, 0.99]), 4)->toArray());
+        $single = new Runtime(new CpuBackend(FloatType::Float32));
+        // 1e19 rounds to the Float32 value 9999999980506447872 first.
+        self::assertSame([0, 0, -8446744093203103744, -2], $single->map('Casts\\truncate', $single->upload([NAN, -INF, 1e19, -2.9]))->toArray());
+        $integers = new Runtime(new CpuBackend(IntegerType::Int64));
+        self::assertSame([0, 1, 5, 7, 3], $integers->map('Casts\\flags', $integers->upload([0, 1, 4, 12, 11], IntegerType::Int64))->toArray());
+        $n = [0, 5, 20, 255];
+        $k = [0, 2, 10, 40];
+        self::assertSame(array_map(\Casts\pairs(...), $n, $k), $integers->map('Casts\\pairs', $integers->upload($n, IntegerType::UInt8), $integers->upload($k, IntegerType::UInt8))->toArray());
+        self::assertSame([-112.0, 112.0], $runtime->map('Casts\\grid', $runtime->upload([0.0, 1.0]))->toArray());
     }
 }

@@ -90,6 +90,13 @@ final class Symbols
         return "photon_$name(input$slot, input$length, $index, status)";
     }
 
+    /** The device function for `(int)` of a float, emitted once. */
+    public function truncation(): string
+    {
+        $this->helpers['truncate'] = true;
+        return 'photon_truncate';
+    }
+
     public function helpers(): string
     {
         $bodies = [
@@ -103,6 +110,18 @@ final class Symbols
             $code .= "\n" . IntegerHelpers::code($name);
         }
         foreach (array_keys($this->helpers) as $name) {
+            if ($name === 'truncate') {
+                // PHP: NaN and infinities give 0, other floats outside the int
+                // range wrap modulo 2^64. Such floats are multiples of 2048, so
+                // fmod and the additions below are exact.
+                $code .= "\nstatic __device__ __forceinline__ long long photon_truncate(double x)\n{\n"
+                    . "    if (!isfinite(x)) return 0;\n"
+                    . "    if (x >= -9223372036854775808.0 && x < 9223372036854775808.0) return (long long)x;\n"
+                    . "    double m = fmod(x, 18446744073709551616.0);\n"
+                    . "    if (m < 0.0) m += 18446744073709551616.0;\n"
+                    . "    return (long long)(unsigned long long)m;\n}\n";
+                continue;
+            }
             if (str_starts_with($name, 'table_')) {
                 $code .= $this->tableHelper(substr($name, 6));
                 continue;
