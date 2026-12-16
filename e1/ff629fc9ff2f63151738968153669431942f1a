@@ -1,0 +1,61 @@
+CHANGELOG.md
+  s_b78d39dcf8f6bf::t_e53d93b5aa20d7 3-17
+docs/002-frontend.md
+  s_b78d39dcf8f6bf::t_ccaaf239a33ca2 26-29,62-66,74-75
+docs/011-integers.md
+  s_b78d39dcf8f6bf::t_97cb15d346722b 70-87
+docs/supported-php.md
+  s_b78d39dcf8f6bf::t_c5b36d063fe178 5-6,15,17-18,20,24-25
+src/Backend/Cpu/Interpreter.php
+  s_b78d39dcf8f6bf::t_717bfbdb75572b 136
+src/Codegen/Cuda/ExpressionEmitter.php
+  s_b78d39dcf8f6bf::t_7531cc3b0040d0 29-31
+src/Codegen/Cuda/Generator.php
+  s_b78d39dcf8f6bf::t_31fa31b3e8fbc7 47
+src/Codegen/Cuda/StatementEmitter.php
+  s_b78d39dcf8f6bf::t_2e077da7be6198 13,19-23,26-27,31,40-46,50,53,62
+src/Compiler/IR/Conditional.php
+  s_b78d39dcf8f6bf::t_314ca55c7fdced 1-21
+src/Compiler/IR/Printer.php
+  s_b78d39dcf8f6bf::t_b17b4635822c87 73-78
+src/Compiler/Lowering/ExpressionLowerer.php
+  s_b78d39dcf8f6bf::t_5eea0ff62b1e2a 65-71
+src/Compiler/Semantic/Analyzer.php
+  s_b78d39dcf8f6bf::t_863501d4127347 133-134,141-163
+src/Compiler/Semantic/ConstantTimeChecker.php
+  s_b78d39dcf8f6bf::t_1e891582caabe8 102-104
+src/Compiler/TypeSystem/ExpressionAnalyzer.php
+  s_b78d39dcf8f6bf::t_275d256d6eb88d 63,75-90
+src/Compiler/TypeSystem/FlowAnalyzer.php
+  s_b78d39dcf8f6bf::t_079143716346cc 16-20,26,28,31-33,36-41,49-52,54,99
+src/Compiler/TypeSystem/RangeAnalyzer.php
+  s_b78d39dcf8f6bf::t_e08a549b4f0cae 56,58,66,72-74,77-80,132,148,152-219,248-257
+src/Compiler/TypeSystem/TypeAnalyzer.php
+  s_b78d39dcf8f6bf::t_b1c8d7aad4d146 61
+tests/Fixtures/returns.php
+  s_b78d39dcf8f6bf::t_5bba3e70d5f17c 1-90
+tests/GPU/CudaMapTest.php
+  s_b78d39dcf8f6bf::t_a65f971078cbf3 30,800-839
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_b8c04963347c40 19,532-549
+tests/Unit/CudaGeneratorTest.php
+  s_b78d39dcf8f6bf::t_f8b61fe6f2bc8a 21,106-120
+tests/Unit/FrontendTest.php
+  s_b78d39dcf8f6bf::t_06951b0a41ad5f 132-142,194-195,267-269,424-428
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e1ff629fc9ff2f63151738968153669431942f1a",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
