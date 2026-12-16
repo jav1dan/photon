@@ -60,6 +60,7 @@ final readonly class ExpressionAnalyzer
             ),
             $expr instanceof Expr\FuncCall => $this->call($expr, $scope),
             $expr instanceof Expr\ArrayDimFetch => $this->index($expr, $scope),
+            $expr instanceof Expr\Ternary => $this->ternary($expr, $scope),
             default => throw new UnsupportedSyntaxException(
                 'PHT1004',
                 $this->file,
@@ -69,6 +70,22 @@ final readonly class ExpressionAnalyzer
         };
         $expr->setAttribute('photon.type', $type);
         return $type;
+    }
+
+    /** @param array<string, ScalarType> $scope */
+    private function ternary(Expr\Ternary $expr, array $scope): ScalarType
+    {
+        if ($expr->if === null) {
+            throw new UnsupportedSyntaxException('PHT1004', $this->file, $expr->getStartLine(), 'Unsupported short ternary ?:; write $a ? $a : $b with a bool condition');
+        }
+        $this->expect($expr->cond, $this->infer($expr->cond, $scope), ScalarType::Boolean);
+        $then = $this->infer($expr->if, $scope);
+        $else = $this->infer($expr->else, $scope);
+        if ($then !== $else) {
+            // PHP returns the selected operand unchanged, so the type would depend on the condition.
+            throw new TypeMismatchException('PHT2003', $this->file, $expr->getStartLine(), "Expected ternary operands of one type, got $then->name and $else->name");
+        }
+        return $then;
     }
 
     /** @param array<string, ScalarType> $scope */

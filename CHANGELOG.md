@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Early returns. A kernel may return from branches and loops as long as
+  every path ends with a return, so guard clauses such as
+  `if ($x < 0.0) { return 0.0; }` compile. On CUDA a map stores its result
+  and the thread exits.
+- The ternary operator `$condition ? $a : $b` with a bool condition and
+  operands of one type. Only the selected operand is evaluated, as in PHP.
+  Constant-time kernels reject secret conditions.
+- The range analysis narrows int variables by the comparisons in `if`,
+  `elseif` and `?:` conditions, so a guard clause can prove that later
+  arithmetic stays within 64 bits.
+
 ## [0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)
 
 PHoton 0.3.0 adds integer kernels, mixed element types, constant-time

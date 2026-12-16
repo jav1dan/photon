@@ -129,7 +129,17 @@ final class FrontendTest extends TestCase
         yield 'one branch' => ['if ($x > 0.0) { $y = $x; } return $y;', '2002'];
         yield 'different branch types' => ['if (true) { $y = $x; } else { $y = false; } return $y;', '2003'];
         yield 'no bool coercion' => ['if ($x) {} return $x;', '2003'];
-        yield 'no early return' => ['if (true) {return $x;} return $x;', '1004'];
+        yield 'unreachable after return' => ['return $x; $x = 1.0; return $x;', '1004'];
+        yield 'unreachable after if' => ['if ($x > 0.0) { return $x; } else { return 1.0; } return $x;', '1004'];
+        yield 'path without return' => ['if ($x > 0.0) { return $x; }', '1004'];
+        yield 'elseif without return' => ['if ($x > 0.0) { return $x; } elseif ($x < 0.0) { $x = 1.0; } else { return 2.0; }', '1004'];
+        yield 'loop without return after' => ['for ($i = 0; $i < 2; ++$i) { return $x; }', '1004'];
+        yield 'empty return' => ['if ($x > 0.0) { return; } return $x;', '1004'];
+        yield 'early return type' => ['if ($x > 0.0) { return 1; } return $x;', '2003'];
+        yield 'variable from returned path' => ['if ($x > 0.0) { $y = 1.0; return $y; } return $y;', '2002'];
+        yield 'short ternary' => ['return $x ?: 1.0;', '1004'];
+        yield 'ternary operand types' => ['return $x > 0.0 ? $x : 1;', '2003'];
+        yield 'ternary condition' => ['return $x ? $x : 1.0;', '2003'];
         yield 'no final return' => ['$x += 1;', '1004'];
         yield 'invalid return' => ['return $x > 1.0;', '2003'];
         yield 'integer division' => ['return $x + 2 / 3;', '2003'];
@@ -181,6 +191,8 @@ final class FrontendTest extends TestCase
         yield 'too long' => ['for ($i=0; $i<=10000; $i++) {} return $x;', '3002'];
         yield 'nested' => ['for ($i=0; $i<2; $i++) {for ($j=0; $j<2; $j++) {}} return $x;', '1004'];
         $int = '(int $x): int';
+        yield 'ternary range' => ['return ($x > 5 ? $x : 1) + 1;', '2004', '', $int];
+        yield 'guard either side' => ['if ($x > 0 && $x < 9) { return 0; } return $x * 2;', '2004', '', $int];
         yield 'integer sum' => ['return $x + 1;', '2004', '', $int];
         yield 'integer product' => ['$x *= 3; return $x;', '2004', '', $int];
         yield 'integer negation' => ['return -$x;', '2004', '', $int];
@@ -252,6 +264,9 @@ final class FrontendTest extends TestCase
         yield 'public shift' => ['$x <<= 3; return ($x >> $m) ^ \\Photon\\u64\\shr($y, $m);', null];
         yield 'public modulus' => ['return \\Photon\\mod\\pow($x, $y, $m);', null];
         yield 'public division' => ['return intdiv($m, 3) % $m;', null];
+        yield 'secret ternary' => ['return $x === 1 ? $m : 0;', '5001'];
+        yield 'public ternary' => ['return $m > 0 ? $x : $y;', null];
+        yield 'public early return' => ['if ($m === 0) { return $x; } return $y ^ $x;', null];
         yield 'secret condition' => ['$r = 0; if ($x === 1) { $r = 1; } return $r;', '5001'];
         yield 'secret elseif' => ['$r = 0; if ($m > 0) { $r = 1; } elseif ($y > 0) { $r = 2; } return $r;', '5001'];
         yield 'laundered condition' => ['$c = $x & 1; $d = $c; if ($d === 1) { $m = 2; } return $m;', '5001'];
@@ -406,6 +421,11 @@ final class FrontendTest extends TestCase
         yield 'intrinsics' => ['return \Photon\u32\mul($x, $x) * \Photon\u8\add($x, 1) + \Photon\u64\shr($x, 40);', '(int $x): int'];
         yield 'counter' => ['$s = 0; for ($i = 0; $i < 100; ++$i) { $s = $i * $i + 5; } return $s * 2;', '(int $x): int'];
         yield 'branches' => ['if ($x > 0) { $t = $x & 3; } else { $t = 7; } return $t * 100;', '(int $x): int'];
+        yield 'ternary' => ['$t = $x > 0 ? $x & 3 : 7; return $t * 100;', '(int $x): int'];
+        yield 'guard' => ['if ($x < 0 || $x > 1000) { return 0; } return $x * $x;', '(int $x): int'];
+        yield 'guarded branches' => ['if ($x >= 1 << 31) { return -1; } elseif ($x > -10) { return $x * $x; } else { return 0; }', '(int $x): int'];
+        yield 'narrowed ternary' => ['return $x >= 0 && $x <= 0xFFFF ? $x * $x : 0;', '(int $x): int'];
+        yield 'negated guard' => ['if (!($x >= 0 && 1000 >= $x)) { return 0; } return $x * $x;', '(int $x): int'];
     }
 
     #[DataProvider('provenRanges')]

@@ -58,14 +58,9 @@ final class TypeAnalyzer
                 $returns === ScalarType::Int64 ? 'An int result requires an IntegerType output' : 'A float result requires a FloatType output',
             );
         }
-        $body = $function->stmts;
-        $return = array_pop($body);
-        if (!$return instanceof \PhpParser\Node\Stmt\Return_ || !$return->expr) {
+        if ((new FlowAnalyzer($source->file, $expressions, $returns))->block($function->stmts, $scope) !== null) {
             throw new \LogicException('Semantic validation must precede type checking');
         }
-        $flow = new FlowAnalyzer($source->file, $expressions);
-        $scope = $flow->block($body, $scope);
-        $expressions->expect($return, $expressions->infer($return->expr, $scope), $returns);
         (new RangeAnalyzer($source->file))->check($function);
     }
 

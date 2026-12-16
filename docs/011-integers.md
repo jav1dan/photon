@@ -67,7 +67,24 @@ Parameters start with their declared range or with the full int range:
 Literals, loop counters, `&` with a nonnegative mask, `|`, `^`, shifts by
 known amounts, `%`, `intdiv()` and the wrapping functions narrow ranges.
 Branches join the ranges of their paths, and loops repeat until ranges stop
-changing; a range that keeps growing widens to the full int range. So
+changing; a range that keeps growing widens to the full int range.
+Conditions of `if`, `elseif` and `?:` that compare an int variable with an
+int expression, combined with `!`, `&&` and `||`, narrow the variable in
+each branch, and a guard clause that returns narrows it for the rest of
+the kernel:
+
+```php
+#[Kernel]
+function square(int $x): int
+{
+    if ($x < -3037000499 || $x > 3037000499) {
+        return -1;
+    }
+    return $x * $x; // $x lies within ±3037000499, so the product fits.
+}
+```
+
+So
 32-bit code can use plain operators as long as it masks:
 
 ```php

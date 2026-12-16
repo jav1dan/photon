@@ -70,6 +70,12 @@ final class Printer
                     $this->expression($expr->left),
                     $this->expression($expr->right),
                 ),
+            $expr instanceof Conditional => sprintf(
+                'select(%s, %s, %s)',
+                $this->expression($expr->condition),
+                $this->expression($expr->then),
+                $this->expression($expr->else),
+            ),
             $expr instanceof Index => '%' . $expr->table . '[' . $this->expression($expr->index) . ']',
             $expr instanceof FunctionCall => $expr->name . '('
                 . implode(', ', array_map($this->expression(...), $expr->arguments)) . ')',

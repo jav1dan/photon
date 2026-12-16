@@ -27,6 +27,7 @@ require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/constant.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
+require_once __DIR__ . '/../Fixtures/returns.php';
 
 require_once __DIR__ . '/../../benchmarks/kernels.php';
 
@@ -793,6 +794,46 @@ final class CudaMapTest extends TestCase
             } catch (\Photon\Exception\PhotonException $error) {
                 self::assertStringContainsString($message, $error->getMessage());
             }
+        }
+    }
+
+    public function testEarlyReturnsAndTernariesMatchTheCpu(): void
+    {
+        mt_srand(71);
+        foreach ([1, 1000, 70001] as $length) {
+            $floats = array_map(static fn (): float => mt_rand() / mt_getrandmax() * 3 - 1, range(1, $length));
+            $divisors = array_map(static fn (): float => mt_rand(0, 3) === 0 ? 0.0 : mt_rand() / mt_getrandmax(), range(1, $length));
+            $floats[0] = NAN;
+            foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+                $results = [];
+                foreach ([$this->runtime($precision), new Runtime(new CpuBackend($precision))] as $runtime) {
+                    $x = $runtime->upload($floats);
+                    $results[] = array_map(
+                        static fn (array $values): array => array_map(static fn ($value) => is_float($value) && is_nan($value) ? 'NaN' : $value, $values),
+                        [
+                            $runtime->map('Returns\\clamp01', $x)->toArray(),
+                            $runtime->map('Returns\\smoothstep', -0.5, 1.5, $x)->toArray(),
+                            $runtime->map('Returns\\sign', $x)->toArray(),
+                            $runtime->map('Returns\\safeRatio', $x, $runtime->upload($divisors))->toArray(),
+                            $runtime->filter('Returns\\inBand', $x)->toArray(),
+                            $runtime->mapReduce(Reduction::Sum, 'Returns\\inBand', $x)->toArray(),
+                            $runtime->mapReduce(Reduction::Max, 'Returns\\clamp01', $x)->toArray(),
+                        ],
+                    );
+                }
+                self::assertSame($results[1], $results[0], "$length $precision->name");
+            }
+            $integers = array_map(static fn (): int => mt_rand(0, 40), range(1, $length));
+            $longs = array_map(static fn (): int => mt_rand(-4000000000, 4000000000), range(1, $length));
+            $results = [];
+            foreach ([$this->runtime(IntegerType::Int64), new Runtime(new CpuBackend(IntegerType::Int64))] as $runtime) {
+                $results[] = [
+                    $runtime->map('Returns\\firstOne', $runtime->upload($integers, IntegerType::UInt32))->toArray(),
+                    $runtime->map('Returns\\guardedSquare', $runtime->upload($longs, IntegerType::Int64))->toArray(),
+                    $runtime->map('Returns\\mixed', $runtime->upload($longs, IntegerType::Int64), $runtime->upload($integers, IntegerType::Int64))->toArray(),
+                ];
+            }
+            self::assertSame($results[1], $results[0], "$length integers");
         }
     }
 

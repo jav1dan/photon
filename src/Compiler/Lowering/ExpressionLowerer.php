@@ -62,6 +62,13 @@ final readonly class ExpressionLowerer
             $expr instanceof Expr\BinaryOp => $this->binary($expr),
             $expr instanceof Expr\FuncCall => $this->call($expr),
             $expr instanceof Expr\ArrayDimFetch => $this->index($expr),
+            $expr instanceof Expr\Ternary && $expr->if !== null => new IR\Conditional(
+                $at,
+                $this->type($expr),
+                $this->lower($expr->cond),
+                $this->lower($expr->if),
+                $this->lower($expr->else),
+            ),
             default => throw new \LogicException('Unexpected expression ' . $expr->getType()),
         };
     }

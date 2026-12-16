@@ -130,13 +130,35 @@ final class Analyzer
         } elseif ($public !== []) {
             throw new SemanticException('PHT1002', $file, $line, '#[NotSecret] requires #[ConstantTime] or a #[Secret] parameter');
         }
-        $last = $function->stmts[array_key_last($function->stmts)] ?? null;
-        if (!$last instanceof Return_ || !$last->expr) {
-            throw new SemanticException('PHT1004', $file, $function->getEndLine(), 'Expected a final return value');
+        if (!self::returns($function->stmts)) {
+            throw new SemanticException('PHT1004', $file, $function->getEndLine(), 'Expected a return value at the end of every path');
         }
         foreach ((new NodeFinder())->findInstanceOf($function->stmts, FuncCall::class) as $call) {
             $this->resolveCall($source, $call);
         }
+    }
+
+    /**
+     * Whether every path through the statements ends with a return: a
+     * final return, or a final if with an else whose branches all return.
+     *
+     * @param array<\PhpParser\Node\Stmt> $statements
+     */
+    private static function returns(array $statements): bool
+    {
+        $last = $statements[array_key_last($statements) ?? 0] ?? null;
+        if ($last instanceof Return_) {
+            return true;
+        }
+        if (!$last instanceof \PhpParser\Node\Stmt\If_ || $last->else === null) {
+            return false;
+        }
+        foreach ([$last, ...$last->elseifs, $last->else] as $branch) {
+            if (!self::returns($branch->stmts)) {
+                return false;
+            }
+        }
+        return true;
     }
 
     /**

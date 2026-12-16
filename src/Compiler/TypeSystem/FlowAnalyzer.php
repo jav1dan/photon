@@ -13,20 +13,32 @@ use Photon\Exception\UnsupportedSyntaxException;
 
 final readonly class FlowAnalyzer
 {
-    public function __construct(private string $file, private ExpressionAnalyzer $expressions)
-    {
+    public function __construct(
+        private string $file,
+        private ExpressionAnalyzer $expressions,
+        private ScalarType $returns,
+    ) {
     }
 
     /**
      * @param array<Stmt> $statements
      * @param array<string, ScalarType> $scope
-     * @return array<string, ScalarType>
+     * @return array<string, ScalarType>|null The scope after the statements, or null when every path returns.
      */
-    public function block(array $statements, array $scope, ?string $counter = null): array
+    public function block(array $statements, array $scope, ?string $counter = null): ?array
     {
         foreach ($statements as $stmt) {
+            if ($scope === null) {
+                throw new UnsupportedSyntaxException('PHT1004', $this->file, $stmt->getStartLine(), 'Unreachable statement after return');
+            }
             if ($stmt instanceof Stmt\Expression) {
                 $this->assign($stmt->expr, $scope, $counter);
+            } elseif ($stmt instanceof Stmt\Return_) {
+                if ($stmt->expr === null) {
+                    throw new UnsupportedSyntaxException('PHT1004', $this->file, $stmt->getStartLine(), 'Expected a return value');
+                }
+                $this->expressions->expect($stmt, $this->expressions->infer($stmt->expr, $scope), $this->returns);
+                $scope = null;
             } elseif ($stmt instanceof Stmt\If_) {
                 $paths = [];
                 foreach ([$stmt, ...$stmt->elseifs] as $branch) {
@@ -34,9 +46,12 @@ final readonly class FlowAnalyzer
                     $this->expressions->expect($branch->cond, $condition, ScalarType::Boolean);
                     $paths[] = $this->block($branch->stmts, $scope, $counter);
                 }
-                $merged = $this->block($stmt->else->stmts ?? [], $scope, $counter);
+                $paths[] = $this->block($stmt->else->stmts ?? [], $scope, $counter);
+                // Paths that return do not reach the next statement.
+                $paths = array_values(array_filter($paths, static fn (?array $path): bool => $path !== null));
+                $merged = $paths[0] ?? null;
                 foreach ($paths as $path) {
-                    $merged = array_intersect_key($merged, $path);
+                    $merged = array_intersect_key($merged ?? [], $path);
                     foreach ($merged as $name => $type) {
                         $this->expressions->expect($stmt, $path[$name], $type);
                     }
@@ -81,7 +96,7 @@ final readonly class FlowAnalyzer
         }
         $this->expressions->infer($stmt->cond[0], $scope);
         $after = $this->block($stmt->stmts, $scope, $loop->counter);
-        return $loop->iterations > 0 ? $after : $scope;
+        return $loop->iterations > 0 && $after !== null ? $after : $scope;
     }
 
     /** The binary operation that a compound assignment applies, or null for another expression. */

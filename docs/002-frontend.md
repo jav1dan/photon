@@ -23,8 +23,10 @@ as `\sqrt($x)` for standalone analysis.
 
 - One argument-free Kernel attribute, one or more distinct required
   parameters passed by value, all float or all int, a float, int or bool
-  return type that matches them or is bool, and one final return whose
-  expression has the same type.
+  return type that matches them or is bool, and return statements with a
+  value of that type. Returns may appear in branches and loops, but every
+  path must end with one: a final return, or a final if/elseif/else whose
+  branches all end with one. Statements after a return are rejected.
 - Float64 arithmetic with `+`, `-`, `*`, `/`, unary minus and the corresponding
   compound assignments. Integer literals and counters may participate in
   float arithmetic. Integer-only `+`, `-`, `*` and negation compile only
@@ -57,7 +59,11 @@ as `\sqrt($x)` for standalone analysis.
 - fdiv returns IEEE infinities and NaN and never raises a division error.
   round rounds halves away from zero, as PHP does.
 - Boolean literals, same-type equality and numeric ordering, boolean
-  `&&`, `||`, `!`, and if/elseif/else. Use float literals for float
+  `&&`, `||`, `!`, and if/elseif/else.
+- The ternary `$condition ? $a : $b` with a bool condition and operands of
+  one type. It evaluates only the selected operand, as PHP does, so
+  `$b == 0.0 ? 0.0 : $a / $b` never divides by zero. The short form `?:`
+  is not supported. Use float literals for float
   comparisons. The AST retains both operands in source order.
 - Non-nested for loops with signed integer literal initialization and bound,
   a matching comparison and a unit increment or decrement. At most 10,000
@@ -65,7 +71,8 @@ as `\sqrt($x)` for standalone analysis.
 
 Every block receives a map of definitely initialized variables and their
 types. Assignments preserve the existing type. Branch exits intersect their
-maps, including the incoming map when there is no else. The checker visits
+maps, including the incoming map when there is no else. Branches that
+return do not reach the next statement, so their variables do not count. The checker visits
 even a zero-trip loop body to reject unsupported syntax. Its new bindings
 escape only if the loop is guaranteed to run.
 

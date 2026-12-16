@@ -100,6 +100,9 @@ final class ConstantTimeChecker
         if (($node instanceof Stmt\If_ || $node instanceof Stmt\ElseIf_) && $this->secret($node->cond)) {
             $fail('PHT5001', 'the condition depends on secret data; use Photon\ct\select()');
         }
+        if ($node instanceof Expr\Ternary && $this->secret($node->cond)) {
+            $fail('PHT5001', 'the ternary condition depends on secret data; use Photon\ct\select()');
+        }
         if (($node instanceof BinaryOp\BooleanAnd || $node instanceof BinaryOp\BooleanOr) && $this->secret($node)) {
             $fail('PHT5001', $node->getOperatorSigil() . ' on secret data short-circuits; use Photon\ct\select()');
         }

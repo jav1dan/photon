@@ -16,6 +16,7 @@ require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
+require_once __DIR__ . '/../Fixtures/returns.php';
 
 final class CpuRuntimeTest extends TestCase
 {
@@ -527,5 +528,23 @@ final class CpuRuntimeTest extends TestCase
                 self::assertStringContainsString($message, $error->getMessage());
             }
         }
+    }
+
+    public function testEarlyReturnsAndTernaries(): void
+    {
+        foreach ([FloatType::Float64, FloatType::Float32] as $precision) {
+            $runtime = new Runtime(new CpuBackend($precision));
+            $x = $runtime->upload([-0.5, 0.0, 0.25, 1.0, 2.0]);
+            self::assertSame([0.0, 0.0, 0.25, 1.0, 1.0], $runtime->map('Returns\\clamp01', $x)->toArray());
+            self::assertSame([0.0, 0.0, 0.5, 1.0, 1.0], $runtime->map('Returns\\smoothstep', 0.0, 0.5, $x)->toArray());
+            self::assertSame([-1.0, 0.0, 1.0, 1.0, 1.0], $runtime->map('Returns\\sign', $x)->toArray());
+            self::assertSame([0.0, 0.0, 0.5, 2.0, 4.0], $runtime->map('Returns\\safeRatio', $x, $runtime->upload([0.0, 0.0, 0.5, 0.5, 0.5]))->toArray());
+            self::assertSame([], $runtime->filter('Returns\\inBand', $runtime->upload([0.0, 1.0]))->toArray());
+        }
+        $runtime = new Runtime(new CpuBackend(IntegerType::Int64));
+        $n = $runtime->upload([1, 2, 3, 6, 27], IntegerType::UInt32);
+        self::assertSame([0, 1, 7, 8, -1], $runtime->map('Returns\\firstOne', $n)->toArray());
+        self::assertSame([-1, 9, -1], $runtime->map('Returns\\guardedSquare', $runtime->upload([PHP_INT_MIN, -3, 3037000500], IntegerType::Int64))->toArray());
+        self::assertSame([7, 7 ^ 0x5A], $runtime->map('Returns\\mixed', $runtime->upload([7, 7], IntegerType::Int64), $runtime->upload([0, 5], IntegerType::Int64))->toArray());
     }
 }

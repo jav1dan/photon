@@ -44,7 +44,7 @@ final class Generator
             );
         }
         // Keep arguments within 4096 bytes including output, length and status.
-        [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'out[i] = %s;', $types);
+        [$signature, $declarations, $body, $helpers] = $this->parts($kernel, $type, $layout, 509, 'out[i] = %s; return;', $types);
         // The native loader picks the entry by output width.
         $entry = self::entry(match ($output->width()) {
             1 => 'photon_map_u8',

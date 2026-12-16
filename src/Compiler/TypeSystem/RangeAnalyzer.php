@@ -53,9 +53,9 @@ final class RangeAnalyzer
     /**
      * @param array<Stmt> $statements
      * @param array<string, array{int, int}> $env
-     * @return array<string, array{int, int}>
+     * @return array<string, array{int, int}>|null The ranges after the statements, or null when every path returns.
      */
-    private function block(array $statements, array $env): array
+    private function block(array $statements, array $env): ?array
     {
         foreach ($statements as $stmt) {
             $this->env = $env;
@@ -63,14 +63,21 @@ final class RangeAnalyzer
                 $env = $this->assign($stmt->expr, $env);
             } elseif ($stmt instanceof Stmt\Return_ && $stmt->expr !== null) {
                 $this->range($stmt->expr);
+                return null;
             } elseif ($stmt instanceof Stmt\If_) {
                 $paths = [];
                 foreach ([$stmt, ...$stmt->elseifs] as $branch) {
                     $this->env = $env;
                     $this->range($branch->cond);
-                    $paths[] = $this->block($branch->stmts, $env);
+                    // Each branch sees the condition hold; later ones see it fail.
+                    $paths[] = $this->block($branch->stmts, $this->narrow($branch->cond, $env, true));
+                    $env = $this->narrow($branch->cond, $env, false);
                 }
                 $paths[] = $this->block($stmt->else->stmts ?? [], $env);
+                $paths = array_values(array_filter($paths, static fn (?array $path): bool => $path !== null));
+                if ($paths === []) {
+                    return null;
+                }
                 $env = array_reduce(array_slice($paths, 1), self::joinAll(...), $paths[0]);
             } elseif ($stmt instanceof Stmt\For_) {
                 $env = $this->loop($stmt, $env);
@@ -122,7 +129,7 @@ final class RangeAnalyzer
         $this->report = false;
         $state = $env;
         for ($round = 0; $round < 64; ++$round) {
-            $next = self::joinAll($env, $this->block($stmt->stmts, $state));
+            $next = self::joinAll($env, $this->block($stmt->stmts, $state) ?? $env);
             if ($next === $state) {
                 break;
             }
@@ -138,8 +145,76 @@ final class RangeAnalyzer
         }
         $this->report = $report;
         // Variables first assigned in the body keep their ranges after the loop.
-        $out = $this->block($stmt->stmts, $state);
+        $out = $this->block($stmt->stmts, $state) ?? $state;
         return self::joinAll($state, $out) + $out;
+    }
+
+    /**
+     * The ranges where a condition has the given truth. Comparisons of an
+     * int variable with an int expression bound the variable; !, && and ||
+     * combine them. Other conditions leave the ranges unchanged.
+     *
+     * @param array<string, array{int, int}> $env
+     * @return array<string, array{int, int}>
+     */
+    private function narrow(Expr $condition, array $env, bool $truth): array
+    {
+        if ($condition instanceof Expr\BooleanNot) {
+            return $this->narrow($condition->expr, $env, !$truth);
+        }
+        if (($condition instanceof Op\BooleanAnd && $truth) || ($condition instanceof Op\BooleanOr && !$truth)) {
+            return $this->narrow($condition->right, $this->narrow($condition->left, $env, $truth), $truth);
+        }
+        if ($condition instanceof Op\BooleanAnd || $condition instanceof Op\BooleanOr) {
+            // Either operand decides: keep what both outcomes allow.
+            $left = $this->narrow($condition->left, $env, $truth);
+            $right = $this->narrow($condition->right, $this->narrow($condition->left, $env, !$truth), $truth);
+            return self::joinAll($left, $right);
+        }
+        $relation = match (true) {
+            $condition instanceof Op\Smaller => '<',
+            $condition instanceof Op\SmallerOrEqual => '<=',
+            $condition instanceof Op\Greater => '>',
+            $condition instanceof Op\GreaterOrEqual => '>=',
+            $condition instanceof Op\Identical, $condition instanceof Op\Equal => '==',
+            $condition instanceof Op\NotIdentical, $condition instanceof Op\NotEqual => '!=',
+            default => null,
+        };
+        if ($relation === null
+            || $condition->left->getAttribute('photon.type') !== ScalarType::Int64
+            || $condition->right->getAttribute('photon.type') !== ScalarType::Int64) {
+            return $env;
+        }
+        if (!$truth) {
+            $relation = ['<' => '>=', '<=' => '>', '>' => '<=', '>=' => '<', '==' => '!=', '!=' => '=='][$relation];
+        }
+        $saved = $this->env;
+        $this->env = $env;
+        $sides = [[$condition->left, $this->range($condition->right), $relation]];
+        // b < a bounds a from the other side.
+        $mirror = ['<' => '>', '<=' => '>=', '>' => '<', '>=' => '<=', '==' => '==', '!=' => '!='][$relation];
+        $sides[] = [$condition->right, $this->range($condition->left), $mirror];
+        $this->env = $saved;
+        foreach ($sides as [$variable, $bound, $operator]) {
+            if (!$variable instanceof Expr\Variable || !is_string($variable->name) || $bound === null) {
+                continue;
+            }
+            [$low, $high] = $env[$variable->name] ?? self::TOP;
+            [$c, $d] = $bound;
+            match ($operator) {
+                '<' => $high = $d === PHP_INT_MIN ? $high : min($high, $d - 1),
+                '<=' => $high = min($high, $d),
+                '>' => $low = $c === PHP_INT_MAX ? $low : max($low, $c + 1),
+                '>=' => $low = max($low, $c),
+                '==' => [$low, $high] = [max($low, $c), min($high, $d)],
+                '!=' => null,
+            };
+            // An empty range means the path is unreachable; keep the old range.
+            if ($low <= $high) {
+                $env[$variable->name] = [$low, $high];
+            }
+        }
+        return $env;
     }
 
     /** @return array{int, int}|null The range of an int expression, or null for other types. */
@@ -169,6 +244,16 @@ final class RangeAnalyzer
         if ($expr instanceof Expr\BooleanNot) {
             $this->range($expr->expr);
             return null;
+        }
+        if ($expr instanceof Expr\Ternary && $expr->if !== null) {
+            $this->range($expr->cond);
+            $env = $this->env;
+            $this->env = $this->narrow($expr->cond, $env, true);
+            $then = $this->range($expr->if);
+            $this->env = $this->narrow($expr->cond, $env, false);
+            $else = $this->range($expr->else);
+            $this->env = $env;
+            return $int && $then !== null && $else !== null ? [min($then[0], $else[0]), max($then[1], $else[1])] : null;
         }
         if ($expr instanceof Op) {
             $left = $this->range($expr->left);

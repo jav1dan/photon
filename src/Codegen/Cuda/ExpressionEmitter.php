@@ -26,6 +26,9 @@ final readonly class ExpressionEmitter
                 => $this->binary($expr),
             $expr instanceof IR\FunctionCall => $this->call($expr),
             $expr instanceof IR\Index => $this->symbols->table($expr, $this->emit($expr->index)),
+            // C evaluates only the selected operand, as PHP does.
+            $expr instanceof IR\Conditional => '(' . $this->emit($expr->condition) . ' ? ' . $this->emit($expr->then)
+                . ' : ' . $this->emit($expr->else) . ')',
             default => throw new \LogicException('Unknown expression ' . $expr::class),
         };
     }

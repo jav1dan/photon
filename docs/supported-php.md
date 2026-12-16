@@ -2,7 +2,8 @@
 
 Declare a named function in a trusted local file with one argument-free
 `#[Photon\Attributes\Kernel]` marker, plain required float or int
-parameters, a float, int or bool return type and one final return. Int
+parameters, a float, int or bool return type and a return at the end of
+every path. Guard clauses may return early. Int
 parameters read integer buffers and float parameters floating-point
 buffers; see [integer kernels](011-integers.md) and
 [mixed element types](type-system.md#mixed-element-types). A bool kernel
@@ -11,17 +12,17 @@ output type.
 
 ```php
 #[\Photon\Attributes\Kernel]
-function guardedRatio(float $x, float $y): float
+function clamp01(float $x): float
 {
-    $result = 0.0;
-    if ($y !== 0.0) {
-        $result = $x / $y;
+    if ($x < 0.0) {
+        return 0.0;
     }
-    return $result;
+    return $x > 1.0 ? 1.0 : $x;
 }
 ```
 
-Use arithmetic, boolean expressions, branches, bounded non-nested for
+Use arithmetic, boolean expressions, branches, early returns, the ternary
+operator `?:` with a bool condition, bounded non-nested for
 loops and the [listed math functions](002-frontend.md#checked-subset).
 Use local scalars for temporary values. An `array` parameter with
 `#[Table(type)]` is a read-only lookup table that the kernel reads as

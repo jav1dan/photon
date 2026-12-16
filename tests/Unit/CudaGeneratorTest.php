@@ -18,6 +18,7 @@ require_once __DIR__ . '/../Fixtures/functions.php';
 require_once __DIR__ . '/../Fixtures/integers.php';
 require_once __DIR__ . '/../Fixtures/mixed.php';
 require_once __DIR__ . '/../Fixtures/tables.php';
+require_once __DIR__ . '/../Fixtures/returns.php';
 
 final class CudaGeneratorTest extends TestCase
 {
@@ -100,6 +101,21 @@ final class CudaGeneratorTest extends TestCase
         self::assertStringContainsString('unsigned char* out,', $narrow);
         $this->expectExceptionMessage('Int results require an integer output');
         $generator->generate($bucket, FloatType::Float64, '', [], FloatType::Float64);
+    }
+
+    public function testEarlyReturnsLeaveTheThreadAndTernariesStayLazy(): void
+    {
+        $map = (new Generator())->generate((new Compiler())->compile('Returns\\clamp01'));
+        self::assertStringContainsString("out[i] = __longlong_as_double(0x0000000000000000ULL); return;\n    }", $map);
+        // The final return needs no exit.
+        self::assertStringEndsWith("    out[i] = v0;\n}\n", $map);
+        $ratio = (new Generator())->generate((new Compiler())->compile('Returns\\safeRatio'));
+        self::assertStringContainsString('out[i] = ((v1 == __longlong_as_double(0x0000000000000000ULL)) ? __longlong_as_double(0x0000000000000000ULL) : photon_div(v0, v1, status));', $ratio);
+        $filter = (new Generator())->filter((new Compiler())->compile('Returns\\inBand'));
+        self::assertStringContainsString('return false;', $filter);
+        self::assertStringNotContainsString('out[i]', $filter);
+        $printed = (new \Photon\Compiler\IR\Printer())->print((new Compiler())->compile('Returns\\safeRatio'));
+        self::assertStringContainsString('return select(==(%b:Float64, 0:Float64):Boolean, 0:Float64, /(%a:Float64, %b:Float64):Float64):Float64', $printed);
     }
 
     public function testTablesTakeAnAddressAndALengthSlot(): void

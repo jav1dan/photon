@@ -133,6 +133,7 @@ final class Interpreter
                 : $this->value($expr->left, $scope) === true || $this->value($expr->right, $scope) === true,
             $expr instanceof IR\Comparison => self::compare($expr->operator, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
             $expr instanceof IR\BinaryOperation => $this->binary($expr, $this->value($expr->left, $scope), $this->value($expr->right, $scope)),
+            $expr instanceof IR\Conditional => $this->value($this->value($expr->condition, $scope) === true ? $expr->then : $expr->else, $scope),
             $expr instanceof IR\Index => $this->index($expr, (int) $this->value($expr->index, $scope)),
             $expr instanceof IR\FunctionCall => $this->call($expr, array_map(fn ($argument) => $this->value($argument, $scope), $expr->arguments)),
             default => throw new \LogicException('Unknown expression ' . $expr::class),
