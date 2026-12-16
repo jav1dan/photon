@@ -1,0 +1,21 @@
+src/Runtime/Runtime.php
+  s_b78d39dcf8f6bf::t_8b20ecc3f3e41d 214-217
+tests/Integration/CpuRuntimeTest.php
+  s_b78d39dcf8f6bf::t_c8a6618b7a0d53 640-645
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a2eb5dd2caa699342069b9b530e9cbad883b515c",
+  "prompts": {},
+  "sessions": {
+    "s_b78d39dcf8f6bf": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "a9a404c2-e412-4317-a17f-925212afb1e6",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
