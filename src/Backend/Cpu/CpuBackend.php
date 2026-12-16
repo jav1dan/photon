@@ -7,6 +7,7 @@ namespace Photon\Backend\Cpu;
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
+use Photon\Backend\Contracts\MatrixBackend;
 use Photon\Math\Multiword;
 use Photon\Backend\Contracts\CompactionBackend;
 use Photon\Backend\Contracts\ReductionBackend;
@@ -24,7 +25,7 @@ use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 use Photon\Runtime\Reduction;
 
-final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, BlockBackend, MultiwordBackend
+final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, BlockBackend, MultiwordBackend, MatrixBackend
 {
     /** @var Resources<string, \Closure(float|int|list<float|int>...): (float|int|bool)> */
     private readonly Resources $resources;
@@ -478,5 +479,47 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
     public function synchronize(): void
     {
         // Calls complete synchronously.
+    }
+
+    public function matmul(Buffer $a, Buffer $b, int $m, int $n, int $k): Buffer
+    {
+        $type = $a->type;
+        if (!$type instanceof FloatType || $b->type !== $type) {
+            throw new BufferException('Matrix products take two float matrices of one type');
+        }
+        /** @var list<float> $left */
+        $left = $type->decode((string) $this->resources->data($a));
+        /** @var list<float> $right */
+        $right = $type->decode((string) $this->resources->data($b));
+        $single = $type === FloatType::Float32;
+        $result = [];
+        // The order and rounding of every step match the CUDA kernel.
+        for ($i = 0; $i < $m; ++$i) {
+            $row = $i * $k;
+            for ($j = 0; $j < $n; ++$j) {
+                $sum = 0.0;
+                for ($q = 0, $at = $j; $q < $k; ++$q, $at += $n) {
+                    $sum = $single
+                        ? Interpreter::single($sum + Interpreter::single($left[$row + $q] * $right[$at]))
+                        : $sum + $left[$row + $q] * $right[$at];
+                }
+                $result[] = $sum;
+            }
+        }
+        return $this->upload($result, $type);
+    }
+
+    public function transpose(Buffer $matrix, int $rows, int $columns): Buffer
+    {
+        $width = $matrix->type->width();
+        $data = (string) $this->resources->data($matrix);
+        $elements = $data === '' ? [] : str_split($data, $width);
+        $result = '';
+        for ($c = 0; $c < $columns; ++$c) {
+            for ($r = 0; $r < $rows; ++$r) {
+                $result .= $elements[$r * $columns + $c];
+            }
+        }
+        return $this->uploadBinary($result, $matrix->type);
     }
 }

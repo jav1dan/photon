@@ -15,6 +15,7 @@ use Photon\Codegen\Cuda\Generator;
 use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
+use Photon\Codegen\Cuda\MatrixGenerator;
 use Photon\Codegen\Cuda\MultiwordGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Exception\BackendUnavailableException;
@@ -223,6 +224,8 @@ final class NativeBridge
                 $kernel === Builtin::Scan => (new BlockGenerator())->scan($fused ?? throw new \LogicException('Missing scan operation'), $input ?? $type),
                 $kernel === Builtin::Histogram => (new BlockGenerator())->histogram($input instanceof IntegerType ? $input : throw new \LogicException('Histograms count integers')),
                 $kernel === Builtin::Sort => (new BlockGenerator())->sort($input ?? $type),
+                $kernel === Builtin::Matmul => (new MatrixGenerator())->matmul($input instanceof FloatType ? $input : throw new \LogicException('Matrix products take floats')),
+                $kernel === Builtin::Transpose => (new MatrixGenerator())->transpose($input ?? $type),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate(...($pair ?? throw new \LogicException('Missing compaction types'))),
                 $filter => $this->generator->filter($kernel, $type, $layout, $types),
                 $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout, $types),
@@ -403,6 +406,26 @@ final class NativeBridge
         $module = $this->module($program, ReductionGenerator::entry('photon_histogram', $type), '', 5, 8);
         $out = $this->api->new('photon_id[1]');
         $this->check($this->api->photon_histogram($this->context, $module, $input, $bins, $out));
+        return $this->id($out);
+    }
+
+    /** C = A B of row-major float matrices of one type. */
+    public function matmul(int $a, int $b, int $m, int $n, int $k, FloatType $type): int
+    {
+        $program = $this->compile(Builtin::Matmul, types: [$type]);
+        $module = $this->module($program, 'photon_matmul', '', 7, $type->width());
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_matmul($this->context, $module, $a, $b, $m, $n, $k, $out));
+        return $this->id($out);
+    }
+
+    /** The transpose of a row-major rows x columns matrix. */
+    public function transpose(int $input, int $rows, int $columns, FloatType|IntegerType $type): int
+    {
+        $program = $this->compile(Builtin::Transpose, types: [$type]);
+        $module = $this->module($program, 'photon_transpose', '', 8, $type->width());
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_transpose($this->context, $module, $input, $rows, $columns, $out));
         return $this->id($out);
     }
 

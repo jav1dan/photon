@@ -265,6 +265,20 @@ repeats the CUDA order, so float scans match bit for bit. On an RTX 3060,
 to sort as Float64, and 0.9 ms to count into 256 bins. See
 [block algorithms](docs/013-blocks.md).
 
+### Matrices
+
+```php
+$a = $runtime->matrix([[1.0, 2.0], [3.0, 4.0]]);
+$product = $runtime->matmul($a, $a);      // [[7.0, 10.0], [15.0, 22.0]]
+$flipped = $runtime->transpose($product);
+```
+
+A `Matrix` is a row-major buffer with its dimensions. `matmul()` multiplies
+float matrices with a tiled shared-memory kernel, without cuBLAS: each
+element adds its products in order with separately rounded steps, so the
+CPU backend returns the same bits. On an RTX 3060 two 4096 x 4096 Float32
+matrices multiply in 50 ms (2.8 TFLOP/s). See [matrices](docs/015-matrices.md).
+
 ### Big integers
 
 `BigIntegers` computes with unsigned integers of a fixed width, a multiple

@@ -205,6 +205,17 @@ final class CudaGeneratorTest extends TestCase
         }
     }
 
+    public function testMatrixKernels(): void
+    {
+        $generator = new \Photon\Codegen\Cuda\MatrixGenerator();
+        $product = $generator->matmul(FloatType::Float32);
+        foreach (['photon_matmul(', '__shared__ float as[16][65];', 'acc[i][j] = acc[i][j] + x[i] * y[j];'] as $needle) {
+            self::assertStringContainsString($needle, $product);
+        }
+        self::assertStringContainsString('const unsigned char* a', $generator->transpose(IntegerType::UInt8));
+        self::assertStringContainsString('__shared__ double tile[32][33];', $generator->transpose(FloatType::Float64));
+    }
+
     public function testBlockAlgorithms(): void
     {
         $generator = new \Photon\Codegen\Cuda\BlockGenerator();

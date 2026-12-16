@@ -19,6 +19,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
+use Photon\Memory\Matrix;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
@@ -992,6 +993,67 @@ final class CudaMapTest extends TestCase
             } catch (KernelExecutionException) {
             }
         });
+    }
+
+    public function testMatricesMatchTheCpuBitForBit(): void
+    {
+        mt_srand(17);
+        foreach ([FloatType::Float64, FloatType::Float32] as $type) {
+            $gpu = $this->runtime($type);
+            $cpu = new Runtime(new CpuBackend(type: $type));
+            // Shapes cover partial tiles, a single row or column, an empty
+            // inner dimension and empty results.
+            foreach ([[1, 1, 1], [3, 5, 2], [65, 70, 17], [130, 1, 129], [64, 16, 64], [2, 3, 0], [0, 4, 5], [4, 0, 3]] as [$m, $k, $n]) {
+                $left = $right = [];
+                for ($e = 0; $e < $m * $k; ++$e) {
+                    $left[] = mt_rand(-1000, 1000) / 7.0;
+                }
+                for ($e = 0; $e < $k * $n; ++$e) {
+                    $right[] = mt_rand(-1000, 1000) / 3.0;
+                }
+                [$product, $flipped, $expected, $transposed] = [
+                    $gpu->matmul(new Matrix($gpu->upload($left), $m, $k), new Matrix($gpu->upload($right), $k, $n)),
+                    $gpu->transpose(new Matrix($gpu->upload($left), $m, $k)),
+                    $cpu->matmul(new Matrix($cpu->upload($left), $m, $k), new Matrix($cpu->upload($right), $k, $n)),
+                    $cpu->transpose(new Matrix($cpu->upload($left), $m, $k)),
+                ];
+                self::assertSame([$m, $n], [$product->rows, $product->columns]);
+                self::assertSame($expected->buffer->toBinary(), $product->buffer->toBinary(), "{$type->name} {$m}x{$k}x{$n}");
+                self::assertSame([$k, $m], [$flipped->rows, $flipped->columns]);
+                self::assertSame($transposed->buffer->toBinary(), $flipped->buffer->toBinary());
+            }
+            $a = $gpu->matrix([[1.0, 2.0], [3.0, 4.0]]);
+            self::assertSame([[7.0, 10.0], [15.0, 22.0]], $gpu->matmul($a, $a)->toArray());
+            // Special values propagate as in a plain loop; NaN bit patterns may differ.
+            $special = $gpu->matrix([[INF, 1.0], [NAN, 0.0]]);
+            $show = static fn (array $rows): string => var_export($rows, true);
+            self::assertSame(
+                $show($cpu->matmul($cpu->matrix([[INF, 1.0], [NAN, 0.0]]), $cpu->matrix([[1.0, 0.0], [2.0, -1.0]]))->toArray()),
+                $show($gpu->matmul($special, $gpu->matrix([[1.0, 0.0], [2.0, -1.0]]))->toArray()),
+            );
+        }
+        $runtime = $this->runtime();
+        foreach ([IntegerType::UInt8, IntegerType::Int32, IntegerType::UInt64] as $type) {
+            $matrix = $runtime->matrix([[1, 2, 3], [4, 5, 6]], $type);
+            self::assertSame([[1, 4], [2, 5], [3, 6]], $runtime->transpose($matrix)->toArray());
+        }
+        $wide = $runtime->matrix([array_map(static fn (int $v): float => (float) $v, range(1, 1000))]);
+        self::assertSame(array_map(static fn (int $v): array => [(float) $v], range(1, 1000)), $runtime->transpose($wide)->toArray());
+        // Products run in batches and keep their order.
+        self::assertSame([[7.0, 10.0], [15.0, 22.0]], $runtime->batch(static function (Runtime $runtime): array {
+            $a = $runtime->matrix([[1.0, 2.0], [3.0, 4.0]]);
+            $product = $runtime->matmul($a, $a);
+            $a->release();
+            return $runtime->transpose($runtime->transpose($product))->toArray();
+        }));
+        try {
+            $runtime->matmul($runtime->matrix([[1, 2]], IntegerType::Int64), $runtime->matrix([[1], [2]], IntegerType::Int64));
+            self::fail('Expected integer products to fail');
+        } catch (BufferException $error) {
+            self::assertSame('Matrix products take two float matrices of one type', $error->getMessage());
+        }
+        $this->expectExceptionMessage('Cannot multiply a 1 x 2 matrix by a 1 x 2 matrix');
+        $runtime->matmul($runtime->matrix([[1.0, 2.0]]), $runtime->matrix([[1.0, 2.0]]));
     }
 
     public function testBigIntegersMatchTheCpu(): void

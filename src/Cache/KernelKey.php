@@ -7,6 +7,7 @@ namespace Photon\Cache;
 use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
+use Photon\Codegen\Cuda\MatrixGenerator;
 use Photon\Codegen\Cuda\MultiwordGenerator;
 use Photon\Codegen\Cuda\ReductionGenerator;
 use Photon\Runtime\Reduction;
@@ -43,6 +44,7 @@ final readonly class KernelKey
                 $kernel instanceof Reduction => 'reduction-' . ReductionGenerator::VERSION,
                 $kernel === Builtin::Compaction => 'compaction-' . CompactionGenerator::VERSION,
                 $kernel === Builtin::Multiword => "multiword-$variant-" . MultiwordGenerator::VERSION,
+                $kernel === Builtin::Matmul, $kernel === Builtin::Transpose => 'matrix-' . strtolower($kernel->name) . '-' . MatrixGenerator::VERSION,
                 // Scans also depend on the operation.
                 $kernel instanceof Builtin => 'block-' . strtolower($kernel->name) . '-' . strtolower($fused->name ?? '') . '-' . BlockGenerator::VERSION,
                 // Fused filters embed map statements in compaction kernels.

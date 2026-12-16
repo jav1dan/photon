@@ -1,5 +1,6 @@
 #include "launch.hpp"
 #include <algorithm>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -55,6 +56,8 @@ Module::Module(const std::string &ptx, const photon_device &device,
       trailing = 2;
     if (kind == Kind::Histogram)
       trailing = 5;
+    if (kind == Kind::Matmul)
+      trailing = 4;
     arity = input_count(kernel, trailing);
     require(layout.empty() || layout.size() == arity, "Kernel layout mismatch");
     int limit;
@@ -66,8 +69,11 @@ Module::Module(const std::string &ptx, const photon_device &device,
     if (kind != Kind::Map)
       require(threads == 256, "Expected 256-thread blocks");
     if (kind == Kind::Reduction || kind == Kind::Scan ||
-        kind == Kind::Histogram || kind == Kind::Sort)
+        kind == Kind::Histogram || kind == Kind::Sort ||
+        kind == Kind::Transpose)
       require(arity == 1, "Invalid block operation signature");
+    if (kind == Kind::Matmul)
+      require(arity == 2, "Invalid matrix product signature");
     if (kind == Kind::Scan || kind == Kind::Sort) {
       std::string name(entry);
       if (kind == Kind::Sort) {
@@ -449,6 +455,65 @@ photon_id sort(Context &context, const Module &module, Buffer &input) {
       }
       source = target;
     }
+    if (!context.deferred)
+      check(api.sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+// C = A B for row-major A of m x k and B of k x n. A block of 256
+// threads computes a 64 x 64 tile of C.
+photon_id matmul(Context &context, const Module &module, Buffer &a, Buffer &b,
+                 photon_id m, photon_id n, photon_id k) {
+  require(module.kind == Module::Kind::Matmul, "Expected matrix module");
+  require(a.initialized && b.initialized, "Uninitialized input buffer");
+  auto width = module.output_width(a.width);
+  require(a.width == width && b.width == width, "Matrix width mismatch");
+  require((k == 0 || m <= a.count / k) && a.count == m * k,
+          "Left matrix size mismatch");
+  require((n == 0 || k <= b.count / n) && b.count == k * n,
+          "Right matrix size mismatch");
+  require(n == 0 || m <= std::numeric_limits<photon_id>::max() / n,
+          "Matrix too large");
+  const auto &api = driver();
+  auto result = std::make_unique<Buffer>(m * n, width, &context.pool);
+  if (m && n) {
+    auto columns = (n + 63) / 64, rows = (m + 63) / 64;
+    require(columns <= static_cast<unsigned>(context.device.max_grid_x) &&
+                rows <= 65535,
+            "Matrix grid too large");
+    void *args[] = {&a.ptr, &b.ptr, &result->ptr, &m, &n, &k};
+    check(api.launch(module.kernel, static_cast<unsigned>(columns),
+                     static_cast<unsigned>(rows), 1, 256, 1, 1, 0, nullptr,
+                     args, nullptr));
+    if (!context.deferred)
+      check(api.sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+
+// Transpose a row-major rows x columns matrix through 32 x 32 tiles.
+photon_id transpose(Context &context, const Module &module, Buffer &input,
+                    photon_id rows, photon_id columns) {
+  require(module.kind == Module::Kind::Transpose, "Expected matrix module");
+  require(input.initialized, "Uninitialized input buffer");
+  auto width = input.width;
+  require(module.output_width(width) == width, "Matrix width mismatch");
+  require((columns == 0 || rows <= input.count / columns) &&
+              input.count == rows * columns,
+          "Matrix size mismatch");
+  const auto &api = driver();
+  auto result = std::make_unique<Buffer>(input.count, width, &context.pool);
+  if (rows && columns) {
+    auto x = (columns + 31) / 32, y = (rows + 31) / 32;
+    require(x <= static_cast<unsigned>(context.device.max_grid_x) &&
+                y <= 65535,
+            "Matrix grid too large");
+    void *args[] = {&input.ptr, &result->ptr, &rows, &columns};
+    check(api.launch(module.kernel, static_cast<unsigned>(x),
+                     static_cast<unsigned>(y), 1, 32, 8, 1, 0, nullptr, args,
+                     nullptr));
     if (!context.deferred)
       check(api.sync());
   }

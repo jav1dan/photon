@@ -609,4 +609,35 @@ final class CpuRuntimeTest extends TestCase
         $runtime->compile('First\\add')->release();
         self::assertSame([2.0, 3.0], $runtime->map('First\\add', $x, 1.0)->toArray());
     }
+
+    public function testMatricesUploadMultiplyAndTranspose(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        $a = $runtime->matrix([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]);
+        self::assertSame([2, 3], [$a->rows, $a->columns]);
+        $product = $runtime->matmul($a, $runtime->transpose($a));
+        self::assertSame([[14.0, 32.0], [32.0, 77.0]], $product->toArray());
+        self::assertSame([], $runtime->matrix([])->toArray());
+        self::assertSame([[], []], (new \Photon\Memory\Matrix($runtime->upload([]), 2, 0))->toArray());
+        // Each step rounds to Float32, as CUDA does.
+        $single = new Runtime(new CpuBackend(type: FloatType::Float32));
+        $x = $single->matrix([[1.0, 1.0e-8, -1.0]]);
+        self::assertSame([[0.0]], $single->matmul($x, $single->matrix([[1.0], [1.0], [1.0]]))->toArray());
+        foreach ([
+            fn () => $runtime->matrix([[1.0], [2.0, 3.0]]),
+            fn () => $runtime->matrix(['a' => [1.0]]),
+            fn () => $runtime->matrix([[1.0], 2.0]),
+            fn () => new \Photon\Memory\Matrix($runtime->upload([1.0, 2.0]), 1, 3),
+            fn () => new \Photon\Memory\Matrix($runtime->upload([]), -1, 0),
+        ] as $invalid) {
+            try {
+                $invalid();
+                self::fail('Expected an invalid matrix');
+            } catch (BufferException) {
+            }
+        }
+        $a->release();
+        $this->expectException(BufferException::class);
+        $runtime->transpose($a);
+    }
 }

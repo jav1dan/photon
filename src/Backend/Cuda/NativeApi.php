@@ -30,6 +30,8 @@ interface NativeApi
     public function photon_trim(CData $context): int;
     public function photon_synchronize(CData $context): int;
     public function photon_defer(CData $context, int $enabled): int;
+    public function photon_matmul(CData $context, int $module, int $a, int $b, int $m, int $n, int $k, CData $out): int;
+    public function photon_transpose(CData $context, int $module, int $input, int $rows, int $columns, CData $out): int;
     public function photon_device_count(CData $out): int;
     public function photon_nvrtc_version(CData $major, CData $minor): int;
     public function photon_compile_target(string $source, int $major, int $minor): ?string;

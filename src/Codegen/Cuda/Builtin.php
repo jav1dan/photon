@@ -12,4 +12,6 @@ enum Builtin
     case Histogram;
     case Sort;
     case Multiword;
+    case Matmul;
+    case Transpose;
 }

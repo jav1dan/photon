@@ -7,6 +7,7 @@ namespace Photon\Backend\Cuda;
 use Photon\Backend\Contracts\Backend;
 use Photon\Backend\Contracts\BlockBackend;
 use Photon\Backend\Contracts\DeferredBackend;
+use Photon\Backend\Contracts\MatrixBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
@@ -25,7 +26,7 @@ use Photon\Runtime\CompiledKernel;
 use Photon\Runtime\DeviceInfo;
 use Photon\Runtime\KernelDefinition;
 
-final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend, MultiwordBackend, DeferredBackend
+final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, BlockBackend, MultiwordBackend, DeferredBackend, MatrixBackend
 {
     /** @var Resources<int, \Closure(string, Reduction|bool, list<FloatType|IntegerType|null>): int> */
     private readonly Resources $resources;
@@ -250,6 +251,23 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
         Resources::histogram($values, $bins);
         $type = $values->type instanceof IntegerType ? $values->type : throw new \LogicException('Unreachable');
         return $this->buffer($this->bridge->histogram($id, $type, $bins), $bins, IntegerType::Int64);
+    }
+
+    public function matmul(Buffer $a, Buffer $b, int $m, int $n, int $k): Buffer
+    {
+        $type = $a->type;
+        if (!$type instanceof FloatType || $b->type !== $type) {
+            throw new BufferException('Matrix products take two float matrices of one type');
+        }
+        $left = (int) $this->resources->data($a);
+        $right = (int) $this->resources->data($b);
+        return $this->buffer($this->bridge->matmul($left, $right, $m, $n, $k, $type), $m * $n, $type);
+    }
+
+    public function transpose(Buffer $matrix, int $rows, int $columns): Buffer
+    {
+        $id = (int) $this->resources->data($matrix);
+        return $this->buffer($this->bridge->transpose($id, $rows, $columns, $matrix->type), $matrix->count(), $matrix->type);
     }
 
     public function sort(Buffer $values): Buffer

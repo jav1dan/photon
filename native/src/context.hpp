@@ -62,7 +62,9 @@ public:
     MapReduction,
     Scan,
     Histogram,
-    Sort
+    Sort,
+    Matmul,
+    Transpose
   };
   CUfunction kernel = nullptr;
   // Compaction only: block offset scan and stable scatter entries. Sorts

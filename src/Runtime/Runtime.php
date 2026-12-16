@@ -12,6 +12,9 @@ use Photon\Backend\Contracts\FilterBackend;
 use Photon\Backend\Contracts\MapReductionBackend;
 use Photon\Backend\Contracts\MultiwordBackend;
 use Photon\Backend\Contracts\DeferredBackend;
+use Photon\Backend\Contracts\MatrixBackend;
+use Photon\Exception\BufferException;
+use Photon\Memory\Matrix;
 use Photon\Backend\Contracts\ReductionBackend;
 use Photon\Exception\KernelExecutionException;
 use Photon\Memory\Buffer;
@@ -133,6 +136,66 @@ final readonly class Runtime
     public function sort(Buffer $values): Buffer
     {
         return $this->blocks()->sort($values);
+    }
+
+    /**
+     * Upload a matrix given as a list of rows of equal length. Without a
+     * type, the matrix has the backend's element type.
+     *
+     * @param array<mixed> $rows A list of lists of float or int values.
+     */
+    public function matrix(array $rows, FloatType|IntegerType|null $type = null): Matrix
+    {
+        if (!array_is_list($rows)) {
+            throw new BufferException('Expected a list of rows');
+        }
+        $columns = is_array($rows[0] ?? null) ? count($rows[0]) : 0;
+        $values = [];
+        foreach ($rows as $row) {
+            if (!is_array($row) || count($row) !== $columns || !array_is_list($row)) {
+                throw new BufferException("Expected rows that are lists of $columns values");
+            }
+            array_push($values, ...$row);
+        }
+        // The element type checks each value.
+        /** @var list<float|int> $values */
+        return new Matrix($this->backend->upload($values, $type), count($rows), $columns);
+    }
+
+    /**
+     * The product A B of an m x k and a k x n matrix of one float type, as
+     * an m x n matrix. CUDA computes 64 x 64 tiles of the result through
+     * shared memory. Every element adds its k products in order, starting
+     * from zero, with separately rounded multiplication and addition, so
+     * the CPU backend returns the same bits.
+     */
+    public function matmul(Matrix $a, Matrix $b): Matrix
+    {
+        if ($a->columns !== $b->rows) {
+            throw new BufferException("Cannot multiply a {$a->rows} x {$a->columns} matrix by a {$b->rows} x {$b->columns} matrix");
+        }
+        return new Matrix(
+            $this->matrices()->matmul($a->buffer, $b->buffer, $a->rows, $b->columns, $a->columns),
+            $a->rows,
+            $b->columns,
+        );
+    }
+
+    /** The transpose of a matrix of any element type. */
+    public function transpose(Matrix $matrix): Matrix
+    {
+        return new Matrix(
+            $this->matrices()->transpose($matrix->buffer, $matrix->rows, $matrix->columns),
+            $matrix->columns,
+            $matrix->rows,
+        );
+    }
+
+    private function matrices(): MatrixBackend
+    {
+        return $this->backend instanceof MatrixBackend
+            ? $this->backend
+            : throw new KernelExecutionException('Backend does not support matrices');
     }
 
     /** @internal Used by BigIntegers. */

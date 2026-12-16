@@ -10,6 +10,11 @@
   `synchronize()` or the end of the batch. Backends opt in with
   `DeferredBackend`; the native library gains `photon_defer`, and
   `photon_synchronize` reports deferred failures. Rebuild `libphoton.so`.
+- `Photon\Memory\Matrix`, `Runtime::matrix()`, `matmul()` and
+  `transpose()`. Products of Float32 or Float64 matrices run a tiled
+  shared-memory kernel compiled by NVRTC and match the CPU backend bit for
+  bit. The native library gains `photon_matmul`, `photon_transpose` and
+  the module kinds `PHOTON_MODULE_MATMUL` and `PHOTON_MODULE_TRANSPOSE`.
 - Early returns. A kernel may return from branches and loops as long as
   every path ends with a return, so guard clauses such as
   `if ($x < 0.0) { return 0.0; }` compile. On CUDA a map stores its result

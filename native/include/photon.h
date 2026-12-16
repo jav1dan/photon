@@ -102,6 +102,14 @@ int photon_histogram(photon_context *ctx, photon_id module, photon_id input,
                      photon_id bins, photon_id *out);
 int photon_sort(photon_context *ctx, photon_id module, photon_id input,
                 photon_id *out);
+/* Row-major matrices: out = a b for a of m x k and b of k x n, with a
+ * matmul module of their element type. */
+int photon_matmul(photon_context *ctx, photon_id module, photon_id a,
+                  photon_id b, photon_id m, photon_id n, photon_id k,
+                  photon_id *out);
+/* Row-major rows x columns input to its columns x rows transpose. */
+int photon_transpose(photon_context *ctx, photon_id module, photon_id input,
+                     photon_id rows, photon_id columns, photon_id *out);
 int photon_map_reduce(photon_context *ctx, photon_id module,
                       const photon_id *inputs, unsigned int arity,
                       photon_id *out);
@@ -112,7 +120,9 @@ typedef enum {
   PHOTON_MODULE_MAP_REDUCTION = 3,
   PHOTON_MODULE_SCAN = 4,
   PHOTON_MODULE_HISTOGRAM = 5,
-  PHOTON_MODULE_SORT = 6
+  PHOTON_MODULE_SORT = 6,
+  PHOTON_MODULE_MATMUL = 7,
+  PHOTON_MODULE_TRANSPOSE = 8
 } photon_module_kind;
 
 /* Load any generated module by its entry name. Compaction modules also

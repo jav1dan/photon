@@ -201,6 +201,25 @@ int photon_sort(photon_context *token, photon_id module, photon_id input,
   });
 }
 
+int photon_matmul(photon_context *token, photon_id module, photon_id a,
+                  photon_id b, photon_id m, photon_id n, photon_id k,
+                  photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = matmul(ctx, ctx.modules.get(module), ctx.buffers.get(a),
+                  ctx.buffers.get(b), m, n, k);
+  });
+}
+
+int photon_transpose(photon_context *token, photon_id module, photon_id input,
+                     photon_id rows, photon_id columns, photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = transpose(ctx, ctx.modules.get(module), ctx.buffers.get(input),
+                     rows, columns);
+  });
+}
+
 namespace {
 // Builtin compaction has an empty layout. Fused filters use the same
 // argument layout rules as maps, with photon_filter entry names. A table
@@ -355,7 +374,7 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
     require(entry && *entry, "Missing entry name");
     require(layout, "Missing argument layout");
     require(width == 1 || width == 4 || width == 8, "Invalid element width");
-    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_SORT,
+    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_TRANSPOSE,
             "Invalid module kind");
     std::string kinds(layout);
     check_layout(kinds);
@@ -382,7 +401,8 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
         Module::Kind::Map,          Module::Kind::Reduction,
         Module::Kind::Compaction,   Module::Kind::MapReduction,
         Module::Kind::Scan,         Module::Kind::Histogram,
-        Module::Kind::Sort};
+        Module::Kind::Sort,         Module::Kind::Matmul,
+        Module::Kind::Transpose};
     auto loaded = std::make_unique<Module>(text, ctx.device, name.c_str(),
                                            kinds, modules[kind]);
     loaded->width = width;
