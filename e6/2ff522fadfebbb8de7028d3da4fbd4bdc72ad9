@@ -1,0 +1,47 @@
+CHANGELOG.md
+  s_e285641037ca7c::t_6570c4290524f4 3-9,70-76
+CONTRIBUTING.md
+  s_e285641037ca7c::t_d96b7fce24b033 30
+README.md
+  s_e285641037ca7c::t_f8420c9a16030a 10-13,438-439,444-445,492,505-506,510,515-520,531-536,548,553-558,580,588-593,602-605,618-620
+benchmarks/charts.php
+  s_e285641037ca7c::t_62d46ba4ca7197 8
+docs/010-filter.md
+  s_e285641037ca7c::t_42da349fbf21f0 15-16
+docs/benchmarks/rtx3060-0.4.0.json
+  s_e285641037ca7c::t_788cc688dfe753 1-4858
+docs/images/benchmark-million-dark.svg
+  s_e285641037ca7c::t_c6ea38ec7b3a91 20-25,32-37,44-49,56-61,68-73,80-85
+docs/images/benchmark-million-light.svg
+  s_e285641037ca7c::t_5242e64f594d3e 20-25,32-37,44-49,56-61,68-73,80-85
+docs/images/benchmark-precision-dark.svg
+  s_e285641037ca7c::t_6fedf850128377 21,23,25,27,29,31
+docs/images/benchmark-precision-light.svg
+  s_e285641037ca7c::t_ebbf05060f5b7b 21,23,25,27,29,31
+docs/images/benchmark-speedup-dark.svg
+  s_e285641037ca7c::t_91e54f331f3cdc 33-38
+docs/images/benchmark-speedup-light.svg
+  s_e285641037ca7c::t_b7f2fa5a62af59 33-38
+docs/limitations.md
+  s_e285641037ca7c::t_b38582ea813a92 6-19,22-32
+docs/type-system.md
+  s_e285641037ca7c::t_fb03c6fcd94203 76-77
+src/Cache/KernelKey.php
+  s_e285641037ca7c::t_a58c8e2a48c1f4 44
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "e62ff522fadfebbb8de7028d3da4fbd4bdc72ad9",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
