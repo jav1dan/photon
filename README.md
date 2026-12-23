@@ -37,14 +37,13 @@ Install a compatible NVIDIA driver, CUDA Toolkit 12.4+ with NVRTC, CMake
 commands from the checkout.
 
 ```sh
-cmake -S native -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build -j4
+bin/photon build
 php -d ffi.enable=1 bin/photon doctor
 php -d ffi.enable=1 examples/norm.php
 ```
 
-If CMake cannot locate the toolkit, add `-DCUDAToolkit_ROOT=/opt/cuda` or
-your installation path to the configure command. If FFI is installed as an
+`build` compiles `build/libphoton.so` with CMake. If CMake cannot locate
+the toolkit, add `--cuda=/opt/cuda` or your installation path. If FFI is installed as an
 unloaded module, add `-d extension=ffi` before `-d ffi.enable=1`.
 
 `doctor` checks the native library, NVRTC and driver, then runs an addition

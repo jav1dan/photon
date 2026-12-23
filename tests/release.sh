@@ -61,6 +61,13 @@ build() {
         cmake --build "$directory" -j4
 }
 
+# Build a second library with the CLI and load it from there.
+build_command() {
+    "${php[@]}" bin/photon build "--directory=$logs/package" ${CUDA_ROOT:+"--cuda=$CUDA_ROOT"} &&
+        PHOTON_LIBRARY="$logs/package/libphoton.so" "${php[@]}" bin/photon doctor |
+        tee /dev/stderr | grep -qF "from $logs/package/libphoton.so"
+}
+
 summary() {
     if [ ${#failed[@]} -gt 0 ]; then
         echo "FAILED: ${failed[*]}. Logs in $logs"
@@ -85,6 +92,7 @@ start build-asan build build/asan -DCMAKE_BUILD_TYPE=Debug \
 finish
 [ ${#failed[@]} -eq 0 ] || summary
 run doctor "${php[@]}" bin/photon doctor
+run build-command build_command
 
 # Xdebug changes how PHP evaluates two-argument min() and max(), so the
 # suites run with and without it.

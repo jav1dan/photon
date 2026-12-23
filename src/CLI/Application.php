@@ -16,8 +16,9 @@ use PhpParser\NodeDumper;
 
 final class Application
 {
-    private const USAGE = <<<'HELP'
+    public const string USAGE = <<<'HELP'
         photon doctor | devices | cache:clear
+        photon build [--cuda=/opt/cuda] [--directory=DIR]
         photon benchmark [--cpu|--compare-precision] [--case=norm] [--size=1000] [--repeat=10]
         photon compile FILE FUNCTION [--arch=compute_86]
         photon inspect FILE FUNCTION --ast|--ir|--cuda|--ptx [--arch=compute_86 for PTX]
@@ -28,6 +29,9 @@ final class Application
     {
         if (($args[0] ?? null) === 'benchmark') {
             return (new Suite())->run(array_slice($args, 1));
+        }
+        if (($args[0] ?? null) === 'build') {
+            return (new Builder())->build(array_slice($args, 1));
         }
         return match ($args) {
             [], ['--help'], ['help'] => self::USAGE,

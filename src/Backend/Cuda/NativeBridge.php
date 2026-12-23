@@ -81,6 +81,16 @@ final class NativeBridge
         }
     }
 
+    /** The path in PHOTON_LIBRARY, or the build directory of this package. */
+    public static function library(): string
+    {
+        $path = getenv('PHOTON_LIBRARY') ?: dirname(__DIR__, 3) . '/build/libphoton.so';
+        // The loader would look up a bare name in the system directories.
+        return str_starts_with($path, '/')
+            ? $path
+            : throw new BackendUnavailableException('PHOTON_LIBRARY must be an absolute path');
+    }
+
     /** @return NativeApi */
     private static function binding(): object
     {
@@ -99,7 +109,10 @@ final class NativeBridge
         if ($header === false) {
             throw new BackendUnavailableException('Missing native header');
         }
-        $library = "$root/build/libphoton.so";
+        $library = self::library();
+        if (!is_file($library)) {
+            throw new BackendUnavailableException("Missing $library: run photon build");
+        }
         try {
             // Loading the full header fails on symbols that another version
             // lacks, so check the version alone first.
@@ -107,12 +120,12 @@ final class NativeBridge
             $probe = FFI::cdef('int photon_abi_version(void);', $library); // @phpstan-ignore varTag.nativeType (dynamic FFI declarations)
             $version = $probe->photon_abi_version();
             if ($version !== self::ABI) {
-                throw new BackendUnavailableException(sprintf('Incompatible PHoton ABI %d, expected %d: rebuild libphoton.so', $version, self::ABI));
+                throw new BackendUnavailableException(sprintf('Incompatible PHoton ABI %d, expected %d: rebuild %s with photon build', $version, self::ABI, $library));
             }
             /** @var NativeApi $api */
             $api = FFI::cdef($header, $library); // @phpstan-ignore varTag.nativeType (dynamic FFI declarations)
         } catch (FFI\Exception $error) {
-            throw new BackendUnavailableException('Cannot load libphoton.so: ' . $error->getMessage(), 0, $error);
+            throw new BackendUnavailableException("Cannot load $library: " . $error->getMessage(), 0, $error);
         }
         return $binding = $api;
     }

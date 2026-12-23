@@ -21,14 +21,22 @@ prints the typed function without executing the example.
 
 Install a C++17 toolchain, CMake 3.19+, CUDA Toolkit 12.4+ including
 NVRTC, a compatible NVIDIA driver and PHP extensions FFI and POSIX.
-The optional benchmark target requires OpenMP. Set the toolkit path if
-CMake cannot locate it. Rebuild after changing the checkout.
+Set the toolkit path if CMake cannot locate it. Rebuild after changing the
+checkout.
+
+```sh
+bin/photon build                  # add --cuda=/opt/cuda to set the toolkit path
+php -d ffi.enable=1 bin/photon doctor
+php -d ffi.enable=1 examples/norm.php
+```
+
+`photon build` configures a release build in `build/` and compiles
+`libphoton.so`, which needs neither FFI nor a GPU. The native tests and the
+optional benchmark target, which requires OpenMP, need CMake itself:
 
 ```sh
 cmake -S native -B build -DCMAKE_BUILD_TYPE=Release -DPHOTON_BENCHMARKS=ON
 cmake --build build -j4
-php -d ffi.enable=1 bin/photon doctor
-php -d ffi.enable=1 examples/norm.php
 ```
 
 If FFI is installed as an unloaded module, add `-d extension=ffi` before
@@ -46,12 +54,25 @@ replacing the example path.
 ```sh
 composer config repositories.photon path /absolute/path/to/photon
 composer require jav1dan/photon:dev-main
-pkg=vendor/jav1dan/photon
-cmake -S "$pkg/native" -B "$pkg/build" -DCMAKE_BUILD_TYPE=Release
-cmake --build "$pkg/build" -j4
+vendor/bin/photon build
 php -d ffi.enable=1 vendor/bin/photon doctor
 ```
 
 Load your application's vendor/autoload.php before calling Runtime.
 Composer can replace the package directory during updates. Repeat the
-native build after an update. The package name awaits registry confirmation.
+native build after an update.
+
+To keep the library outside `vendor/`, build it in another directory and
+set `PHOTON_LIBRARY` to its absolute path:
+
+```sh
+vendor/bin/photon build --directory=/opt/photon
+export PHOTON_LIBRARY=/opt/photon/libphoton.so
+php -d ffi.enable=1 vendor/bin/photon doctor
+```
+
+PHP loads and runs this file, so keep it writable only by trusted users.
+`doctor` prints the path it loaded. After an update that changes the native
+ABI, PHoton refuses the old library and asks for a rebuild.
+
+The package name awaits registry confirmation.

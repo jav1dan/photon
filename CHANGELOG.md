@@ -10,6 +10,10 @@
   native library gains `photon_argsort` and the module kind
   `PHOTON_MODULE_ARGSORT`. The native ABI is version 5: rebuild
   `libphoton.so`.
+- `photon build` compiles `libphoton.so` with CMake, and the environment
+  variable `PHOTON_LIBRARY` loads it from another path than the package's
+  `build/` directory. `photon doctor` prints the path, and errors about a
+  missing or outdated library name the command.
 
 ### Compatibility
 
