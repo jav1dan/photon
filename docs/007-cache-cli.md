@@ -15,9 +15,14 @@ Each bridge remembers programs in memory. Processes share one JSON file per
 SHA-256 key. The key covers the typed IR including the signature, node kinds,
 ordered operands and binary float values. It excludes diagnostic positions.
 It also covers backend, ABI, compiler, IR and generator versions, architecture,
-NVRTC major and minor versions and flags. Bump the relevant version in
-KernelKey when changing semantics or emission and keep flags synchronized
-with native/src/compiler.cpp.
+NVRTC major and minor versions and flags, and the SHA-256 of the generated
+CUDA code. A changed generator therefore never reuses old PTX, even if its
+version stays the same. Bump the compiler version in KernelKey when changing
+the constant-time PTX check, which runs only on a miss, and keep flags
+synchronized with native/src/compiler.cpp.
+
+A disk hit generates the CUDA code to compute the key. A bridge remembers the
+key of each request, so later calls in the same process generate nothing.
 
 ## Trust and concurrency
 

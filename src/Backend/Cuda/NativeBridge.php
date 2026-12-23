@@ -49,6 +49,13 @@ final class NativeBridge
 
     /** @var array<string, int> */
     private array $modules = [];
+    /**
+     * Cache keys with the hash of the generated code, by the hash of the
+     * request, so repeated operations generate no code.
+     *
+     * @var array<string, KernelKey>
+     */
+    private array $keys = [];
     private ?string $version = null;
     private ?string $architecture = null;
 
@@ -217,11 +224,9 @@ final class NativeBridge
             $types = $pair;
         }
         $pair ??= null;
-        $key = new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types, $variant);
-        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $type, $filter, $fused, $types, $pair, $variant): Program {
-            $this->timings?->begin();
+        $generate = function () use ($kernel, $layout, $type, $filter, $fused, $types, $pair, $variant): string {
             $input = $types[0] ?? null;
-            $source = match (true) {
+            return match (true) {
                 $kernel instanceof Reduction => $input instanceof IntegerType
                     ? (new ReductionGenerator())->integer($kernel, $input)
                     : (new ReductionGenerator())->generate($kernel, Resources::precision($type)),
@@ -240,7 +245,21 @@ final class NativeBridge
                 $fused !== null => $this->generator->mapReduce($kernel, $fused, $type, $layout, $types),
                 default => $this->generator->generate($kernel, $type, $layout, $types),
             };
+        };
+        $identify = fn (?string $source = null): KernelKey => new KernelKey($kernel, $target, $this->nvrtcVersion(), $this->type, $layout, $filter, $fused, $types, $variant, $source);
+        $request = $identify()->hash;
+        $source = null;
+        if (!isset($this->keys[$request])) {
+            $this->timings?->begin();
+            $source = $generate();
             $this->timings?->end('codegen');
+            $this->keys[$request] = $identify($source);
+        }
+        $key = $this->keys[$request];
+        return $this->cache->remember($key, function () use ($kernel, $key, $parts, $layout, $generate, $source): Program {
+            // The cache may have been cleared since the key was made.
+            $source ??= $generate();
+            $this->timings?->begin();
             $ptx = $this->api->photon_compile_target($source, (int) $parts[1], (int) $parts[2]);
             $this->timings?->end('nvrtc');
             if ($ptx === null) {

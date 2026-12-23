@@ -50,6 +50,9 @@
 
 ### Fixed
 
+- Cache keys include the hash of the generated CUDA code, so a changed code
+  generator no longer reuses PTX from an older version. Existing cache
+  entries are not reused.
 - An outdated `libphoton.so` now reports that it must be rebuilt. The native
   ABI is version 4, and PHP checks it before it binds the other functions.
 - Two-argument `min()` and `max()` on CUDA and the Float32 CPU backend match
