@@ -1,0 +1,33 @@
+CHANGELOG.md
+  s_e285641037ca7c::t_d01f46b1afa641 53-54
+docs/004-cuda.md
+  s_e285641037ca7c::t_004cbb9835a5bf 42,44-47
+native/include/photon.h
+  s_e285641037ca7c::t_88385054613b8f 3
+native/src/runtime.cpp
+  s_e285641037ca7c::t_007a3daa9c80a0 58
+native/tests/native.cpp
+  s_e285641037ca7c::t_760bc13c51a9ad 10
+src/Backend/Cuda/NativeBridge.php
+  s_e285641037ca7c::t_f6a04ee0217e55 41-43,95,97-104,106
+src/CLI/Doctor.php
+  s_e285641037ca7c::t_9eaa9a595090a3 26
+src/Cache/KernelKey.php
+  s_e285641037ca7c::t_c5a3bf181e33a7 7,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "33c59e195593cdc77ccabbcec0742fe731da1e80",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
