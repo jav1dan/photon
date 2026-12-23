@@ -55,7 +55,7 @@ void output(photon_id *out) {
 }
 } // namespace
 
-int photon_abi_version() { return 3; }
+int photon_abi_version() { return 4; }
 const char *photon_last_error() { return fallback ? fallback : error.c_str(); }
 
 int photon_device_count(int *out) {

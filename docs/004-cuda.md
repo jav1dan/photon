@@ -39,9 +39,12 @@ Loops initialize the PHP counter before the loop, then use a separate trip
 counter and a signed unit update. This preserves the final counter even
 for a zero-trip loop. The frontend limits the trip count to 10,000.
 
-## ABI 3
+## ABI 4
 
-The PHP backend checks the ABI before creating a context. ABI 3 adds
+The PHP backend checks the ABI before it binds the other functions, so a
+library of another version asks for a rebuild instead of failing on a
+missing symbol. ABI 4 adds `photon_defer`, `photon_matmul` and
+`photon_transpose`. ABI 3 added
 `photon_upload_typed`, `photon_buffer_zeros_typed` and `photon_map_load`
 for buffers and map outputs whose element width differs from the context
 width; ABI 2 calls keep their meaning. Rebuild

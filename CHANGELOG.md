@@ -50,6 +50,8 @@
 
 ### Fixed
 
+- An outdated `libphoton.so` now reports that it must be rebuilt. The native
+  ABI is version 4, and PHP checks it before it binds the other functions.
 - Two-argument `min()` and `max()` on CUDA and the Float32 CPU backend match
   PHP for NaN and signed zeros on PHP 8.5. PHoton chose the operand order by
   PHP version, but it depends on whether the process uses frameless calls,
