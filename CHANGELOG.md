@@ -1,31 +1,12 @@
 # Changelog
 
-## Unreleased
-
-### Added
-
-- `Runtime::argsort()` returns the UInt32 input positions of the elements in
-  sorted order, and `Runtime::gather()` reads a buffer at integer indexes, so
-  one buffer can order others. Both run on CUDA and the CPU backend. The
-  native library gains `photon_argsort` and the module kind
-  `PHOTON_MODULE_ARGSORT`. The native ABI is version 5: rebuild
-  `libphoton.so`.
-- `photon build` compiles `libphoton.so` with CMake, and the environment
-  variable `PHOTON_LIBRARY` loads it from another path than the package's
-  `build/` directory. `photon doctor` prints the path, and errors about a
-  missing or outdated library name the command.
-
-### Compatibility
-
-- `BlockBackend` implementations need `argsort()` and `gather()`.
-
 ## [0.4.0](https://github.com/jav1dan/photon/releases/tag/v0.4.0)
 
-PHoton 0.4.0 adds matrices, batches, early returns, the ternary operator,
-casts and calls of user functions in kernels. The native ABI is version 4:
-rebuild `libphoton.so` from this checkout, because PHP refuses a version 3
-library. Cache entries of 0.3.0 are not reused; `bin/photon cache:clear`
-removes them.
+PHoton 0.4.0 adds matrices, batches, argsort and gather, early returns, the
+ternary operator, casts and calls of user functions in kernels. The native
+ABI is version 5: rebuild `libphoton.so` from this checkout with
+`bin/photon build`, because PHP refuses a version 3 library. Cache entries
+of 0.3.0 are not reused; `bin/photon cache:clear` removes them.
 
 ### Added
 
@@ -44,6 +25,15 @@ removes them.
   attributes. Index parameters receive the row and column of the element
   instead of an argument; in `map()`, `filter()` and `mapReduce()` the
   row is 0 and the column is the element index.
+- `Runtime::argsort()` returns the UInt32 input positions of the elements in
+  sorted order, and `Runtime::gather()` reads a buffer at integer indexes, so
+  one buffer can order others. Both run on CUDA and the CPU backend. The
+  native library gains `photon_argsort` and the module kind
+  `PHOTON_MODULE_ARGSORT`.
+- `photon build` compiles `libphoton.so` with CMake, and the environment
+  variable `PHOTON_LIBRARY` loads it from another path than the package's
+  `build/` directory. `photon doctor` prints the path, and errors about a
+  missing or outdated library name the command.
 - Early returns. A kernel may return from branches and loops as long as
   every path ends with a return, so guard clauses such as
   `if ($x < 0.0) { return 0.0; }` compile. On CUDA a map stores its result
@@ -79,7 +69,7 @@ removes them.
   generator no longer reuses PTX from an older version. Existing cache
   entries are not reused.
 - An outdated `libphoton.so` now reports that it must be rebuilt. The native
-  ABI is version 4, and PHP checks it before it binds the other functions.
+  ABI is version 5, and PHP checks it before it binds the other functions.
 - Two-argument `min()` and `max()` on CUDA and the Float32 CPU backend match
   PHP for NaN and signed zeros on PHP 8.5. PHoton chose the operand order by
   PHP version, but it depends on whether the process uses frameless calls,
@@ -88,6 +78,7 @@ removes them.
 
 ### Compatibility
 
+- `BlockBackend` implementations need `argsort()` and `gather()`.
 - The constructor of `Photon\Codegen\Cuda\Generator` takes `?bool $frameless`
   instead of `int $php`. Null, the default, follows the current process.
 - Composer and source archives no longer contain the tests, the README images

@@ -8,8 +8,8 @@ NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
 it to every index of one or more equal-length buffers. Float64 is the default.
 
 **[v0.4.0](https://github.com/jav1dan/photon/releases/tag/v0.4.0)** is available from source. It adds matrices,
-batches, early returns, the ternary operator, casts and calls of your own
-functions in kernels. The CUDA backend targets Linux x86-64. You can inspect
+batches, argsort and gather, early returns, the ternary operator, casts and
+calls of your own functions in kernels. The CUDA backend targets Linux x86-64. You can inspect
 generated code and run the explicit CPU backend without a GPU.
 
 ## Quick start
@@ -589,8 +589,8 @@ Redraw them from a new run with
 Composer installation, CPU tests, static analysis and coding standards on
 Ubuntu with PHP 8.4 and 8.5 for every push. GPU checks run locally with
 [tests/release.sh](tests/release.sh) before a release. On an RTX 3060 with
-driver API 13.5, the v0.4.0 candidate passed 18 CTest cases and 455 PHPUnit
-tests with 506,201 assertions and no skips. Compute Sanitizer memcheck
+driver API 13.5, the v0.4.0 candidate passed 18 CTest cases and 459 PHPUnit
+tests with 506,407 assertions and no skips. Compute Sanitizer memcheck
 reported no errors or leaks, and racecheck and synccheck found no hazards in
 the block, matrix and big integer kernels. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
 for the NVRTC cache checks.
@@ -617,8 +617,9 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 v0.2.0 delivered Float32, signed integer storage, scalar broadcasting,
 reductions and filters. v0.3.0 adds 24 math functions, integer kernels and
 storage types, mixed element types, constant-time kernels, lookup tables,
-block algorithms and big integers. v0.4.0 adds matrices, batches, early
-returns, the ternary operator, casts and user function calls. See the
+block algorithms and big integers. v0.4.0 adds matrices, batches, argsort
+and gather, early returns, the ternary operator, casts and user function
+calls. See the
 [changelog](CHANGELOG.md) for each release.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·
