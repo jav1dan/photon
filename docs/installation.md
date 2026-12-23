@@ -45,15 +45,13 @@ toolkit-only verification use `inspect examples/norm.php calculate --ptx
 --arch=compute_86` in place of `doctor`. Only doctor launches a probe.
 See [cache permissions](007-cache-cli.md) if a directory is rejected.
 
-## Local application dependency
+## Application dependency
 
-Use a local path repository with an absolute path to your checkout.
-From an application with its own composer.json run the following commands,
-replacing the example path.
+Install the [Packagist package](https://packagist.org/packages/jav1dan/photon)
+in your application. The CPU backend needs no build.
 
 ```sh
-composer config repositories.photon path /absolute/path/to/photon
-composer require jav1dan/photon:dev-main
+composer require jav1dan/photon:^0.4
 vendor/bin/photon build
 php -d ffi.enable=1 vendor/bin/photon doctor
 ```
@@ -75,4 +73,10 @@ PHP loads and runs this file, so keep it writable only by trusted users.
 `doctor` prints the path it loaded. After an update that changes the native
 ABI, PHoton refuses the old library and asks for a rebuild.
 
-The package name awaits registry confirmation.
+To use a local checkout instead of a release, add it as a path repository
+before you require the package:
+
+```sh
+composer config repositories.photon path /absolute/path/to/photon
+composer require jav1dan/photon:dev-main
+```
