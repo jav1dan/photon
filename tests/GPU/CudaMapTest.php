@@ -1512,7 +1512,7 @@ final class CudaMapTest extends TestCase
         $x = $runtime->upload([-2.5, -0.0, 0.5, NAN, INF]);
         self::assertSame([-3.0, -0.0, 1.0], array_slice($runtime->map('Second\nearest', $x)->toArray(), 0, 3));
         self::assertSame([0.0, 0.0, 0.0, 1.0, 1.0], $runtime->map('Predicate\special', $x)->toArray());
-        // PHP 8.5 keeps the first operand for NaN and signed zeros; PHP 8.4 differs.
+        // NaN and signed zeros follow this process: Xdebug changes PHP's two-argument max().
         $largest = $runtime->map('Second\largest', $x, 0.0)->toArray();
         $expected = array_map(fn (float $v): float => max($v, 0.0), [-2.5, -0.0, 0.5, NAN, INF]);
         self::assertCount(count($expected), $largest);

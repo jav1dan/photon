@@ -20,12 +20,14 @@ division without the status flag that `/` sets.
 
 min and max fold their operands from left to right through small device
 helpers. NaN and signed zeros make the comparison order observable.
-PHP 8.5 selects the next operand only when it compares smaller (min) or
-greater (max) than the running result. PHP 8.4 does the same for three or
-more operands, but compiles two-argument calls to frameless functions with a
-different order. The generator follows the PHP version that compiles the
-kernel, and the cache key records that choice. CUDA results then match the
-CPU backend bit for bit.
+With three or more operands PHP selects the next operand only when it
+compares smaller (min) or greater (max) than the running result. It compiles
+two-argument calls to frameless functions with a different order, unless an
+extension such as Xdebug disables them. The generator checks which order the
+current process uses, and the cache key records it. CUDA results then match
+the CPU backend in the same process bit for bit, but a kernel that passes NaN
+or signed zeros to a two-argument min or max can return different results
+with and without Xdebug, as the PHP function does.
 
 Expressions retain their tree structure with parentheses. Strict comparisons
 use ordinary CUDA equality after the frontend checks type identity. Logical

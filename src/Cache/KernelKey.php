@@ -16,6 +16,7 @@ use Photon\Memory\IntegerType;
 use Photon\Compiler\IR\FunctionCall;
 use Photon\Compiler\IR\KernelFunction;
 use Photon\Compiler\IR\Position;
+use Photon\Compiler\Semantic\PairExtrema;
 
 final readonly class KernelKey
 {
@@ -65,9 +66,9 @@ final readonly class KernelKey
                 . (version_compare($nvrtc, '12.9', '>=') ? ' --no-cache' : ''),
             'function' => hash('sha256', serialize(self::normalize($kernel))),
         ];
-        // CUDA follows the min and max semantics of the compiling PHP version.
+        // CUDA follows the min and max semantics of the compiling process.
         if ($kernel instanceof KernelFunction && self::callsMinMax($kernel)) {
-            $metadata['minmax'] = PHP_VERSION_ID >= 80500 ? 'php85' : 'php84';
+            $metadata['minmax'] = PairExtrema::frameless() ? 'frameless' : 'variadic';
         }
         $this->metadata = $metadata;
         $this->hash = hash('sha256', json_encode($this->metadata, JSON_THROW_ON_ERROR));
