@@ -89,6 +89,16 @@ final class KernelCacheTest extends TestCase
         self::assertSame('UInt8', (new KernelKey($kernel, 'compute_86', '13.5', IntegerType::UInt8))->metadata['precision']);
     }
 
+    public function testKeysTrackTheGeneratedCode(): void
+    {
+        $file = "$this->dir/kernel.php";
+        $kernel = (new Compiler())->compileFile($file, 'example');
+        $key = static fn (string $source): KernelKey => new KernelKey($kernel, 'compute_86', '13.5', source: $source);
+        self::assertArrayNotHasKey('source', $this->key->metadata);
+        self::assertSame($key('a')->hash, $key('a')->hash);
+        self::assertNotSame($key('a')->hash, $key('b')->hash);
+    }
+
     public function testCacheFlagsFollowNvrtcSupport(): void
     {
         $base = '--gpu-architecture=compute_86 --fmad=false';

@@ -37,6 +37,8 @@ final readonly class KernelKey
         array $types = [],
         /** Operation and limb count of multiword programs. */
         string $variant = '',
+        /** Generated CUDA code, which identifies the program on disk. */
+        ?string $source = null,
     ) {
         $metadata = [
             'compiler' => '0.3.0',
@@ -70,6 +72,9 @@ final readonly class KernelKey
         // CUDA follows the min and max semantics of the compiling process.
         if ($kernel instanceof KernelFunction && self::callsMinMax($kernel)) {
             $metadata['minmax'] = PairExtrema::frameless() ? 'frameless' : 'variadic';
+        }
+        if ($source !== null) {
+            $metadata['source'] = hash('sha256', $source);
         }
         $this->metadata = $metadata;
         $this->hash = hash('sha256', json_encode($this->metadata, JSON_THROW_ON_ERROR));

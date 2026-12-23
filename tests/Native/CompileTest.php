@@ -12,6 +12,7 @@ use Photon\Memory\IntegerType;
 use Photon\Exception\BufferException;
 use Photon\Exception\CompilationException;
 use Photon\Codegen\Cuda\Builtin;
+use Photon\Codegen\Cuda\Generator;
 use Photon\Runtime\Reduction;
 use PHPUnit\Framework\TestCase;
 
@@ -39,6 +40,33 @@ final class CompileTest extends TestCase
             self::assertCount(6, array_unique($keys));
         } finally {
             $cache->clear();
+            unlink("$dir/.photon.lock");
+            rmdir($dir);
+        }
+    }
+
+    public function testChangedGeneratorsDoNotShareCachedPrograms(): void
+    {
+        $dir = '/tmp/photon-' . bin2hex(random_bytes(10));
+        $kernel = (new Compiler())->compile('Second\largest');
+        try {
+            // The generators emit different code for one kernel and version.
+            foreach ([[true, 'a >= b ? a : b'], [false, 'b > a ? b : a']] as [$frameless, $expected]) {
+                $bridge = new NativeBridge(generator: new Generator($frameless), cache: new KernelCache($dir));
+                $program = $bridge->compile($kernel, 'compute_86');
+                self::assertStringContainsString($expected, $program->cuda);
+                self::assertSame($program, $bridge->compile($kernel, 'compute_86'));
+            }
+            // After a clear the bridge still knows the key and compiles again.
+            $cache = new KernelCache($dir);
+            $bridge = new NativeBridge(cache: $cache);
+            $program = $bridge->compile($kernel, 'compute_86');
+            $cache->clear();
+            $again = $bridge->compile($kernel, 'compute_86');
+            self::assertNotSame($program, $again);
+            self::assertEquals($program, $again);
+        } finally {
+            (new KernelCache($dir))->clear();
             unlink("$dir/.photon.lock");
             rmdir($dir);
         }
