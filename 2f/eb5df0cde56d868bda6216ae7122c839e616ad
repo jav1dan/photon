@@ -1,0 +1,35 @@
+CHANGELOG.md
+  s_e285641037ca7c::t_317ba29ec0882d 13-16
+README.md
+  s_e285641037ca7c::t_3a76f96a193888 40,45-46
+docs/installation.md
+  s_e285641037ca7c::t_03eb2d83787148 24-25,28,33-41,57,63-78
+src/Backend/Cuda/NativeBridge.php
+  s_e285641037ca7c::t_e264b4df32839b 84-93,112-115,123,128
+src/CLI/Application.php
+  s_e285641037ca7c::t_cad1773199519d 19,21,33-35
+src/CLI/Builder.php
+  s_e285641037ca7c::t_8b2e6693662740 1-68
+src/CLI/Doctor.php
+  s_e285641037ca7c::t_18e0638c7f7d30 26
+tests/Unit/ApplicationTest.php
+  s_e285641037ca7c::t_b1c39291685b9b 5,24,33-107
+tests/release.sh
+  s_e285641037ca7c::t_d01ac2616072db 64-70,95
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "2feb5df0cde56d868bda6216ae7122c839e616ad",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
