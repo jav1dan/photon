@@ -1,0 +1,21 @@
+CONTRIBUTING.md
+  s_e285641037ca7c::t_813fcd40c0e8fa 31-32
+docs/installation.md
+  s_e285641037ca7c::t_19aa19d0d0e327 48,50-51,54,76-82
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5cfcc3f3f809b899ba3e8d819430934618d2bc83",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
