@@ -22,8 +22,10 @@ For runtime changes run the [native and GPU checks](docs/native-runtime.md).
 Report the PHP and CUDA versions, device, command and any skipped suites.
 Keep untrusted pull requests off the self-hosted GPU runner.
 
-For release candidates, repeat installation from an empty checkout on Linux,
-run both CI jobs on the candidate commit and check the benchmark output.
+For release candidates, repeat installation from an empty checkout on Linux
+and run `tests/release.sh` on the candidate commit. It rebuilds the native
+library and runs the CPU, native, GPU and sanitizer checks, with and without
+Xdebug, and a short benchmark. CI covers only the checks without a GPU.
 Confirm the Composer vendor and package name before tagging. Create the
 annotated release tag, such as v0.2.0, only on the verified commit and use the changelog entry
 as the GitHub release notes. Submit the repository to Packagist and verify

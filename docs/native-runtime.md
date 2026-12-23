@@ -10,6 +10,9 @@ compute-sanitizer --tool memcheck --leak-check full --error-exitcode 1 \
   php -d ffi.enable=1 vendor/bin/phpunit --testsuite gpu --fail-on-skipped
 ```
 
+`tests/release.sh` builds the targets and runs these checks and the CPU
+suites in one go, apart from the coverage report.
+
 Check CTest for skipped native_gpu even when it reports zero failures.
 For host leak detection and direct C ABI memcheck use the
 [sanitizer commands](005-native-runtime.md). Run LeakSanitizer outside
