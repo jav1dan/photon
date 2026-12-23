@@ -1,0 +1,21 @@
+CHANGELOG.md
+  s_e285641037ca7c::t_52c573c1166a6c 5-9,28-36,72,81
+README.md
+  s_e285641037ca7c::t_19bf23e0d5fd46 11-12,592-593,620-622
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "1518eda9e5d08c1bd41ee49843bc0c02f814fd32",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
