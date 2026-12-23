@@ -1,0 +1,29 @@
+CHANGELOG.md
+  s_e285641037ca7c::t_2fcf3e09aaf033 53-55
+docs/007-cache-cli.md
+  s_e285641037ca7c::t_2b12764417c5cb 18-25
+src/Backend/Cuda/NativeBridge.php
+  s_e285641037ca7c::t_56db45d7ea75fd 52-58,227,229,248-254,256-262
+src/Cache/KernelKey.php
+  s_e285641037ca7c::t_facbd16702d638 40-41,76-78
+tests/Native/CompileTest.php
+  s_e285641037ca7c::t_239b6612bd0529 15,48-74
+tests/Unit/KernelCacheTest.php
+  s_e285641037ca7c::t_7024602b55a4dd 92-101
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "52a772b0c925ebb1ddf45233792a78d79bb7a848",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
