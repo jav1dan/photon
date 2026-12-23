@@ -1,0 +1,4858 @@
+{
+    "cpu": "13th Gen Intel(R) Core(TM) i7-13700",
+    "os": "Linux 7.3.10-4-omarchy",
+    "php": "8.5.13",
+    "device": {
+        "backend": "cuda",
+        "name": "NVIDIA GeForce RTX 3060",
+        "ordinal": 0,
+        "memoryBytes": 12501450752,
+        "computeCapability": "8.6",
+        "driverVersion": 13050
+    },
+    "nvrtc": "13.5",
+    "repetitions": 20,
+    "time_unit": "ms",
+    "results": {
+        "add": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.042146,
+                        "p95": 0.043452
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 23727044.08484791,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.03232,
+                        "p95": 0.033696
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 30940594.059405938,
+                    "speedup_vs_php": 1.3040222772277228,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.001148,
+                        "p95": 0.001157
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 871080139.3728224,
+                    "speedup_vs_php": 36.71254355400697,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.008254999999999998,
+                        "p95": 0.047723
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 121138703.8158692,
+                    "speedup_vs_php": 5.105511811023623,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.021330000000000002,
+                        "p95": 0.021925
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0059565,
+                        "p95": 0.006289
+                    },
+                    "download": {
+                        "median": 0.0053820000000000005,
+                        "p95": 0.0056000000000000025
+                    },
+                    "resident": {
+                        "median": 0.009987,
+                        "p95": 0.010176
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0031999999191612005
+                    },
+                    "elements_per_second": 46882325.363338016,
+                    "speedup_vs_php": 1.9759024847632443,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.007206499999999999,
+                        "p95": 0.007527
+                    },
+                    "resident": {
+                        "median": 0.012809000000000001,
+                        "p95": 0.014871
+                    },
+                    "download": {
+                        "median": 0.00614,
+                        "p95": 0.00658
+                    },
+                    "total": {
+                        "median": 0.026206,
+                        "p95": 0.028615
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0031999999191612005
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 38159200.18316416,
+                    "speedup_vs_php": 1.608257650919637,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.006614999999999999,
+                        "p95": 0.007397
+                    },
+                    "resident": {
+                        "median": 0.012861000000000001,
+                        "p95": 0.013954
+                    },
+                    "download": {
+                        "median": 0.005541,
+                        "p95": 0.005813
+                    },
+                    "total": {
+                        "median": 0.0251225,
+                        "p95": 0.028448
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 39804955.71698677,
+                    "speedup_vs_php": 1.6776196636481244,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 0.413549,
+                        "p95": 0.435314
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 24180931.401115708,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.3172385,
+                        "p95": 0.361527
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 31522025.22707679,
+                    "speedup_vs_php": 1.303590201063238,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.0111355,
+                        "p95": 0.011173
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 898028826.7253379,
+                    "speedup_vs_php": 37.137892326343675,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.012772,
+                        "p95": 0.052079
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 782962730.9740056,
+                    "speedup_vs_php": 32.37934544315691,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 459366400,
+                        "p95": 459366400
+                    },
+                    "total": {
+                        "median": 0.043631500000000004,
+                        "p95": 0.045447
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.012025500000000001,
+                        "p95": 0.013305
+                    },
+                    "download": {
+                        "median": 0.012181500000000003,
+                        "p95": 0.013059000000000005
+                    },
+                    "resident": {
+                        "median": 0.019471000000000002,
+                        "p95": 0.02032
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0033919999841600657
+                    },
+                    "elements_per_second": 229192212.04863456,
+                    "speedup_vs_php": 9.478221010050078,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.013507,
+                        "p95": 0.015496
+                    },
+                    "resident": {
+                        "median": 0.014346500000000002,
+                        "p95": 0.014901
+                    },
+                    "download": {
+                        "median": 0.013864,
+                        "p95": 0.015097
+                    },
+                    "total": {
+                        "median": 0.041743,
+                        "p95": 0.047572
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.00342399999499321
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 239561124.02079388,
+                    "speedup_vs_php": 9.907026327767529,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.012746,
+                        "p95": 0.014092
+                    },
+                    "resident": {
+                        "median": 0.0125195,
+                        "p95": 0.013831
+                    },
+                    "download": {
+                        "median": 0.0094955,
+                        "p95": 0.011435
+                    },
+                    "total": {
+                        "median": 0.0350535,
+                        "p95": 0.039007
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0031679999083280563
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 285278217.5816965,
+                    "speedup_vs_php": 11.797652160269303,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 4.2412025,
+                        "p95": 4.410337
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 23578218.677368034,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 3.2641635,
+                        "p95": 3.428061
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 30635720.30016266,
+                    "speedup_vs_php": 1.2993229352635063,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 459460608,
+                        "p95": 459460608
+                    },
+                    "total": {
+                        "median": 0.09854399999999999,
+                        "p95": 0.100559
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 1014775125.8321157,
+                    "speedup_vs_php": 43.038668006169836,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 459460608,
+                        "p95": 459460608
+                    },
+                    "total": {
+                        "median": 0.0516335,
+                        "p95": 0.08956
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1936727124.8317468,
+                    "speedup_vs_php": 82.14051923654218,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 459460608,
+                        "p95": 459460608
+                    },
+                    "total": {
+                        "median": 0.21008549999999998,
+                        "p95": 0.218278
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0800135,
+                        "p95": 0.086937
+                    },
+                    "download": {
+                        "median": 0.080514,
+                        "p95": 0.08151
+                    },
+                    "resident": {
+                        "median": 0.0496115,
+                        "p95": 0.050779
+                    },
+                    "kernel": {
+                        "median": 0.005119999870657921,
+                        "p95": 0.006144000217318535
+                    },
+                    "elements_per_second": 475996677.5431908,
+                    "speedup_vs_php": 20.187982987878748,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.08041899999999999,
+                        "p95": 0.086953
+                    },
+                    "resident": {
+                        "median": 0.047639,
+                        "p95": 0.051942
+                    },
+                    "download": {
+                        "median": 0.10123399999999999,
+                        "p95": 0.235815
+                    },
+                    "total": {
+                        "median": 0.22945900000000002,
+                        "p95": 0.366807
+                    },
+                    "kernel": {
+                        "median": 0.005119999870657921,
+                        "p95": 0.008191999979317188
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 435807704.208595,
+                    "speedup_vs_php": 18.483487246087535,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0427185,
+                        "p95": 0.052597
+                    },
+                    "resident": {
+                        "median": 0.0343575,
+                        "p95": 0.03542
+                    },
+                    "download": {
+                        "median": 0.050539,
+                        "p95": 0.053194
+                    },
+                    "total": {
+                        "median": 0.1274065,
+                        "p95": 0.140016
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.004095999989658594
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 784889310.9849184,
+                    "speedup_vs_php": 33.28874507972513,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 45.05864,
+                        "p95": 45.490166
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 22193301.88394501,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 35.2165035,
+                        "p95": 36.023464
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 28395777.564913563,
+                    "speedup_vs_php": 1.2794751188175169,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 461807616,
+                        "p95": 461807616
+                    },
+                    "total": {
+                        "median": 1.0057355000000001,
+                        "p95": 1.041341
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 994297208.3614428,
+                    "speedup_vs_php": 44.80167996456324,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 461807616,
+                        "p95": 461807616
+                    },
+                    "total": {
+                        "median": 0.27058499999999996,
+                        "p95": 0.502799
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 3695696361.5869327,
+                    "speedup_vs_php": 166.5230519060554,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 461807616,
+                        "p95": 461807616
+                    },
+                    "total": {
+                        "median": 1.3814894999999998,
+                        "p95": 1.471487
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.70583,
+                        "p95": 0.742762
+                    },
+                    "download": {
+                        "median": 0.5400415,
+                        "p95": 0.5894290000000002
+                    },
+                    "resident": {
+                        "median": 0.1353735,
+                        "p95": 0.206949
+                    },
+                    "kernel": {
+                        "median": 0.07475200295448303,
+                        "p95": 0.07577600330114365
+                    },
+                    "elements_per_second": 723856388.3402661,
+                    "speedup_vs_php": 32.615984413924245,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.7903169999999999,
+                        "p95": 0.82638
+                    },
+                    "resident": {
+                        "median": 0.130901,
+                        "p95": 0.141243
+                    },
+                    "download": {
+                        "median": 2.1997479999999996,
+                        "p95": 2.261795
+                    },
+                    "total": {
+                        "median": 3.1243155,
+                        "p95": 3.260739
+                    },
+                    "kernel": {
+                        "median": 0.07577600330114365,
+                        "p95": 0.07680000364780426
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 320070108.1564906,
+                    "speedup_vs_php": 14.421923778184373,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.35262099999999996,
+                        "p95": 0.369314
+                    },
+                    "resident": {
+                        "median": 0.104631,
+                        "p95": 0.112811
+                    },
+                    "download": {
+                        "median": 1.0254615,
+                        "p95": 1.062672
+                    },
+                    "total": {
+                        "median": 1.4784540000000002,
+                        "p95": 1.528981
+                    },
+                    "kernel": {
+                        "median": 0.03891199827194214,
+                        "p95": 0.03993599861860275
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 676382220.8874946,
+                    "speedup_vs_php": 30.476862993370098,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 465.46707749999996,
+                        "p95": 475.386641
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 21483796.56346372,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 366.0182225,
+                        "p95": 368.736669
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 27321044.10457324,
+                    "speedup_vs_php": 1.2717046553604308,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 483708928,
+                        "p95": 483708928
+                    },
+                    "total": {
+                        "median": 10.876408,
+                        "p95": 11.015016
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 919421191.2609384,
+                    "speedup_vs_php": 42.79602948877975,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 483708928,
+                        "p95": 483708928
+                    },
+                    "total": {
+                        "median": 5.051007,
+                        "p95": 6.670292
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1979803235.2756588,
+                    "speedup_vs_php": 92.15332259488058,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 483708928,
+                        "p95": 483708928
+                    },
+                    "total": {
+                        "median": 15.6248125,
+                        "p95": 15.973309
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.664242999999999,
+                        "p95": 10.042296
+                    },
+                    "download": {
+                        "median": 5.026427000000001,
+                        "p95": 5.3234
+                    },
+                    "resident": {
+                        "median": 0.850672,
+                        "p95": 0.8712
+                    },
+                    "kernel": {
+                        "median": 0.7210080027580261,
+                        "p95": 0.7383040189743042
+                    },
+                    "elements_per_second": 640007680.092161,
+                    "speedup_vs_php": 29.790250443005313,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 10.004146500000001,
+                        "p95": 10.326675
+                    },
+                    "resident": {
+                        "median": 0.8470435000000001,
+                        "p95": 0.931346
+                    },
+                    "download": {
+                        "median": 25.063605,
+                        "p95": 25.841247
+                    },
+                    "total": {
+                        "median": 35.8983125,
+                        "p95": 37.299466
+                    },
+                    "kernel": {
+                        "median": 0.7256480157375336,
+                        "p95": 0.7396479845046997
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 278564626.122746,
+                    "speedup_vs_php": 12.966266241623472,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.8290375,
+                        "p95": 5.110602
+                    },
+                    "resident": {
+                        "median": 0.485974,
+                        "p95": 0.493206
+                    },
+                    "download": {
+                        "median": 13.0014065,
+                        "p95": 13.802221
+                    },
+                    "total": {
+                        "median": 18.3947625,
+                        "p95": 19.120947
+                    },
+                    "kernel": {
+                        "median": 0.3635199964046478,
+                        "p95": 0.3768320083618164
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 543633004.2315035,
+                    "speedup_vs_php": 25.3043265712183,
+                    "payload_bytes": 120000000
+                }
+            }
+        },
+        "multiply": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.046404,
+                        "p95": 0.050209
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 21549866.390828375,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.034764500000000004,
+                        "p95": 0.036436
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 28764975.765507914,
+                    "speedup_vs_php": 1.3348099354226293,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.001242,
+                        "p95": 0.001555
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 805152979.0660225,
+                    "speedup_vs_php": 37.36231884057971,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0088135,
+                        "p95": 0.01406
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 113462302.15011062,
+                    "speedup_vs_php": 5.265104668973733,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.02153,
+                        "p95": 0.022647
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0060184999999999995,
+                        "p95": 0.00651
+                    },
+                    "download": {
+                        "median": 0.0054659999999999995,
+                        "p95": 0.0060170000000000015
+                    },
+                    "resident": {
+                        "median": 0.0100275,
+                        "p95": 0.010318
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0031999999191612005
+                    },
+                    "elements_per_second": 46446818.39294008,
+                    "speedup_vs_php": 2.1553181607059915,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0073575,
+                        "p95": 0.007683
+                    },
+                    "resident": {
+                        "median": 0.0130675,
+                        "p95": 0.013945
+                    },
+                    "download": {
+                        "median": 0.0061685,
+                        "p95": 0.006611
+                    },
+                    "total": {
+                        "median": 0.026549,
+                        "p95": 0.027893
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 37666202.116840556,
+                    "speedup_vs_php": 1.7478624430298693,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.006599,
+                        "p95": 0.006758
+                    },
+                    "resident": {
+                        "median": 0.0127765,
+                        "p95": 0.014226
+                    },
+                    "download": {
+                        "median": 0.005522,
+                        "p95": 0.005721
+                    },
+                    "total": {
+                        "median": 0.0248885,
+                        "p95": 0.026215
+                    },
+                    "kernel": {
+                        "median": 0.002656000084243715,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 40179199.228559375,
+                    "speedup_vs_php": 1.8644755610020691,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 0.449073,
+                        "p95": 0.499266
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 22268094.496885806,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.34262400000000004,
+                        "p95": 0.414687
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 29186513.49584384,
+                    "speedup_vs_php": 1.310687517511908,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0098715,
+                        "p95": 0.012943
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 1013017271.9444866,
+                    "speedup_vs_php": 45.491870536392646,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.013192,
+                        "p95": 0.015865
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 758035172.8320193,
+                    "speedup_vs_php": 34.041312916919345,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0439135,
+                        "p95": 0.045672
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.012021500000000001,
+                        "p95": 0.0131
+                    },
+                    "download": {
+                        "median": 0.012358,
+                        "p95": 0.012979999999999998
+                    },
+                    "resident": {
+                        "median": 0.019581,
+                        "p95": 0.02078
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.004095999989658594
+                    },
+                    "elements_per_second": 227720404.8868799,
+                    "speedup_vs_php": 10.22630853837658,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.013897,
+                        "p95": 0.017138
+                    },
+                    "resident": {
+                        "median": 0.014748500000000001,
+                        "p95": 0.015871
+                    },
+                    "download": {
+                        "median": 0.014703999999999998,
+                        "p95": 0.016668
+                    },
+                    "total": {
+                        "median": 0.043062,
+                        "p95": 0.050829
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0031679999083280563
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 232223305.93098322,
+                    "speedup_vs_php": 10.428521666434442,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0140785,
+                        "p95": 0.014489
+                    },
+                    "resident": {
+                        "median": 0.014603999999999999,
+                        "p95": 0.015426
+                    },
+                    "download": {
+                        "median": 0.010898000000000001,
+                        "p95": 0.013312
+                    },
+                    "total": {
+                        "median": 0.0398515,
+                        "p95": 0.041746
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.004095999989658594
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 250931583.50375772,
+                    "speedup_vs_php": 11.2686598998783,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 4.598794,
+                        "p95": 7.349356
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 21744831.362309337,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 3.477516,
+                        "p95": 3.676856
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 28756158.13126381,
+                    "speedup_vs_php": 1.3224364747710722,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0985535,
+                        "p95": 0.101131
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 1014677307.249362,
+                    "speedup_vs_php": 46.66291912514522,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0506405,
+                        "p95": 0.09692
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1974704041.2318203,
+                    "speedup_vs_php": 90.81257096592648,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.205574,
+                        "p95": 0.207447
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.074966,
+                        "p95": 0.077043
+                    },
+                    "download": {
+                        "median": 0.0809975,
+                        "p95": 0.08198299999999997
+                    },
+                    "resident": {
+                        "median": 0.049534,
+                        "p95": 0.050375
+                    },
+                    "kernel": {
+                        "median": 0.005119999870657921,
+                        "p95": 0.005119999870657921
+                    },
+                    "elements_per_second": 486442838.1020946,
+                    "speedup_vs_php": 22.37050405206884,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.08110200000000001,
+                        "p95": 0.103724
+                    },
+                    "resident": {
+                        "median": 0.0477415,
+                        "p95": 0.052974
+                    },
+                    "download": {
+                        "median": 0.1002865,
+                        "p95": 0.252981
+                    },
+                    "total": {
+                        "median": 0.2297365,
+                        "p95": 0.399485
+                    },
+                    "kernel": {
+                        "median": 0.005119999870657921,
+                        "p95": 0.009216000325977802
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 435281289.651405,
+                    "speedup_vs_php": 20.01768983161143,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.042508000000000004,
+                        "p95": 0.051467
+                    },
+                    "resident": {
+                        "median": 0.034325,
+                        "p95": 0.158275
+                    },
+                    "download": {
+                        "median": 0.050646,
+                        "p95": 0.05281
+                    },
+                    "total": {
+                        "median": 0.1272965,
+                        "p95": 0.255203
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.006144000217318535
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 785567552.9177942,
+                    "speedup_vs_php": 36.12663348953034,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 47.0329005,
+                        "p95": 47.324398
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 21261712.319868516,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 37.3109005,
+                        "p95": 37.963199
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 26801818.948325835,
+                    "speedup_vs_php": 1.2605672838156237,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 1.00628,
+                        "p95": 1.024958
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 993759192.2725284,
+                    "speedup_vs_php": 46.739377211114196,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.325854,
+                        "p95": 0.445656
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 3068859059.57883,
+                    "speedup_vs_php": 144.33734279769467,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 1.46881,
+                        "p95": 1.607622
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.735295,
+                        "p95": 0.824385
+                    },
+                    "download": {
+                        "median": 0.5097514999999999,
+                        "p95": 0.562587
+                    },
+                    "resident": {
+                        "median": 0.2095545,
+                        "p95": 0.301006
+                    },
+                    "kernel": {
+                        "median": 0.07577600330114365,
+                        "p95": 0.07686399668455124
+                    },
+                    "elements_per_second": 680823251.4756844,
+                    "speedup_vs_php": 32.02109224474234,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.7630859999999999,
+                        "p95": 0.886689
+                    },
+                    "resident": {
+                        "median": 0.13055899999999998,
+                        "p95": 0.135897
+                    },
+                    "download": {
+                        "median": 2.159027,
+                        "p95": 2.277913
+                    },
+                    "total": {
+                        "median": 3.0787899999999997,
+                        "p95": 3.273068
+                    },
+                    "kernel": {
+                        "median": 0.07584000006318092,
+                        "p95": 0.07680000364780426
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 324802925.82475585,
+                    "speedup_vs_php": 15.276423692424622,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.35704349999999996,
+                        "p95": 0.392307
+                    },
+                    "resident": {
+                        "median": 0.1040745,
+                        "p95": 0.170532
+                    },
+                    "download": {
+                        "median": 1.039759,
+                        "p95": 1.112171
+                    },
+                    "total": {
+                        "median": 1.4990375,
+                        "p95": 1.655215
+                    },
+                    "kernel": {
+                        "median": 0.03993599861860275,
+                        "p95": 0.04403200000524521
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 667094719.1114298,
+                    "speedup_vs_php": 31.375399548043326,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 490.126438,
+                        "p95": 494.209171
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 20402898.56798135,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 391.3370265,
+                        "p95": 393.563894
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 25553421.53395751,
+                    "speedup_vs_php": 1.2524407475151091,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 10.69525,
+                        "p95": 10.76972
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 934994506.907272,
+                    "speedup_vs_php": 45.82655272200276,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 4.8889195,
+                        "p95": 5.130404
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 2045441738.2000256,
+                    "speedup_vs_php": 100.25250732805071,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 14.6467425,
+                        "p95": 14.883462
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.0724685,
+                        "p95": 9.29506
+                    },
+                    "download": {
+                        "median": 4.6787494999999995,
+                        "p95": 4.7636970000000005
+                    },
+                    "resident": {
+                        "median": 0.85103,
+                        "p95": 0.883455
+                    },
+                    "kernel": {
+                        "median": 0.7225919961929321,
+                        "p95": 0.7423999905586243
+                    },
+                    "elements_per_second": 682745668.533464,
+                    "speedup_vs_php": 33.46317025782354,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 9.253335499999999,
+                        "p95": 9.498019
+                    },
+                    "resident": {
+                        "median": 0.8379405,
+                        "p95": 0.860304
+                    },
+                    "download": {
+                        "median": 26.719655500000002,
+                        "p95": 27.571155
+                    },
+                    "total": {
+                        "median": 36.823184,
+                        "p95": 40.033465
+                    },
+                    "kernel": {
+                        "median": 0.7203840017318726,
+                        "p95": 0.7342079877853394
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 271568042.5679648,
+                    "speedup_vs_php": 13.310267737846896,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.614907499999999,
+                        "p95": 4.729965
+                    },
+                    "resident": {
+                        "median": 0.41647049999999997,
+                        "p95": 0.503473
+                    },
+                    "download": {
+                        "median": 12.6872925,
+                        "p95": 12.834301
+                    },
+                    "total": {
+                        "median": 17.7201195,
+                        "p95": 17.99236
+                    },
+                    "kernel": {
+                        "median": 0.3635679930448532,
+                        "p95": 0.3686720132827759
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 564330280.0525696,
+                    "speedup_vs_php": 27.659319001770843,
+                    "payload_bytes": 120000000
+                }
+            }
+        },
+        "norm": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.0497785,
+                        "p95": 0.052006
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 20088994.244503148,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.035462,
+                        "p95": 0.040553
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 28199199.142744347,
+                    "speedup_vs_php": 1.4037138345270994,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0011935000000000001,
+                        "p95": 0.001216
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 837871805.613741,
+                    "speedup_vs_php": 41.70800167574361,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.0085445,
+                        "p95": 0.15479
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 117034349.5816022,
+                    "speedup_vs_php": 5.8257943706477855,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.022183,
+                        "p95": 0.023006
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.005972,
+                        "p95": 0.00628
+                    },
+                    "download": {
+                        "median": 0.005428999999999998,
+                        "p95": 0.005581000000000001
+                    },
+                    "resident": {
+                        "median": 0.010705,
+                        "p95": 0.011003
+                    },
+                    "kernel": {
+                        "median": 0.003247999935410917,
+                        "p95": 0.004095999989658594
+                    },
+                    "elements_per_second": 45079565.432989225,
+                    "speedup_vs_php": 2.243993147906054,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0073545,
+                        "p95": 0.008085
+                    },
+                    "resident": {
+                        "median": 0.01387,
+                        "p95": 0.014604
+                    },
+                    "download": {
+                        "median": 0.006064999999999999,
+                        "p95": 0.006445
+                    },
+                    "total": {
+                        "median": 0.027279,
+                        "p95": 0.028638
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.004095999989658594
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 36658235.27255398,
+                    "speedup_vs_php": 1.8247919645148283,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0065825,
+                        "p95": 0.006896
+                    },
+                    "resident": {
+                        "median": 0.012836,
+                        "p95": 0.014017
+                    },
+                    "download": {
+                        "median": 0.005584,
+                        "p95": 0.005767
+                    },
+                    "total": {
+                        "median": 0.0249155,
+                        "p95": 0.026421
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 40135658.52581726,
+                    "speedup_vs_php": 1.9978928779273948,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 0.4930175,
+                        "p95": 0.520581
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 20283255.665366847,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.371306,
+                        "p95": 0.415549
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 26931964.47135247,
+                    "speedup_vs_php": 1.3277929793755014,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.011821,
+                        "p95": 0.014724
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 845952119.1100584,
+                    "speedup_vs_php": 41.70691988833432,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.064704,
+                        "p95": 0.154989
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 154549950.54401582,
+                    "speedup_vs_php": 7.619583024233433,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.045568,
+                        "p95": 0.338412
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.012185,
+                        "p95": 0.013587
+                    },
+                    "download": {
+                        "median": 0.012454,
+                        "p95": 0.013694000000000001
+                    },
+                    "resident": {
+                        "median": 0.0212755,
+                        "p95": 0.314657
+                    },
+                    "kernel": {
+                        "median": 0.004528000019490719,
+                        "p95": 0.005119999870657921
+                    },
+                    "elements_per_second": 219452247.19101125,
+                    "speedup_vs_php": 10.819379827949438,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0134445,
+                        "p95": 0.016138
+                    },
+                    "resident": {
+                        "median": 0.015704,
+                        "p95": 0.017652
+                    },
+                    "download": {
+                        "median": 0.013774,
+                        "p95": 0.016693
+                    },
+                    "total": {
+                        "median": 0.042924500000000004,
+                        "p95": 0.051213
+                    },
+                    "kernel": {
+                        "median": 0.004367999965324998,
+                        "p95": 0.005119999870657921
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 232967186.57177135,
+                    "speedup_vs_php": 11.485689990564827,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0128445,
+                        "p95": 0.01313
+                    },
+                    "resident": {
+                        "median": 0.0125665,
+                        "p95": 0.015023
+                    },
+                    "download": {
+                        "median": 0.009602,
+                        "p95": 0.011613
+                    },
+                    "total": {
+                        "median": 0.03553,
+                        "p95": 0.038993
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 281452293.83619475,
+                    "speedup_vs_php": 13.876090627638616,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 5.221893,
+                        "p95": 5.687223
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 19150143.444149468,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 4.6094124999999995,
+                        "p95": 4.819528
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 21694738.754667763,
+                    "speedup_vs_php": 1.1328760443982828,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.119392,
+                        "p95": 0.122368
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 837577057.0892522,
+                    "speedup_vs_php": 43.737377713749666,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.093882,
+                        "p95": 0.187075
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1065166911.6550565,
+                    "speedup_vs_php": 55.621876398031574,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.2178545,
+                        "p95": 0.229905
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.079292,
+                        "p95": 0.087536
+                    },
+                    "download": {
+                        "median": 0.08078849999999999,
+                        "p95": 0.085277
+                    },
+                    "resident": {
+                        "median": 0.057887,
+                        "p95": 0.058281
+                    },
+                    "kernel": {
+                        "median": 0.015359999611973763,
+                        "p95": 0.015359999611973763
+                    },
+                    "elements_per_second": 459021961.9057674,
+                    "speedup_vs_php": 23.969635697219932,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.07931450000000001,
+                        "p95": 0.084861
+                    },
+                    "resident": {
+                        "median": 0.0568585,
+                        "p95": 0.058736
+                    },
+                    "download": {
+                        "median": 0.097234,
+                        "p95": 0.232178
+                    },
+                    "total": {
+                        "median": 0.23393799999999998,
+                        "p95": 0.375775
+                    },
+                    "kernel": {
+                        "median": 0.015359999611973763,
+                        "p95": 0.01568000018596649
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 427463686.9597928,
+                    "speedup_vs_php": 22.321696346895333,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.042492,
+                        "p95": 0.052131
+                    },
+                    "resident": {
+                        "median": 0.0341285,
+                        "p95": 0.035576
+                    },
+                    "download": {
+                        "median": 0.050612500000000005,
+                        "p95": 0.054352
+                    },
+                    "total": {
+                        "median": 0.128172,
+                        "p95": 0.141245
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.005119999870657921
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 780201604.0944979,
+                    "speedup_vs_php": 40.7412929500983,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 52.5519095,
+                        "p95": 52.871818
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 19028804.27208834,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 38.41265,
+                        "p95": 38.701081
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 26033090.661539882,
+                    "speedup_vs_php": 1.368088624450539,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 1.196183,
+                        "p95": 1.206292
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 835992486.099535,
+                    "speedup_vs_php": 43.93300147218277,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 0.7898430000000001,
+                        "p95": 0.795193
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1266074397.0637202,
+                    "speedup_vs_php": 66.53462713475969,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 1.5245975,
+                        "p95": 1.611604
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.7198325,
+                        "p95": 0.760271
+                    },
+                    "download": {
+                        "median": 0.5211465,
+                        "p95": 0.543463
+                    },
+                    "resident": {
+                        "median": 0.26860700000000004,
+                        "p95": 0.363465
+                    },
+                    "kernel": {
+                        "median": 0.130048006772995,
+                        "p95": 0.13312000036239624
+                    },
+                    "elements_per_second": 655910822.3645912,
+                    "speedup_vs_php": 34.469366176974575,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.8047375,
+                        "p95": 0.855502
+                    },
+                    "resident": {
+                        "median": 0.1862405,
+                        "p95": 0.327593
+                    },
+                    "download": {
+                        "median": 2.2069365000000003,
+                        "p95": 2.285422
+                    },
+                    "total": {
+                        "median": 3.2209895,
+                        "p95": 3.370733
+                    },
+                    "kernel": {
+                        "median": 0.12902399897575378,
+                        "p95": 0.131071999669075
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 310463601.3249966,
+                    "speedup_vs_php": 16.3154550798753,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.3546315,
+                        "p95": 0.388102
+                    },
+                    "resident": {
+                        "median": 0.1044885,
+                        "p95": 0.165453
+                    },
+                    "download": {
+                        "median": 1.036483,
+                        "p95": 1.128946
+                    },
+                    "total": {
+                        "median": 1.497206,
+                        "p95": 1.677762
+                    },
+                    "kernel": {
+                        "median": 0.03891199827194214,
+                        "p95": 0.043007999658584595
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 667910761.7789402,
+                    "speedup_vs_php": 35.099985907082925,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 539.5921095,
+                        "p95": 564.807635
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 18532517.10679435,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 410.99379550000003,
+                        "p95": 453.038673
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 24331267.550728753,
+                    "speedup_vs_php": 1.3128959984506625,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 12.771399500000001,
+                        "p95": 13.869824
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 782999545.1947141,
+                    "speedup_vs_php": 42.250037632915635,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 4.8974925,
+                        "p95": 5.104962
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 2041861217.7558208,
+                    "speedup_vs_php": 110.17722017951021,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699621376,
+                        "p95": 699621376
+                    },
+                    "total": {
+                        "median": 15.0824315,
+                        "p95": 15.677113
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.058863500000001,
+                        "p95": 9.611001
+                    },
+                    "download": {
+                        "median": 4.666494500000001,
+                        "p95": 4.77835
+                    },
+                    "resident": {
+                        "median": 1.3059675,
+                        "p95": 1.386471
+                    },
+                    "kernel": {
+                        "median": 1.1796480417251587,
+                        "p95": 1.2573120594024658
+                    },
+                    "elements_per_second": 663023067.6002076,
+                    "speedup_vs_php": 35.776201569355706,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 9.203358999999999,
+                        "p95": 9.526814
+                    },
+                    "resident": {
+                        "median": 1.299176,
+                        "p95": 1.304103
+                    },
+                    "download": {
+                        "median": 25.731993000000003,
+                        "p95": 26.053325
+                    },
+                    "total": {
+                        "median": 36.182860500000004,
+                        "p95": 36.866095
+                    },
+                    "kernel": {
+                        "median": 1.178272008895874,
+                        "p95": 1.1799039840698242
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 276373947.8253799,
+                    "speedup_vs_php": 14.912920151793967,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.687567,
+                        "p95": 4.831419
+                    },
+                    "resident": {
+                        "median": 0.48478750000000004,
+                        "p95": 0.498514
+                    },
+                    "download": {
+                        "median": 12.859857,
+                        "p95": 13.363531
+                    },
+                    "total": {
+                        "median": 17.981810000000003,
+                        "p95": 18.507504
+                    },
+                    "kernel": {
+                        "median": 0.3614720106124878,
+                        "p95": 0.3686400055885315
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 556117543.2284068,
+                    "speedup_vs_php": 30.00766382805735,
+                    "payload_bytes": 120000000
+                }
+            }
+        },
+        "polynomial": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.0501075,
+                        "p95": 0.058752
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 19957092.251658935,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.035272,
+                        "p95": 0.040136
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 28351100.022680882,
+                    "speedup_vs_php": 1.4206027443864822,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.001376,
+                        "p95": 0.001385
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 726744186.0465117,
+                    "speedup_vs_php": 36.41533430232558,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0096125,
+                        "p95": 0.012318
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 104031209.36280885,
+                    "speedup_vs_php": 5.212743823146944,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0217385,
+                        "p95": 0.024531
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0059310000000000005,
+                        "p95": 0.006198
+                    },
+                    "download": {
+                        "median": 0.0054825,
+                        "p95": 0.005725000000000001
+                    },
+                    "resident": {
+                        "median": 0.0103125,
+                        "p95": 0.010508
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0033279999624937773
+                    },
+                    "elements_per_second": 46001334.03868712,
+                    "speedup_vs_php": 2.3050118453435147,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0073275,
+                        "p95": 0.007699
+                    },
+                    "resident": {
+                        "median": 0.013211500000000001,
+                        "p95": 0.014019
+                    },
+                    "download": {
+                        "median": 0.006118,
+                        "p95": 0.006387
+                    },
+                    "total": {
+                        "median": 0.0265395,
+                        "p95": 0.027753
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0033919999841600657
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 37679684.997833416,
+                    "speedup_vs_php": 1.888034816028938,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0065645,
+                        "p95": 0.007575
+                    },
+                    "resident": {
+                        "median": 0.0128755,
+                        "p95": 0.014057
+                    },
+                    "download": {
+                        "median": 0.005476,
+                        "p95": 0.005689
+                    },
+                    "total": {
+                        "median": 0.024862000000000002,
+                        "p95": 0.028391
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0030720001086592674
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 40222025.58120827,
+                    "speedup_vs_php": 2.015425146810393,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 0.488862,
+                        "p95": 0.513178
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 20455670.51642386,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.3499365,
+                        "p95": 0.394377
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 28576613.185535092,
+                    "speedup_vs_php": 1.3970020275107056,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.011832,
+                        "p95": 0.014965
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 845165652.4678837,
+                    "speedup_vs_php": 41.31693711967546,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0135395,
+                        "p95": 0.015858
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 738579711.215333,
+                    "speedup_vs_php": 36.10635547841501,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0443495,
+                        "p95": 0.045126
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.011894499999999999,
+                        "p95": 0.012644
+                    },
+                    "download": {
+                        "median": 0.011973500000000002,
+                        "p95": 0.012853000000000003
+                    },
+                    "resident": {
+                        "median": 0.0203485,
+                        "p95": 0.021008
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.004095999989658594
+                    },
+                    "elements_per_second": 225481685.25011557,
+                    "speedup_vs_php": 11.0229427614742,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0133995,
+                        "p95": 0.016041
+                    },
+                    "resident": {
+                        "median": 0.015087,
+                        "p95": 0.016056
+                    },
+                    "download": {
+                        "median": 0.0138135,
+                        "p95": 0.015103
+                    },
+                    "total": {
+                        "median": 0.0423585,
+                        "p95": 0.047324
+                    },
+                    "kernel": {
+                        "median": 0.003615999943576753,
+                        "p95": 0.004095999989658594
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 236080125.5946268,
+                    "speedup_vs_php": 11.541060235844046,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.012781,
+                        "p95": 0.013147
+                    },
+                    "resident": {
+                        "median": 0.01254,
+                        "p95": 0.015299
+                    },
+                    "download": {
+                        "median": 0.009771,
+                        "p95": 0.011232
+                    },
+                    "total": {
+                        "median": 0.036148,
+                        "p95": 0.038856
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.003135999897494912
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 276640478.03474605,
+                    "speedup_vs_php": 13.523901737302202,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 4.950156,
+                        "p95": 5.331758
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 20201383.552356735,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 3.5999470000000002,
+                        "p95": 3.811036
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 27778186.73441581,
+                    "speedup_vs_php": 1.3750635773248883,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.118295,
+                        "p95": 0.12061
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 845344266.4525129,
+                    "speedup_vs_php": 41.84585992645505,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0581085,
+                        "p95": 0.061004
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 1720918626.3627524,
+                    "speedup_vs_php": 85.18815663801337,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.2173635,
+                        "p95": 0.298167
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0799885,
+                        "p95": 0.087483
+                    },
+                    "download": {
+                        "median": 0.082107,
+                        "p95": 0.08736399999999998
+                    },
+                    "resident": {
+                        "median": 0.053541,
+                        "p95": 0.129574
+                    },
+                    "kernel": {
+                        "median": 0.009216000325977802,
+                        "p95": 0.010239999741315842
+                    },
+                    "elements_per_second": 460058841.52583116,
+                    "speedup_vs_php": 22.773630347321422,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.086425,
+                        "p95": 0.107004
+                    },
+                    "resident": {
+                        "median": 0.051501000000000005,
+                        "p95": 0.055385
+                    },
+                    "download": {
+                        "median": 0.10249,
+                        "p95": 0.247243
+                    },
+                    "total": {
+                        "median": 0.23963600000000002,
+                        "p95": 0.406191
+                    },
+                    "kernel": {
+                        "median": 0.009216000325977802,
+                        "p95": 0.011264000087976456
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 417299571.016041,
+                    "speedup_vs_php": 20.656979752624814,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0462515,
+                        "p95": 0.052438
+                    },
+                    "resident": {
+                        "median": 0.0342975,
+                        "p95": 0.035001
+                    },
+                    "download": {
+                        "median": 0.051859,
+                        "p95": 0.055255
+                    },
+                    "total": {
+                        "median": 0.132554,
+                        "p95": 0.140904
+                    },
+                    "kernel": {
+                        "median": 0.00342399999499321,
+                        "p95": 0.0046720001846551895
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 754409523.6658267,
+                    "speedup_vs_php": 37.34444830031534,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 52.963971,
+                        "p95": 54.479579
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 18880759.52613145,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 38.1992585,
+                        "p95": 39.080341
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 26178518.622292105,
+                    "speedup_vs_php": 1.3865183011340392,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 1.1974814999999999,
+                        "p95": 1.21713
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 835085970.012898,
+                    "speedup_vs_php": 44.22946909827,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.4619665,
+                        "p95": 0.491696
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 2164659125.7158256,
+                    "speedup_vs_php": 114.64894315929835,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 1.39034,
+                        "p95": 1.498694
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.7150179999999999,
+                        "p95": 0.810227
+                    },
+                    "download": {
+                        "median": 0.5313305,
+                        "p95": 0.562535
+                    },
+                    "resident": {
+                        "median": 0.135061,
+                        "p95": 0.213083
+                    },
+                    "kernel": {
+                        "median": 0.07491200044751167,
+                        "p95": 0.07680000364780426
+                    },
+                    "elements_per_second": 719248529.136758,
+                    "speedup_vs_php": 38.094258238991905,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.7810280000000001,
+                        "p95": 0.884437
+                    },
+                    "resident": {
+                        "median": 0.13137100000000002,
+                        "p95": 0.134048
+                    },
+                    "download": {
+                        "median": 2.1710025,
+                        "p95": 2.352044
+                    },
+                    "total": {
+                        "median": 3.0715145,
+                        "p95": 3.296429
+                    },
+                    "kernel": {
+                        "median": 0.07577600330114365,
+                        "p95": 0.077504001557827
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 325572286.89625263,
+                    "speedup_vs_php": 17.243601161576805,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.3716925,
+                        "p95": 0.507753
+                    },
+                    "resident": {
+                        "median": 0.104206,
+                        "p95": 0.179616
+                    },
+                    "download": {
+                        "median": 1.0788665,
+                        "p95": 1.921975
+                    },
+                    "total": {
+                        "median": 1.613669,
+                        "p95": 2.442973
+                    },
+                    "kernel": {
+                        "median": 0.039904000237584114,
+                        "p95": 0.04185599833726883
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 619705776.0916272,
+                    "speedup_vs_php": 32.82207875344944,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 536.246174,
+                        "p95": 554.45277
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 18648151.69758209,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 400.748278,
+                        "p95": 420.745697
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 24953319.949137747,
+                    "speedup_vs_php": 1.3381122351322992,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 12.565753,
+                        "p95": 14.21011
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 795813828.2679915,
+                    "speedup_vs_php": 42.67521206250035,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 4.8455034999999995,
+                        "p95": 7.4204
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 2063769018.018458,
+                    "speedup_vs_php": 110.66882399321351,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 14.609168,
+                        "p95": 14.79209
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.0763925,
+                        "p95": 9.237501
+                    },
+                    "download": {
+                        "median": 4.6637580000000005,
+                        "p95": 4.831167999999999
+                    },
+                    "resident": {
+                        "median": 0.8523345,
+                        "p95": 0.866909
+                    },
+                    "kernel": {
+                        "median": 0.7208960056304932,
+                        "p95": 0.7270399928092957
+                    },
+                    "elements_per_second": 684501677.3029101,
+                    "speedup_vs_php": 36.70614055502681,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 9.230233,
+                        "p95": 9.48778
+                    },
+                    "resident": {
+                        "median": 0.8399395000000001,
+                        "p95": 0.866349
+                    },
+                    "download": {
+                        "median": 25.515385,
+                        "p95": 26.78706
+                    },
+                    "total": {
+                        "median": 35.627342999999996,
+                        "p95": 37.072059
+                    },
+                    "kernel": {
+                        "median": 0.7229440212249756,
+                        "p95": 0.738431990146637
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 280683294.2888837,
+                    "speedup_vs_php": 15.051534266812993,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.6152715,
+                        "p95": 4.946722
+                    },
+                    "resident": {
+                        "median": 0.41697850000000003,
+                        "p95": 0.490379
+                    },
+                    "download": {
+                        "median": 12.7865635,
+                        "p95": 13.146056
+                    },
+                    "total": {
+                        "median": 17.841034,
+                        "p95": 18.468023
+                    },
+                    "kernel": {
+                        "median": 0.3625759929418564,
+                        "p95": 0.3665919899940491
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 560505629.8866982,
+                    "speedup_vs_php": 30.0568999532202,
+                    "payload_bytes": 120000000
+                }
+            }
+        },
+        "trig": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.120446,
+                        "p95": 0.121019
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 8302475.798283048,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.045435500000000004,
+                        "p95": 0.049306
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 22009221.863960996,
+                    "speedup_vs_php": 2.6509227366266463,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.014149,
+                        "p95": 0.014237
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 70676372.88854335,
+                    "speedup_vs_php": 8.512686408933494,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.012671499999999999,
+                        "p95": 0.014152
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 78917255.25786214,
+                    "speedup_vs_php": 9.505267726788462,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0242315,
+                        "p95": 0.025209
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.0060975000000000005,
+                        "p95": 0.006575
+                    },
+                    "download": {
+                        "median": 0.005465999999999998,
+                        "p95": 0.005698
+                    },
+                    "resident": {
+                        "median": 0.012633,
+                        "p95": 0.012965
+                    },
+                    "kernel": {
+                        "median": 0.005119999870657921,
+                        "p95": 0.006144000217318535
+                    },
+                    "elements_per_second": 41268596.66137053,
+                    "speedup_vs_php": 4.970637393475434,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.007367500000000001,
+                        "p95": 0.007922
+                    },
+                    "resident": {
+                        "median": 0.015656,
+                        "p95": 0.017559
+                    },
+                    "download": {
+                        "median": 0.006062,
+                        "p95": 0.006596
+                    },
+                    "total": {
+                        "median": 0.029073,
+                        "p95": 0.032539
+                    },
+                    "kernel": {
+                        "median": 0.005135999992489815,
+                        "p95": 0.006144000217318535
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 34396175.145323835,
+                    "speedup_vs_php": 4.142881711553675,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.006771,
+                        "p95": 0.010352
+                    },
+                    "resident": {
+                        "median": 0.013119,
+                        "p95": 0.015468
+                    },
+                    "download": {
+                        "median": 0.005556,
+                        "p95": 0.00664
+                    },
+                    "total": {
+                        "median": 0.025465,
+                        "p95": 0.029688
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.0032319999299943447
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 39269585.7058708,
+                    "speedup_vs_php": 4.729864519929315,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 0.57622,
+                        "p95": 0.590915
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 17354482.662871823,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.44444,
+                        "p95": 0.492809
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 22500225.002250023,
+                    "speedup_vs_php": 1.2965079650796507,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.066706,
+                        "p95": 0.071039
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 149911552.1842113,
+                    "speedup_vs_php": 8.638203459958623,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.048145499999999994,
+                        "p95": 0.091133
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 207703731.39753458,
+                    "speedup_vs_php": 11.968304410588736,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.049288,
+                        "p95": 0.12439
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.012102,
+                        "p95": 0.012904
+                    },
+                    "download": {
+                        "median": 0.0120785,
+                        "p95": 0.013063999999999992
+                    },
+                    "resident": {
+                        "median": 0.025467,
+                        "p95": 0.099201
+                    },
+                    "kernel": {
+                        "median": 0.008191999979317188,
+                        "p95": 0.009216000325977802
+                    },
+                    "elements_per_second": 202889141.37315372,
+                    "speedup_vs_php": 11.690878104203863,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.013418,
+                        "p95": 0.013919
+                    },
+                    "resident": {
+                        "median": 0.019843,
+                        "p95": 0.021183
+                    },
+                    "download": {
+                        "median": 0.0139265,
+                        "p95": 0.014708
+                    },
+                    "total": {
+                        "median": 0.047228000000000006,
+                        "p95": 0.04931
+                    },
+                    "kernel": {
+                        "median": 0.008191999979317188,
+                        "p95": 0.009216000325977802
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 211738799.01753193,
+                    "speedup_vs_php": 12.200813076988224,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0129005,
+                        "p95": 0.014278
+                    },
+                    "resident": {
+                        "median": 0.0125475,
+                        "p95": 0.01352
+                    },
+                    "download": {
+                        "median": 0.0094085,
+                        "p95": 0.011499
+                    },
+                    "total": {
+                        "median": 0.0353635,
+                        "p95": 0.037932
+                    },
+                    "kernel": {
+                        "median": 0.0030720001086592674,
+                        "p95": 0.003103999886661768
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 282777440.0158355,
+                    "speedup_vs_php": 16.294201648592473,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 5.779414,
+                        "p95": 6.014131
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 17302792.290014178,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 4.550758500000001,
+                        "p95": 4.741232
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 21974358.77997041,
+                    "speedup_vs_php": 1.2699891677398392,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.6718095,
+                        "p95": 0.715259
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 148851720.61425152,
+                    "speedup_vs_php": 8.602757180420939,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.244191,
+                        "p95": 0.395044
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 409515502.20933616,
+                    "speedup_vs_php": 23.667596266856684,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.250491,
+                        "p95": 0.259594
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.079502,
+                        "p95": 0.084973
+                    },
+                    "download": {
+                        "median": 0.08122700000000002,
+                        "p95": 0.08558799999999997
+                    },
+                    "resident": {
+                        "median": 0.08763599999999999,
+                        "p95": 0.101631
+                    },
+                    "kernel": {
+                        "median": 0.043007999658584595,
+                        "p95": 0.04403200000524521
+                    },
+                    "elements_per_second": 399215939.89404804,
+                    "speedup_vs_php": 23.072341920468197,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.08039199999999999,
+                        "p95": 0.105209
+                    },
+                    "resident": {
+                        "median": 0.0852615,
+                        "p95": 0.156664
+                    },
+                    "download": {
+                        "median": 0.1016825,
+                        "p95": 0.243472
+                    },
+                    "total": {
+                        "median": 0.26671449999999997,
+                        "p95": 0.436145
+                    },
+                    "kernel": {
+                        "median": 0.043007999658584595,
+                        "p95": 0.04505600035190582
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 374932746.43860763,
+                    "speedup_vs_php": 21.668915638257392,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.043595999999999996,
+                        "p95": 0.052538
+                    },
+                    "resident": {
+                        "median": 0.034548499999999996,
+                        "p95": 0.127387
+                    },
+                    "download": {
+                        "median": 0.051269999999999996,
+                        "p95": 0.05512
+                    },
+                    "total": {
+                        "median": 0.1292695,
+                        "p95": 0.233766
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.006144000217318535
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 773577680.7367554,
+                    "speedup_vs_php": 44.70825678137534,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 60.879411,
+                        "p95": 61.052923
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 16425914.50170239,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 47.787544,
+                        "p95": 48.401416
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 20925955.098257404,
+                    "speedup_vs_php": 1.273959820994358,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 6.681813,
+                        "p95": 6.704859
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 149659980.00841987,
+                    "speedup_vs_php": 9.111211433184376,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 3.350867,
+                        "p95": 3.618316
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 298430227.1621046,
+                    "speedup_vs_php": 18.16825645422513,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 1.867955,
+                        "p95": 1.97424
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.7877965,
+                        "p95": 0.867123
+                    },
+                    "download": {
+                        "median": 0.5180490000000002,
+                        "p95": 0.5690790000000001
+                    },
+                    "resident": {
+                        "median": 0.556474,
+                        "p95": 0.565389
+                    },
+                    "kernel": {
+                        "median": 0.42479999363422394,
+                        "p95": 0.4277440011501312
+                    },
+                    "elements_per_second": 535344802.2034792,
+                    "speedup_vs_php": 32.591476240059315,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.7905605,
+                        "p95": 0.856616
+                    },
+                    "resident": {
+                        "median": 0.4799065,
+                        "p95": 0.481772
+                    },
+                    "download": {
+                        "median": 2.1977155,
+                        "p95": 2.311591
+                    },
+                    "total": {
+                        "median": 3.482148,
+                        "p95": 3.644773
+                    },
+                    "kernel": {
+                        "median": 0.4249599874019623,
+                        "p95": 0.4259839951992035
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 287179063.0381018,
+                    "speedup_vs_php": 17.483292209291506,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.36110949999999997,
+                        "p95": 0.393033
+                    },
+                    "resident": {
+                        "median": 0.1035975,
+                        "p95": 0.226845
+                    },
+                    "download": {
+                        "median": 1.0500125,
+                        "p95": 1.089483
+                    },
+                    "total": {
+                        "median": 1.5129955,
+                        "p95": 1.694292
+                    },
+                    "kernel": {
+                        "median": 0.03983999975025654,
+                        "p95": 0.04198399931192398
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 660940498.5011522,
+                    "speedup_vs_php": 40.237668254796525,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 629.6133705,
+                        "p95": 672.488061
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 15882763.086906206,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 499.195436,
+                        "p95": 524.703283
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 20032234.429322787,
+                    "speedup_vs_php": 1.2612562637692064,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 69.389456,
+                        "p95": 73.900306
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 144114114.3980146,
+                    "speedup_vs_php": 9.073617330275654,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 18.9982295,
+                        "p95": 25.104535
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 526364838.3655961,
+                    "speedup_vs_php": 33.140633999605065,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 18.580919,
+                        "p95": 19.181155
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.148753,
+                        "p95": 9.363351
+                    },
+                    "download": {
+                        "median": 4.690768500000001,
+                        "p95": 5.069379999999999
+                    },
+                    "resident": {
+                        "median": 4.510782000000001,
+                        "p95": 5.216707
+                    },
+                    "kernel": {
+                        "median": 4.435455799102783,
+                        "p95": 5.378047943115234
+                    },
+                    "elements_per_second": 538186512.7338426,
+                    "speedup_vs_php": 33.88494242399958,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 9.2059705,
+                        "p95": 9.367524
+                    },
+                    "resident": {
+                        "median": 4.342167,
+                        "p95": 4.666453
+                    },
+                    "download": {
+                        "median": 26.6416715,
+                        "p95": 26.911671
+                    },
+                    "total": {
+                        "median": 40.137535,
+                        "p95": 40.889519
+                    },
+                    "kernel": {
+                        "median": 4.279295921325684,
+                        "p95": 5.030911922454834
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 249143351.72800222,
+                    "speedup_vs_php": 15.686398541913448,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.6208835,
+                        "p95": 4.742902
+                    },
+                    "resident": {
+                        "median": 0.49163,
+                        "p95": 0.56446
+                    },
+                    "download": {
+                        "median": 12.7876755,
+                        "p95": 12.991024
+                    },
+                    "total": {
+                        "median": 17.9473175,
+                        "p95": 18.070246
+                    },
+                    "kernel": {
+                        "median": 0.3624959886074066,
+                        "p95": 0.37887999415397644
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 557186331.6063807,
+                    "speedup_vs_php": 35.0811964239224,
+                    "payload_bytes": 120000000
+                }
+            }
+        },
+        "iterate": {
+            "1000": {
+                "php": {
+                    "total": {
+                        "median": 0.370458,
+                        "p95": 0.376476
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 2699361.3311090595,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000
+                },
+                "jit": {
+                    "total": {
+                        "median": 0.292288,
+                        "p95": 0.298496
+                    },
+                    "peak_bytes": {
+                        "median": 2097152,
+                        "p95": 2097152
+                    },
+                    "elements_per_second": 3421283.1180205825,
+                    "speedup_vs_php": 1.267441701335669,
+                    "payload_bytes": 24000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.075729,
+                        "p95": 0.081349
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 13204980.918802572,
+                    "speedup_vs_php": 4.891890821217763,
+                    "payload_bytes": 24000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.046259,
+                        "p95": 0.083282
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 21617414.989515554,
+                    "speedup_vs_php": 8.008344322185954,
+                    "payload_bytes": 24000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.0529525,
+                        "p95": 0.072174
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.007969500000000001,
+                        "p95": 0.01787
+                    },
+                    "download": {
+                        "median": 0.006497999999999986,
+                        "p95": 0.007396999999999994
+                    },
+                    "resident": {
+                        "median": 0.0378565,
+                        "p95": 0.046742
+                    },
+                    "kernel": {
+                        "median": 0.027648000046610832,
+                        "p95": 0.028704000636935234
+                    },
+                    "elements_per_second": 18884849.629384827,
+                    "speedup_vs_php": 6.9960436240026445,
+                    "payload_bytes": 24000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.007489,
+                        "p95": 0.148253
+                    },
+                    "resident": {
+                        "median": 0.037570000000000006,
+                        "p95": 0.203242
+                    },
+                    "download": {
+                        "median": 0.0061685,
+                        "p95": 0.007577
+                    },
+                    "total": {
+                        "median": 0.0511975,
+                        "p95": 0.358906
+                    },
+                    "kernel": {
+                        "median": 0.027648000046610832,
+                        "p95": 0.0289280004799366
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 19532203.720884807,
+                    "speedup_vs_php": 7.235861126031545,
+                    "payload_bytes": 24000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.0066965,
+                        "p95": 0.007853
+                    },
+                    "resident": {
+                        "median": 0.014091,
+                        "p95": 0.016769
+                    },
+                    "download": {
+                        "median": 0.005507,
+                        "p95": 0.005911
+                    },
+                    "total": {
+                        "median": 0.026210499999999998,
+                        "p95": 0.031228
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.004191999789327383
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 38152648.747639306,
+                    "speedup_vs_php": 14.133953949752962,
+                    "payload_bytes": 12000
+                }
+            },
+            "10000": {
+                "php": {
+                    "total": {
+                        "median": 3.7252275,
+                        "p95": 3.823681
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 2684399.8118235734,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000
+                },
+                "jit": {
+                    "total": {
+                        "median": 2.914311,
+                        "p95": 3.020902
+                    },
+                    "peak_bytes": {
+                        "median": 4194304,
+                        "p95": 4194304
+                    },
+                    "elements_per_second": 3431342.777074924,
+                    "speedup_vs_php": 1.2782532475085877,
+                    "payload_bytes": 240000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.757674,
+                        "p95": 0.76049
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 13198288.44595433,
+                    "speedup_vs_php": 4.916662707180133,
+                    "payload_bytes": 240000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.3669075,
+                        "p95": 0.422556
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 27254825.807594556,
+                    "speedup_vs_php": 10.153042660616094,
+                    "payload_bytes": 240000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.093252,
+                        "p95": 0.28673
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.012346,
+                        "p95": 0.025163
+                    },
+                    "download": {
+                        "median": 0.012582499999999996,
+                        "p95": 0.01448900000000003
+                    },
+                    "resident": {
+                        "median": 0.0683085,
+                        "p95": 0.259421
+                    },
+                    "kernel": {
+                        "median": 0.052079999819397926,
+                        "p95": 0.05222399905323982
+                    },
+                    "elements_per_second": 107236305.92373353,
+                    "speedup_vs_php": 39.94796358255051,
+                    "payload_bytes": 240000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.013749,
+                        "p95": 0.017824
+                    },
+                    "resident": {
+                        "median": 0.06322900000000001,
+                        "p95": 0.065558
+                    },
+                    "download": {
+                        "median": 0.0141475,
+                        "p95": 0.015569
+                    },
+                    "total": {
+                        "median": 0.0911805,
+                        "p95": 0.098589
+                    },
+                    "kernel": {
+                        "median": 0.05153599940240383,
+                        "p95": 0.05222399905323982
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 109672572.53469767,
+                    "speedup_vs_php": 40.855528320200044,
+                    "payload_bytes": 240000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.013129,
+                        "p95": 0.174532
+                    },
+                    "resident": {
+                        "median": 0.0137855,
+                        "p95": 0.015012
+                    },
+                    "download": {
+                        "median": 0.0094645,
+                        "p95": 0.011357
+                    },
+                    "total": {
+                        "median": 0.036628,
+                        "p95": 0.19878
+                    },
+                    "kernel": {
+                        "median": 0.004095999989658594,
+                        "p95": 0.0041600000113248825
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 273015179.6439882,
+                    "speedup_vs_php": 101.7043655127225,
+                    "payload_bytes": 120000
+                }
+            },
+            "100000": {
+                "php": {
+                    "total": {
+                        "median": 37.4364215,
+                        "p95": 40.175011
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 2671195.4827199494,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 2400000
+                },
+                "jit": {
+                    "total": {
+                        "median": 29.182412,
+                        "p95": 29.37584
+                    },
+                    "peak_bytes": {
+                        "median": 6291456,
+                        "p95": 6291456
+                    },
+                    "elements_per_second": 3426721.547211382,
+                    "speedup_vs_php": 1.2828419220453746,
+                    "payload_bytes": 2400000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 7.610939999999999,
+                        "p95": 7.639219
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 13138981.518708596,
+                    "speedup_vs_php": 4.918764502150852,
+                    "payload_bytes": 2400000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 1.9325855,
+                        "p95": 3.050309
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 51744153.10473973,
+                    "speedup_vs_php": 19.371159257895705,
+                    "payload_bytes": 2400000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 0.665718,
+                        "p95": 0.779606
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.093228,
+                        "p95": 0.121358
+                    },
+                    "download": {
+                        "median": 0.08187600000000006,
+                        "p95": 0.127235
+                    },
+                    "resident": {
+                        "median": 0.489192,
+                        "p95": 0.496352
+                    },
+                    "kernel": {
+                        "median": 0.36556801199913025,
+                        "p95": 0.36662399768829346
+                    },
+                    "elements_per_second": 150213754.172187,
+                    "speedup_vs_php": 56.23465416287377,
+                    "payload_bytes": 2400000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.0894195,
+                        "p95": 0.107234
+                    },
+                    "resident": {
+                        "median": 0.411651,
+                        "p95": 0.649852
+                    },
+                    "download": {
+                        "median": 0.11028199999999999,
+                        "p95": 0.237426
+                    },
+                    "total": {
+                        "median": 0.7361835,
+                        "p95": 0.83912
+                    },
+                    "kernel": {
+                        "median": 0.36556801199913025,
+                        "p95": 0.3665919899940491
+                    },
+                    "peak_bytes": {
+                        "median": 10485760,
+                        "p95": 10485760
+                    },
+                    "elements_per_second": 135835698.57243472,
+                    "speedup_vs_php": 50.85202466504615,
+                    "payload_bytes": 2400000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.043403,
+                        "p95": 0.055811
+                    },
+                    "resident": {
+                        "median": 0.040061,
+                        "p95": 0.041748
+                    },
+                    "download": {
+                        "median": 0.051896,
+                        "p95": 0.054121
+                    },
+                    "total": {
+                        "median": 0.13590750000000001,
+                        "p95": 0.14791
+                    },
+                    "kernel": {
+                        "median": 0.009504000190645456,
+                        "p95": 0.01142400037497282
+                    },
+                    "peak_bytes": {
+                        "median": 8388608,
+                        "p95": 8388608
+                    },
+                    "elements_per_second": 735794566.1571288,
+                    "speedup_vs_php": 275.4551551606791,
+                    "payload_bytes": 1200000
+                }
+            },
+            "1000000": {
+                "php": {
+                    "total": {
+                        "median": 392.270975,
+                        "p95": 402.410827
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 2549258.2009158335,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 24000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 302.7776955,
+                        "p95": 329.958495
+                    },
+                    "peak_bytes": {
+                        "median": 28532736,
+                        "p95": 28532736
+                    },
+                    "elements_per_second": 3302753.191078436,
+                    "speedup_vs_php": 1.2955742144486995,
+                    "payload_bytes": 24000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 75.894406,
+                        "p95": 76.453191
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 13176201.6821108,
+                    "speedup_vs_php": 5.168641480638244,
+                    "payload_bytes": 24000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 19.309973999999997,
+                        "p95": 24.415323
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 51786708.775475316,
+                    "speedup_vs_php": 20.314422743396758,
+                    "payload_bytes": 24000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 5.2882675,
+                        "p95": 5.760827
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 0.9981504999999999,
+                        "p95": 1.041985
+                    },
+                    "download": {
+                        "median": 0.5106299999999999,
+                        "p95": 0.5328010000000001
+                    },
+                    "resident": {
+                        "median": 3.7518975,
+                        "p95": 4.185303
+                    },
+                    "kernel": {
+                        "median": 3.6246399879455566,
+                        "p95": 4.189504146575928
+                    },
+                    "elements_per_second": 189097847.2628323,
+                    "speedup_vs_php": 74.17759691619231,
+                    "payload_bytes": 24000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 0.9460535,
+                        "p95": 1.052534
+                    },
+                    "resident": {
+                        "median": 3.6811955000000003,
+                        "p95": 4.131813
+                    },
+                    "download": {
+                        "median": 2.389214,
+                        "p95": 2.465889
+                    },
+                    "total": {
+                        "median": 7.071896499999999,
+                        "p95": 7.506141
+                    },
+                    "kernel": {
+                        "median": 3.624959945678711,
+                        "p95": 4.031487941741943
+                    },
+                    "peak_bytes": {
+                        "median": 32399360,
+                        "p95": 32399360
+                    },
+                    "elements_per_second": 141404784.41674027,
+                    "speedup_vs_php": 55.468992652819516,
+                    "payload_bytes": 24000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 0.383959,
+                        "p95": 0.41426
+                    },
+                    "resident": {
+                        "median": 0.129251,
+                        "p95": 0.225781
+                    },
+                    "download": {
+                        "median": 1.16141,
+                        "p95": 1.379194
+                    },
+                    "total": {
+                        "median": 1.679415,
+                        "p95": 1.873612
+                    },
+                    "kernel": {
+                        "median": 0.06963200122117996,
+                        "p95": 0.07065600156784058
+                    },
+                    "peak_bytes": {
+                        "median": 20393984,
+                        "p95": 20393984
+                    },
+                    "elements_per_second": 595445437.8459165,
+                    "speedup_vs_php": 233.5759624631196,
+                    "payload_bytes": 12000000
+                }
+            },
+            "10000000": {
+                "php": {
+                    "total": {
+                        "median": 3960.164942,
+                        "p95": 4046.16777
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 2525147.3477641833,
+                    "speedup_vs_php": 1,
+                    "payload_bytes": 240000000
+                },
+                "jit": {
+                    "total": {
+                        "median": 2951.3258610000003,
+                        "p95": 2970.991935
+                    },
+                    "peak_bytes": {
+                        "median": 260612096,
+                        "p95": 260612096
+                    },
+                    "elements_per_second": 3388307.652551688,
+                    "speedup_vs_php": 1.3418257178345512,
+                    "payload_bytes": 240000000
+                },
+                "cpp": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 761.4253495,
+                        "p95": 785.579989
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "elements_per_second": 13133263.82759207,
+                    "speedup_vs_php": 5.200989098406684,
+                    "payload_bytes": 240000000
+                },
+                "parallel": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 189.7379725,
+                        "p95": 195.555146
+                    },
+                    "threads": {
+                        "median": 4,
+                        "p95": 4
+                    },
+                    "elements_per_second": 52704262.98035834,
+                    "speedup_vs_php": 20.871757454876352,
+                    "payload_bytes": 240000000
+                },
+                "cuda": {
+                    "peak_rss_bytes": {
+                        "median": 699822080,
+                        "p95": 699822080
+                    },
+                    "total": {
+                        "median": 50.532903000000005,
+                        "p95": 55.112087
+                    },
+                    "threads": {
+                        "median": 1,
+                        "p95": 1
+                    },
+                    "upload": {
+                        "median": 9.1158275,
+                        "p95": 9.428754
+                    },
+                    "download": {
+                        "median": 4.654067999999999,
+                        "p95": 5.022966000000004
+                    },
+                    "resident": {
+                        "median": 36.778799,
+                        "p95": 40.291976
+                    },
+                    "kernel": {
+                        "median": 37.10686492919922,
+                        "p95": 41.80992126464844
+                    },
+                    "elements_per_second": 197890867.26325616,
+                    "speedup_vs_php": 78.36804748779225,
+                    "payload_bytes": 240000000
+                },
+                "photon": {
+                    "upload": {
+                        "median": 9.149067500000001,
+                        "p95": 9.553348
+                    },
+                    "resident": {
+                        "median": 36.8068195,
+                        "p95": 42.063496
+                    },
+                    "download": {
+                        "median": 25.524348000000003,
+                        "p95": 26.491138
+                    },
+                    "total": {
+                        "median": 73.34352100000001,
+                        "p95": 76.998971
+                    },
+                    "kernel": {
+                        "median": 35.68668746948242,
+                        "p95": 40.21247863769531
+                    },
+                    "peak_bytes": {
+                        "median": 248397824,
+                        "p95": 248397824
+                    },
+                    "elements_per_second": 136344694.9867596,
+                    "speedup_vs_php": 53.994748111424855,
+                    "payload_bytes": 240000000
+                },
+                "photon_f32": {
+                    "upload": {
+                        "median": 4.551395,
+                        "p95": 4.599195
+                    },
+                    "resident": {
+                        "median": 0.700392,
+                        "p95": 0.771547
+                    },
+                    "download": {
+                        "median": 12.6561775,
+                        "p95": 12.749124
+                    },
+                    "total": {
+                        "median": 17.894236,
+                        "p95": 18.104222
+                    },
+                    "kernel": {
+                        "median": 0.6477600038051605,
+                        "p95": 0.6533120274543762
+                    },
+                    "peak_bytes": {
+                        "median": 128393216,
+                        "p95": 128393216
+                    },
+                    "elements_per_second": 558839170.3339556,
+                    "speedup_vs_php": 221.30952905728972,
+                    "payload_bytes": 120000000
+                }
+            }
+        }
+    },
+    "compilation": {
+        "add": {
+            "parse": {
+                "median": 0.464106,
+                "p95": 0.526857
+            },
+            "analysis": {
+                "median": 0.0241965,
+                "p95": 0.030253
+            },
+            "ir": {
+                "median": 0.019363,
+                "p95": 0.02313
+            },
+            "codegen": {
+                "median": 0.021398,
+                "p95": 0.024137
+            },
+            "nvrtc": {
+                "median": 11.16259,
+                "p95": 11.893029
+            },
+            "module": {
+                "median": 0.1538435,
+                "p95": 0.164368
+            },
+            "cold": {
+                "median": 12.089701999999999,
+                "p95": 12.96025
+            },
+            "warm": {
+                "median": 0.516289,
+                "p95": 0.565592
+            },
+            "disk": {
+                "median": 0.7455015,
+                "p95": 0.858766
+            }
+        },
+        "multiply": {
+            "parse": {
+                "median": 0.466192,
+                "p95": 0.516533
+            },
+            "analysis": {
+                "median": 0.022413000000000002,
+                "p95": 0.026795
+            },
+            "ir": {
+                "median": 0.019422000000000002,
+                "p95": 0.023098
+            },
+            "codegen": {
+                "median": 0.0199535,
+                "p95": 0.023768
+            },
+            "nvrtc": {
+                "median": 11.159923,
+                "p95": 11.302504
+            },
+            "module": {
+                "median": 0.1505805,
+                "p95": 0.159304
+            },
+            "cold": {
+                "median": 12.0714515,
+                "p95": 12.23027
+            },
+            "warm": {
+                "median": 0.5234300000000001,
+                "p95": 0.547997
+            },
+            "disk": {
+                "median": 0.7550205,
+                "p95": 0.841229
+            }
+        },
+        "norm": {
+            "parse": {
+                "median": 0.4620515,
+                "p95": 0.496458
+            },
+            "analysis": {
+                "median": 0.03531,
+                "p95": 0.040187
+            },
+            "ir": {
+                "median": 0.026965000000000003,
+                "p95": 0.031789
+            },
+            "codegen": {
+                "median": 0.022744,
+                "p95": 0.026266
+            },
+            "nvrtc": {
+                "median": 11.477630000000001,
+                "p95": 11.630951
+            },
+            "module": {
+                "median": 0.1530985,
+                "p95": 0.160457
+            },
+            "cold": {
+                "median": 12.4312215,
+                "p95": 12.587594
+            },
+            "warm": {
+                "median": 0.5438240000000001,
+                "p95": 0.56405
+            },
+            "disk": {
+                "median": 0.803265,
+                "p95": 0.950591
+            }
+        },
+        "polynomial": {
+            "parse": {
+                "median": 0.46464799999999995,
+                "p95": 0.507828
+            },
+            "analysis": {
+                "median": 0.026994,
+                "p95": 0.030253
+            },
+            "ir": {
+                "median": 0.029258,
+                "p95": 0.032924
+            },
+            "codegen": {
+                "median": 0.024574,
+                "p95": 0.028014
+            },
+            "nvrtc": {
+                "median": 11.554698,
+                "p95": 11.889983
+            },
+            "module": {
+                "median": 0.14781499999999997,
+                "p95": 0.153533
+            },
+            "cold": {
+                "median": 12.495368,
+                "p95": 12.848259
+            },
+            "warm": {
+                "median": 0.5308539999999999,
+                "p95": 0.564369
+            },
+            "disk": {
+                "median": 0.820898,
+                "p95": 0.963937
+            }
+        },
+        "trig": {
+            "parse": {
+                "median": 0.47297849999999997,
+                "p95": 0.531966
+            },
+            "analysis": {
+                "median": 0.039342,
+                "p95": 0.044931
+            },
+            "ir": {
+                "median": 0.02713,
+                "p95": 0.032777
+            },
+            "codegen": {
+                "median": 0.023783,
+                "p95": 0.028736
+            },
+            "nvrtc": {
+                "median": 20.195707,
+                "p95": 20.642017
+            },
+            "module": {
+                "median": 0.3107075,
+                "p95": 0.451557
+            },
+            "cold": {
+                "median": 21.3755235,
+                "p95": 21.941538
+            },
+            "warm": {
+                "median": 0.5568555,
+                "p95": 0.625466
+            },
+            "disk": {
+                "median": 0.9344655,
+                "p95": 1.171534
+            }
+        },
+        "iterate": {
+            "parse": {
+                "median": 0.463146,
+                "p95": 0.515406
+            },
+            "analysis": {
+                "median": 0.055334499999999995,
+                "p95": 0.060939
+            },
+            "ir": {
+                "median": 0.036458000000000004,
+                "p95": 0.051682
+            },
+            "codegen": {
+                "median": 0.026478,
+                "p95": 0.030367
+            },
+            "nvrtc": {
+                "median": 12.460519999999999,
+                "p95": 12.697562
+            },
+            "module": {
+                "median": 0.1757525,
+                "p95": 0.184594
+            },
+            "cold": {
+                "median": 13.516323,
+                "p95": 13.825384
+            },
+            "warm": {
+                "median": 0.5762105,
+                "p95": 0.592146
+            },
+            "disk": {
+                "median": 0.865799,
+                "p95": 0.939935
+            }
+        }
+    },
+    "first_faster_size": {
+        "add": 1000,
+        "multiply": 1000,
+        "norm": 1000,
+        "polynomial": 1000,
+        "trig": 1000,
+        "iterate": 1000
+    }
+}

@@ -73,9 +73,8 @@ wrong kind throws BufferException "Argument N requires …".
 CUDA compiles one module per combination of layout and element types on
 first use; `compile()` loads the default combination. A range attribute
 such as `#[UInt8]` is not checked at run time for buffers whose type
-implies it. Fused filters keep values of the backend type, and reductions,
-compaction and fused map-reduce produce it; their other inputs may mix
-types. The CPU backend follows the same rules, computing in double
+implies it. Filters and compaction keep the type of their values, and
+their other inputs may mix types. Integer reductions produce a 64-bit type. The CPU backend follows the same rules, computing in double
 precision.
 
 ## Integer storage

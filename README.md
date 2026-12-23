@@ -7,10 +7,10 @@ PHoton compiles a typed PHP function into a CUDA kernel and runs it on an
 NVIDIA GPU. Write the calculation for one element, then use `map()` to apply
 it to every index of one or more equal-length buffers. Float64 is the default.
 
-**[v0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)** is available from source. It adds integer
-kernels, mixed element types, constant-time checks, lookup tables, scans,
-sorts, histograms and big integers. The CUDA backend targets Linux x86-64. You can inspect generated code and run
-the explicit CPU backend without a GPU.
+**[v0.4.0](https://github.com/jav1dan/photon/releases/tag/v0.4.0)** is available from source. It adds matrices,
+batches, early returns, the ternary operator, casts and calls of your own
+functions in kernels. The CUDA backend targets Linux x86-64. You can inspect
+generated code and run the explicit CPU backend without a GPU.
 
 ## Quick start
 
@@ -435,14 +435,14 @@ the CPU backend.
 ### Language and execution limits
 
 - Use trusted, unchanged source files in a single-threaded CLI process.
-  Mark a named function with `#[Kernel]` and use required `float` parameters
-  and one final `float` or `bool` return, or `int` parameters and an `int` or
-  `bool` return on an integer backend.
+  Mark a named function with `#[Kernel]` and use required `float` or `int`
+  parameters and a `float`, `int` or `bool` return on every path.
 - Kernels support arithmetic, [35 math functions](docs/002-frontend.md#checked-subset),
   local variables, branches, early returns, `?:`, scalar casts, calls of your
   own functions and nested `for` loops of up to 10,000 iterations each.
 - Each map produces one result per index. CUDA supports up to 509 inputs.
-  Cross-index reads inside a map are outside the [supported subset](docs/limitations.md).
+  A kernel reads other indexes only through lookup tables. See all
+  [limitations](docs/limitations.md).
 
 ## CLI and cache
 
@@ -489,7 +489,7 @@ CUDA device, or with `--cpu`, the demo uses the CPU backend at 320×200.
 ## Benchmarks
 
 For **one million coordinate pairs**, the median time for `norm` was
-**3.832 ms with PHoton** and **61.509 ms with plain PHP**. PHoton was faster
+**3.221 ms with PHoton** and **52.552 ms with plain PHP**. PHoton was faster
 for every workload from 1,000 elements. Transfer costs still dominate
 small, simple maps.
 
@@ -502,22 +502,22 @@ preallocated double vectors.
 ### Speedup over plain PHP
 
 Each value divides median PHP time by median PHoton time. Values below
-1× favor PHP. The highest ratio in this sweep, **65.89×**, was for 32 iterative
-square-root updates on 100,000 elements.
+1× favor PHP. The highest ratio in this sweep, **55.47×**, was for 32 iterative
+square-root updates on one million elements.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-speedup-dark.svg">
-  <img src="docs/images/benchmark-speedup-light.svg" alt="Line chart: PHoton speedup over plain PHP from 1,000 to 10 million elements. Five workloads reach 17 to 21 times at 100,000 elements; iterate reaches 66 times." width="760">
+  <img src="docs/images/benchmark-speedup-light.svg" alt="Line chart: PHoton speedup over plain PHP from 1,000 to 10 million elements. Five workloads reach 18 to 22 times at 100,000 elements; iterate reaches 55 times at one million." width="760">
 </picture>
 
 | Workload | 1,000 | 10,000 | 100,000 | 1,000,000 | 10,000,000 |
 |---|---:|---:|---:|---:|---:|
-| add | 3.04× | 10.25× | 17.33× | 12.89× | 8.33× |
-| multiply | 1.90× | 11.17× | 17.28× | 14.70× | 8.83× |
-| norm | 1.99× | 11.68× | 20.46× | 16.05× | 9.51× |
-| polynomial | 2.09× | 13.02× | 19.82× | 14.06× | 9.26× |
-| trig | 2.20× | 12.73× | 20.53× | 16.18× | 10.60× |
-| iterate | 8.13× | 44.99× | 65.89× | 56.78× | 44.29× |
+| add | 1.61× | 9.91× | 18.48× | 14.42× | 12.97× |
+| multiply | 1.75× | 10.43× | 20.02× | 15.28× | 13.31× |
+| norm | 1.82× | 11.49× | 22.32× | 16.32× | 14.91× |
+| polynomial | 1.89× | 11.54× | 20.66× | 17.24× | 15.05× |
+| trig | 4.14× | 12.20× | 21.67× | 17.48× | 15.69× |
+| iterate | 7.24× | 40.86× | 50.85× | 55.47× | 53.99× |
 
 ### Median time for one million elements (ms)
 
@@ -528,12 +528,12 @@ square-root updates on 100,000 elements.
 
 | Workload | PHP | PHP JIT | C++ | OpenMP (4) | Handwritten CUDA | PHoton |
 |---|---:|---:|---:|---:|---:|---:|
-| add | 51.020 | 40.299 | 1.177 | 0.509 | 1.560 | 3.957 |
-| multiply | 54.257 | 42.586 | 1.158 | 0.451 | 1.496 | 3.692 |
-| norm | 61.509 | 44.288 | 1.366 | 0.874 | 1.598 | 3.832 |
-| polynomial | 59.409 | 44.082 | 1.407 | 0.626 | 1.613 | 4.225 |
-| trig | 68.606 | 54.723 | 7.787 | 2.194 | 2.000 | 4.239 |
-| iterate | 421.929 | 321.893 | 82.163 | 20.901 | 5.283 | 7.431 |
+| add | 45.059 | 35.217 | 1.006 | 0.271 | 1.381 | 3.124 |
+| multiply | 47.033 | 37.311 | 1.006 | 0.326 | 1.469 | 3.079 |
+| norm | 52.552 | 38.413 | 1.196 | 0.790 | 1.525 | 3.221 |
+| polynomial | 52.964 | 38.199 | 1.197 | 0.462 | 1.390 | 3.072 |
+| trig | 60.879 | 47.788 | 6.682 | 3.351 | 1.868 | 3.482 |
+| iterate | 392.271 | 302.778 | 75.894 | 19.310 | 5.288 | 7.072 |
 
 ### Float32 and Float64 on the RTX 3060
 
@@ -545,17 +545,17 @@ range are acceptable.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/benchmark-precision-dark.svg">
-  <img src="docs/images/benchmark-precision-light.svg" alt="Grouped bars: PHoton Float64 and Float32 times for one million elements; Float32 is 2 to 4 times faster." width="760">
+  <img src="docs/images/benchmark-precision-light.svg" alt="Grouped bars: PHoton Float64 and Float32 times for one million elements; Float32 is 1.9 to 4.2 times faster." width="760">
 </picture>
 
 | Workload | Float64 (ms) | Float32 (ms) | Float32 vs Float64 | Float32 vs PHP |
 |---|---:|---:|---:|---:|
-| add | 3.957 | 1.808 | 2.19× | 28.21× |
-| multiply | 3.692 | 1.861 | 1.98× | 29.16× |
-| norm | 3.832 | 1.795 | 2.14× | 34.27× |
-| polynomial | 4.225 | 1.812 | 2.33× | 32.79× |
-| trig | 4.239 | 1.769 | 2.40× | 38.78× |
-| iterate | 7.431 | 1.826 | 4.07× | 231.01× |
+| add | 3.124 | 1.478 | 2.11× | 30.48× |
+| multiply | 3.079 | 1.499 | 2.05× | 31.38× |
+| norm | 3.221 | 1.497 | 2.15× | 35.10× |
+| polynomial | 3.072 | 1.614 | 1.90× | 32.82× |
+| trig | 3.482 | 1.513 | 2.30× | 40.24× |
+| iterate | 7.072 | 1.679 | 4.21× | 233.58× |
 
 ### Reproduce the sweep
 
@@ -577,7 +577,7 @@ Use `--cpu` for the four CPU baselines. The CLI writes JSON when the run
 finishes. See the [measurement protocol](docs/benchmark-methodology.md)
 for p95, CUDA Events, cold and warm compilation, and the optional 100M run.
 
-The charts come from the [sweep data](docs/benchmarks/rtx3060-0.2.0.json).
+The charts come from the [sweep data](docs/benchmarks/rtx3060-0.4.0.json).
 Redraw them from a new run with
 `php benchmarks/charts.php benchmark.json docs/images`.
 
@@ -585,12 +585,12 @@ Redraw them from a new run with
 
 [GitHub Actions](https://github.com/jav1dan/photon/actions) verifies
 Composer installation, CPU tests, static analysis and coding standards on
-Ubuntu with PHP 8.4 and 8.5 for every push. GPU checks run separately on a
-trusted NVIDIA runner. On an RTX 3060 with driver API 13.5, the v0.3.0
-candidate passed 18 CTest cases and 381 PHPUnit tests with 505,802
-assertions and no skips. Compute Sanitizer memcheck reported no errors or
-leaks, and racecheck and synccheck found no hazards in the block
-algorithms. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
+Ubuntu with PHP 8.4 and 8.5 for every push. GPU checks run locally with
+[tests/release.sh](tests/release.sh) before a release. On an RTX 3060 with
+driver API 13.5, the v0.4.0 candidate passed 18 CTest cases and 455 PHPUnit
+tests with 506,201 assertions and no skips. Compute Sanitizer memcheck
+reported no errors or leaks, and racecheck and synccheck found no hazards in
+the block, matrix and big integer kernels. See the [earlier RTX 3060 validation](docs/007-cache-cli.md#offline-compilation-and-the-nvrtc-cache)
 for the NVRTC cache checks.
 
 ```sh
@@ -599,7 +599,10 @@ composer test
 composer analyse
 composer style
 
-# Full checks after building with PHOTON_BENCHMARKS=ON
+# Every check, including the build, sanitizers and a run with Xdebug
+tests/release.sh
+
+# Single GPU checks after building with PHOTON_BENCHMARKS=ON
 ctest --test-dir build --output-on-failure
 php -d ffi.enable=1 vendor/bin/phpunit --display-skipped --fail-on-skipped
 ```
@@ -612,8 +615,9 @@ For toolkit-only checks use `ctest --test-dir build -LE gpu`. See
 v0.2.0 delivered Float32, signed integer storage, scalar broadcasting,
 reductions and filters. v0.3.0 adds 24 math functions, integer kernels and
 storage types, mixed element types, constant-time kernels, lookup tables,
-block algorithms and big integers. See the [changelog](CHANGELOG.md) for
-each release.
+block algorithms and big integers. v0.4.0 adds matrices, batches, early
+returns, the ternary operator, casts and user function calls. See the
+[changelog](CHANGELOG.md) for each release.
 
 [Architecture](docs/architecture.md) · [Type system](docs/type-system.md) ·
 [Backend development](docs/backend-development.md) · [Contributing](CONTRIBUTING.md)

@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * Render the README benchmark charts from a `bin/photon benchmark` JSON file:
  *
- *     php benchmarks/charts.php docs/benchmarks/rtx3060-0.2.0.json docs/images
+ *     php benchmarks/charts.php docs/benchmarks/rtx3060-0.4.0.json docs/images
  *
  * Each chart has a light and a dark file. The README selects one with a
  * <picture> element, which GitHub matches to the viewer's theme. The README

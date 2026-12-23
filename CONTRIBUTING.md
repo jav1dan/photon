@@ -27,6 +27,6 @@ and run `tests/release.sh` on the candidate commit. It rebuilds the native
 library and runs the CPU, native, GPU and sanitizer checks, with and without
 Xdebug, and a short benchmark. CI covers only the checks without a GPU.
 Confirm the Composer vendor and package name before tagging. Create the
-annotated release tag, such as v0.2.0, only on the verified commit and use the changelog entry
+annotated release tag, such as v0.4.0, only on the verified commit and use the changelog entry
 as the GitHub release notes. Submit the repository to Packagist and verify
 the published version in a separate application.

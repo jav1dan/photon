@@ -1,6 +1,12 @@
 # Changelog
 
-## Unreleased
+## [0.4.0](https://github.com/jav1dan/photon/releases/tag/v0.4.0)
+
+PHoton 0.4.0 adds matrices, batches, early returns, the ternary operator,
+casts and calls of user functions in kernels. The native ABI is version 4:
+rebuild `libphoton.so` from this checkout, because PHP refuses a version 3
+library. Cache entries of 0.3.0 are not reused; `bin/photon cache:clear`
+removes them.
 
 ### Added
 
@@ -60,6 +66,13 @@
   PHP version, but it depends on whether the process uses frameless calls,
   which Xdebug disables. Cache keys record the order, so affected kernels
   compile again.
+
+### Compatibility
+
+- The constructor of `Photon\Codegen\Cuda\Generator` takes `?bool $frameless`
+  instead of `int $php`. Null, the default, follows the current process.
+- Composer and source archives no longer contain the tests, the README images
+  and the development configuration. Clone the repository to run the tests.
 
 ## [0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)
 

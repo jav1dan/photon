@@ -12,8 +12,8 @@ The predicate receives each value first, followed by scalars or buffers of
 the same length. Backends implement `CompactionBackend`. A backend that
 also implements `FilterBackend` evaluates the predicate inside compaction.
 CUDA does this. Other backends such as the CPU map the predicate into a
-temporary 1.0/0.0 mask, compact with it and release the mask. Integer
-storage is rejected.
+temporary 1.0/0.0 mask, compact with it and release the mask. Values and
+masks may have any element type.
 
 ## CUDA algorithm
 
