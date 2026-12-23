@@ -6,6 +6,7 @@ namespace Photon\Backend\Cpu;
 
 use Photon\Compiler\IR;
 use Photon\Compiler\Semantic\IntegerFunctions;
+use Photon\Compiler\Semantic\PairExtrema;
 use Photon\Compiler\TypeSystem\ScalarType;
 
 /**
@@ -27,8 +28,7 @@ final class Interpreter
     /** @var array<string, list<float|int>> Tables of the current call, by parameter name. */
     private array $tables = [];
 
-    /** @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows. */
-    public function __construct(private readonly IR\KernelFunction $kernel, private readonly int $php = PHP_VERSION_ID)
+    public function __construct(private readonly IR\KernelFunction $kernel)
     {
     }
 
@@ -247,7 +247,7 @@ final class Interpreter
             'fdiv' => self::single(fdiv($x, $y)),
             'deg2rad' => self::single(self::single($x / 180.0) * $pi),
             'rad2deg' => self::single(self::single($x / $pi) * 180.0),
-            'min', 'max' => $this->extremum($name, array_map(floatval(...), $arguments)),
+            'min', 'max' => self::extremum($name, array_map(floatval(...), $arguments)),
             'abs', 'sqrt', 'exp', 'expm1', 'log', 'log10', 'log1p', 'sin', 'cos', 'tan', 'asin', 'acos', 'atan',
             'sinh', 'cosh', 'tanh', 'asinh', 'acosh', 'atanh', 'floor', 'ceil', 'round' => self::single(self::unaryMath($name, $x)),
             'pow' => self::single($x ** $y),
@@ -287,14 +287,14 @@ final class Interpreter
     }
 
     /**
-     * The CUDA helpers: three or more operands, and two from PHP 8.5, keep
-     * the running result unless the next operand compares beyond it.
+     * The CUDA helpers: the running result stays unless the next operand
+     * compares beyond it, and frameless two-operand calls compare a with b.
      *
      * @param list<float> $values
      */
-    private function extremum(string $name, array $values): float
+    private static function extremum(string $name, array $values): float
     {
-        $pairs = $this->php < 80500 && count($values) === 2;
+        $pairs = count($values) === 2 && PairExtrema::frameless();
         $result = array_shift($values) ?? throw new \LogicException('Missing operand');
         foreach ($values as $b) {
             $a = $result;

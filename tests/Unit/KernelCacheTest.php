@@ -68,10 +68,11 @@ final class KernelCacheTest extends TestCase
         self::assertNotSame($sum->hash, (new KernelKey($function, 'compute_86', '13.5', filter: true))->hash);
     }
 
-    public function testMinMaxKeysTrackThePhpVersion(): void
+    public function testMinMaxKeysTrackThePairSemantics(): void
     {
+        $larger = static fn (float $a, float $b): float => max($a, $b);
         self::assertArrayNotHasKey('minmax', $this->key('pi()')->metadata);
-        self::assertSame(PHP_VERSION_ID >= 80500 ? 'php85' : 'php84', $this->key('min($x, 1.0)')->metadata['minmax']);
+        self::assertSame(is_nan($larger(-2.5, NAN)) ? 'frameless' : 'variadic', $this->key('min($x, 1.0)')->metadata['minmax']);
         self::assertNotSame($this->key('min($x, 1.0)')->hash, $this->key('max($x, 1.0)')->hash);
     }
 

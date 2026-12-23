@@ -48,6 +48,14 @@
   about 6 ms; a repeated map of 1,000 elements by name now takes 21 µs on
   an RTX 3060. `compile()` still returns a new kernel that the caller owns.
 
+### Fixed
+
+- Two-argument `min()` and `max()` on CUDA and the Float32 CPU backend match
+  PHP for NaN and signed zeros on PHP 8.5. PHoton chose the operand order by
+  PHP version, but it depends on whether the process uses frameless calls,
+  which Xdebug disables. Cache keys record the order, so affected kernels
+  compile again.
+
 ## [0.3.0](https://github.com/jav1dan/photon/releases/tag/v0.3.0)
 
 PHoton 0.3.0 adds integer kernels, mixed element types, constant-time

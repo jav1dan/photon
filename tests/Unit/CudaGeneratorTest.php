@@ -378,28 +378,28 @@ final class CudaGeneratorTest extends TestCase
         $compiler = new Compiler();
         $inverse = $generator->generate($compiler->compile('Second\inverse'), FloatType::Float32);
         self::assertStringContainsString('(((asinf(v0) + acosf(v0)) + atanf(v0)) + atan2f(v0, v1))', $inverse);
-        $largest = (new Generator(80500))->generate($compiler->compile('Second\largest'), FloatType::Float32);
+        $largest = (new Generator(false))->generate($compiler->compile('Second\largest'), FloatType::Float32);
         self::assertStringContainsString('float photon_max(float a, float b)', $largest);
         $special = $generator->generate($compiler->compile('Predicate\special'), FloatType::Float32);
         self::assertStringContainsString('(isnan(v0) || isinf(v0))', $special);
     }
 
-    public function testMinMaxFollowTheCompilingPhpVersion(): void
+    public function testMinMaxFollowThePairSemantics(): void
     {
         $compiler = new Compiler();
-        $modern = (new Generator(80500))->generate($compiler->compile('Second\smallest'));
-        self::assertStringContainsString('return b < a ? b : a;', $modern);
-        self::assertStringContainsString('out[i] = photon_max(v0, v1);', (new Generator(80500))->generate($compiler->compile('Second\largest')));
-        self::assertSame(1, substr_count($modern, 'photon_min(double a'));
-        $legacy = (new Generator(80400))->generate($compiler->compile('Second\largest'));
-        self::assertStringContainsString("photon_max2(double a, double b)\n{\n    return a >= b ? a : b;", $legacy);
-        self::assertStringContainsString('out[i] = photon_max2(v0, v1);', $legacy);
-        self::assertStringNotContainsString('photon_min', $legacy);
-        // PHP 8.4 compiles only two-argument calls to frameless functions.
-        $variadic = (new Generator(80400))->generate($compiler->compile('Second\smallest'));
+        $regular = (new Generator(false))->generate($compiler->compile('Second\smallest'));
+        self::assertStringContainsString('return b < a ? b : a;', $regular);
+        self::assertStringContainsString('out[i] = photon_max(v0, v1);', (new Generator(false))->generate($compiler->compile('Second\largest')));
+        self::assertSame(1, substr_count($regular, 'photon_min(double a'));
+        $frameless = (new Generator(true))->generate($compiler->compile('Second\largest'));
+        self::assertStringContainsString("photon_max2(double a, double b)\n{\n    return a >= b ? a : b;", $frameless);
+        self::assertStringContainsString('out[i] = photon_max2(v0, v1);', $frameless);
+        self::assertStringNotContainsString('photon_min', $frameless);
+        // PHP compiles only two-argument calls to frameless functions.
+        $variadic = (new Generator(true))->generate($compiler->compile('Second\smallest'));
         self::assertStringContainsString('out[i] = photon_min(photon_min(v0, v1), v2);', $variadic);
         self::assertStringNotContainsString('photon_min2', $variadic);
-        $filter = (new Generator(80400))->filter($compiler->compile('Predicate\above'));
+        $filter = (new Generator(true))->filter($compiler->compile('Predicate\above'));
         self::assertStringNotContainsString('photon_max', $filter);
     }
 

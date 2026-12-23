@@ -14,8 +14,8 @@ use Photon\Runtime\Reduction;
 
 final class Generator
 {
-    /** @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows. */
-    public function __construct(private readonly int $php = PHP_VERSION_ID)
+    /** @param bool|null $frameless Whether two-argument min and max follow PHP's frameless calls; null follows this process. */
+    public function __construct(private readonly ?bool $frameless = null)
     {
     }
 
@@ -258,7 +258,7 @@ final class Generator
                 throw new \InvalidArgumentException('Invalid CUDA argument layout');
             }
         }
-        $symbols = new Symbols($type, $this->php);
+        $symbols = new Symbols($type, $this->frameless);
         $scalar = $symbols->scalar;
         $zero = $type === FloatType::Float32 ? '0.0f' : '0.0';
         $inputs = [];
@@ -277,7 +277,7 @@ final class Generator
         // check of constant-time kernels sees one function.
         $functions = '';
         foreach ($kernel->helpers as $helper) {
-            $local = new Symbols($type, $this->php);
+            $local = new Symbols($type, $this->frameless);
             $parameters = [...array_map($local->parameter(...), $helper->parameters), 'int* status'];
             $code = (new StatementEmitter($local, 'return %s;'))->block($helper->body);
             $declarations = $local->declarations();

@@ -7,6 +7,7 @@ namespace Photon\Codegen\Cuda;
 use Photon\Memory\FloatType;
 use Photon\Memory\IntegerType;
 use Photon\Compiler\IR;
+use Photon\Compiler\Semantic\PairExtrema;
 use Photon\Compiler\TypeSystem\ScalarType;
 
 /** Per-kernel names and declarations, in first-use order. */
@@ -29,11 +30,11 @@ final class Symbols
     public readonly string $element;
 
     /**
-     * @param int $php PHP_VERSION_ID whose min and max semantics CUDA follows.
+     * @param bool|null $frameless Whether two-argument min and max follow PHP's frameless calls; null follows this process.
      */
     public function __construct(
         public readonly FloatType|IntegerType $type = FloatType::Float64,
-        public readonly int $php = PHP_VERSION_ID,
+        private readonly ?bool $frameless = null,
     ) {
         $this->scalar = $type === FloatType::Float32 ? 'float' : 'double';
         $this->element = self::element($type);
@@ -65,14 +66,14 @@ final class Symbols
      * emitted once before the kernel.
      *
      * Both keep the running result a unless comparing the next operand b
-     * selects it. They differ from PHP's two-argument calls in PHP 8.4,
-     * which compiles those to frameless calls that compare a with b. The
-     * rules differ only for NaN and signed zeros. CUDA follows the PHP
-     * version that compiles the kernel, so CUDA and the CPU backend agree.
+     * selects it. PHP compiles two-argument calls to frameless calls that
+     * compare a with b, unless an extension such as Xdebug disables them.
+     * The rules differ only for NaN and signed zeros. CUDA follows the
+     * process that compiles the kernel, so CUDA and the CPU backend agree.
      */
     public function extremum(string $name, int $operands): string
     {
-        $helper = $this->php < 80500 && $operands === 2 ? "{$name}2" : $name;
+        $helper = $operands === 2 && ($this->frameless ?? PairExtrema::frameless()) ? "{$name}2" : $name;
         $this->helpers[$helper] = true;
         return "photon_$helper";
     }

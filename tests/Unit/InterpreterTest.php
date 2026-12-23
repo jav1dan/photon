@@ -54,6 +54,26 @@ final class InterpreterTest extends TestCase
         $runtime->map('Second\divide', $x, $runtime->upload([1.0, 0.0, 1.0]));
     }
 
+    public function testMinAndMaxMatchPhpForNanAndSignedZeros(): void
+    {
+        $x = [-2.5, NAN, 0.0, -0.0, 1.0];
+        $y = [NAN, -2.5, -0.0, 0.0, 2.0];
+        $bits = static fn (array $values): array => array_map(
+            static fn (mixed $v): string => is_float($v) && is_nan($v) ? 'nan' : var_export($v, true),
+            $values,
+        );
+        foreach ([FloatType::Float32, FloatType::Float64] as $type) {
+            $runtime = new Runtime(new CpuBackend($type));
+            $a = $runtime->upload($x);
+            $b = $runtime->upload($y);
+            self::assertSame($bits(array_map(\Second\largest(...), $x, $y)), $bits($runtime->map('Second\largest', $a, $b)->toArray()));
+            self::assertSame(
+                $bits(array_map(\Second\smallest(...), $x, $y, $x)),
+                $bits($runtime->map('Second\smallest', $a, $b, $a)->toArray()),
+            );
+        }
+    }
+
     public function testFloat32SumsRoundInTheCudaOrder(): void
     {
         $runtime = new Runtime(new CpuBackend(FloatType::Float32));
