@@ -1,0 +1,10 @@
+# Left out of Composer and source archives.
+/.gitattributes export-ignore
+/.github export-ignore
+/.gitignore export-ignore
+/.php-cs-fixer.dist.php export-ignore
+/docs/benchmarks export-ignore
+/docs/images export-ignore
+/phpstan.neon export-ignore
+/phpunit.xml export-ignore
+/tests export-ignore
