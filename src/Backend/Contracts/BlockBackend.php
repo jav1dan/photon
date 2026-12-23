@@ -7,7 +7,7 @@ namespace Photon\Backend\Contracts;
 use Photon\Memory\Buffer;
 use Photon\Runtime\Reduction;
 
-/** Scans, histograms and sorts over whole buffers. */
+/** Scans, histograms, sorts and gathers over whole buffers. */
 interface BlockBackend
 {
     /**
@@ -21,4 +21,10 @@ interface BlockBackend
 
     /** Sort ascending and keep equal elements in input order. */
     public function sort(Buffer $values): Buffer;
+
+    /** The UInt32 input positions of the elements in the order of sort(). */
+    public function argsort(Buffer $values): Buffer;
+
+    /** Element k of the result is the element of $values at integer $indexes[k]. */
+    public function gather(Buffer $values, Buffer $indexes): Buffer;
 }

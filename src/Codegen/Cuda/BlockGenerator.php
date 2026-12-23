@@ -10,7 +10,7 @@ use Photon\Runtime\Reduction;
 
 /**
  * Block algorithms that cooperate through shared memory: inclusive scans,
- * histograms and a stable radix sort. Every kernel runs 256-thread blocks.
+ * histograms and a stable radix sort, also of indexes. Gathers complete them. Every kernel runs 256-thread blocks.
  *
  * A scan tile holds 2,048 elements: each thread combines eight contiguous
  * elements in order, the block scans the thread totals in shared memory
@@ -94,10 +94,22 @@ final class BlockGenerator
      * < INF < NaN. The count entry writes digit-major tile counts, the _acc
      * and _add entries scan them, and _scatter ranks equal digits with warp
      * ballots, so equal keys keep their input order.
+     *
+     * With $indexes, each pass also moves the UInt32 input position of its
+     * element. The first pass has no positions to read and takes i, and the
+     * last one has no keys to write, so each gets a null pointer.
      */
-    public function sort(FloatType|IntegerType $type): string
+    public function sort(FloatType|IntegerType $type, bool $indexes = false): string
     {
-        $entry = ReductionGenerator::entry('photon_sort', $type);
+        $entry = ReductionGenerator::entry($indexes ? 'photon_argsort' : 'photon_sort', $type);
+        $parameters = $indexes ? "\n    const unsigned int* from,\n    unsigned int* to," : '';
+        $store = $indexes ? <<<'CUDA'
+        {
+                        unsigned long long at = start[digit] + before + __popc(peers & ((1u << lane) - 1u));
+                        if (out) out[at] = x;
+                        to[at] = from ? from[i] : (unsigned int)i;
+                    }
+        CUDA : 'out[start[digit] + before + __popc(peers & ((1u << lane) - 1u))] = x;';
         $element = Symbols::element($type);
         $key = match ($type) {
             IntegerType::UInt8, IntegerType::UInt32, IntegerType::UInt64 => '(unsigned long long)x',
@@ -135,7 +147,7 @@ final class BlockGenerator
         $scan
         extern "C" __global__ void {$entry}_scatter(
             const $element* input0,
-            $element* out,
+            $element* out,$parameters
             const unsigned long long* counts,
             const unsigned long long* offsets,
             unsigned long long n,
@@ -166,7 +178,7 @@ final class BlockGenerator
                 if (valid) {
                     unsigned int before = 0;
                     for (unsigned int w = 0; w < warp; ++w) before += warps[w][digit];
-                    out[start[digit] + before + __popc(peers & ((1u << lane) - 1u))] = x;
+                    $store
                 }
                 __syncthreads();
                 unsigned int total = 0;
@@ -174,6 +186,43 @@ final class BlockGenerator
                 start[threadIdx.x] += total;
                 __syncthreads();
             }
+        }
+
+        CUDA;
+    }
+
+    /**
+     * A map over indexes, input0, that reads elements of the value table,
+     * input1 with its length in input2. Elements move as raw bits. Indexes
+     * outside the values set status 9.
+     */
+    public function gather(FloatType|IntegerType $values, IntegerType $indexes): string
+    {
+        [$entry, $element] = match ($values->width()) {
+            1 => ['photon_map_u8', 'unsigned char'],
+            4 => ['photon_map_f32', 'unsigned int'],
+            8 => ['photon_map', 'unsigned long long'],
+        };
+        $index = Symbols::element($indexes);
+        // Negative indexes widen to values above every length.
+        $wide = ReductionGenerator::widen($indexes, 'input0[i]');
+        return <<<CUDA
+        extern "C" __global__ void {$entry}_bts(
+            const $index* input0,
+            const $element* input1,
+            unsigned long long input2,
+            $element* out,
+            unsigned long long n,
+            int* status)
+        {
+            unsigned long long i = (unsigned long long)blockIdx.x * blockDim.x + threadIdx.x;
+            if (i >= n) return;
+            unsigned long long k = $wide;
+            if (k >= input2) {
+                atomicExch(status, 9);
+                return;
+            }
+            out[i] = input1[k];
         }
 
         CUDA;

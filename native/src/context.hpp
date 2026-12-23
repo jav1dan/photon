@@ -64,7 +64,8 @@ public:
     Histogram,
     Sort,
     Matmul,
-    Transpose
+    Transpose,
+    ArgSort
   };
   CUfunction kernel = nullptr;
   // Compaction only: block offset scan and stable scatter entries. Sorts

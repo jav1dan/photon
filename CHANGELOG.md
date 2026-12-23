@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- `Runtime::argsort()` returns the UInt32 input positions of the elements in
+  sorted order, and `Runtime::gather()` reads a buffer at integer indexes, so
+  one buffer can order others. Both run on CUDA and the CPU backend. The
+  native library gains `photon_argsort` and the module kind
+  `PHOTON_MODULE_ARGSORT`. The native ABI is version 5: rebuild
+  `libphoton.so`.
+
+### Compatibility
+
+- `BlockBackend` implementations need `argsort()` and `gather()`.
+
 ## [0.4.0](https://github.com/jav1dan/photon/releases/tag/v0.4.0)
 
 PHoton 0.4.0 adds matrices, batches, early returns, the ternary operator,

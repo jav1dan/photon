@@ -180,6 +180,22 @@ final class Resources
         }
     }
 
+    /** Validate the indexes of a gather and return their type. */
+    public static function indexes(Buffer $indexes): IntegerType
+    {
+        return $indexes->type instanceof IntegerType
+            ? $indexes->type
+            : throw new BufferException('Gather takes an integer buffer of indexes');
+    }
+
+    /** Positions of a sort are UInt32 values. */
+    public static function sortable(Buffer $values): void
+    {
+        if ($values->count() > 1 << 32) {
+            throw new BufferException('Argsort takes at most 4294967296 elements');
+        }
+    }
+
     /** @return B */
     public function data(Buffer $input): int|string
     {

@@ -22,6 +22,7 @@ photon_id scan(Context &context, const Module &module, Buffer &input);
 photon_id histogram(Context &context, const Module &module, Buffer &input,
                     photon_id bins);
 photon_id sort(Context &context, const Module &module, Buffer &input);
+photon_id argsort(Context &context, const Module &module, Buffer &input);
 photon_id matmul(Context &context, const Module &module, Buffer &a, Buffer &b,
                  photon_id m, photon_id n, photon_id k);
 photon_id transpose(Context &context, const Module &module, Buffer &input,

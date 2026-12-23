@@ -53,8 +53,8 @@ native barrier and returns immediately on CPU.
 ## Batches
 
 `Runtime::batch()` runs a callback with deferred launches. Inside it,
-`map()`, `reduce()`, `mapReduce()`, `scan()`, `histogram()`, `sort()` and
-the `BigIntegers` operations queue their kernels and return at once, so
+`map()`, `reduce()`, `mapReduce()`, `scan()`, `histogram()`, `sort()`,
+`argsort()`, `gather()` and the `BigIntegers` operations queue their kernels and return at once, so
 consecutive launches run back to back and PHP code between them overlaps
 with the GPU. `filter()` and `compact()` still wait for their element
 counts. The callback's return value is returned.

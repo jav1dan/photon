@@ -494,6 +494,37 @@ final class CpuRuntimeTest extends TestCase
         }
     }
 
+    public function testArgsortsAndGathers(): void
+    {
+        $runtime = new Runtime(new CpuBackend());
+        // Equal keys keep their input order.
+        $prices = $runtime->upload([2.5, 1.0, 2.5, -1.0]);
+        $order = $runtime->argsort($prices);
+        self::assertSame(IntegerType::UInt32, $order->type);
+        self::assertSame([3, 1, 0, 2], $order->toArray());
+        self::assertSame([40, 20, 10, 30], $runtime->gather($runtime->upload([10, 20, 30, 40], IntegerType::Int32), $order)->toArray());
+        self::assertSame([3, 1, 0, 2], $runtime->argsort($runtime->upload([-1, 1, -1, 0], IntegerType::UInt64))->toArray());
+        self::assertSame([], $runtime->argsort($runtime->upload([]))->toArray());
+        // Any integer type indexes, and indexes may repeat.
+        $picked = $runtime->gather($runtime->upload([7, 8], IntegerType::UInt8), $runtime->upload([1, 1, 0], IntegerType::Int64));
+        self::assertSame(IntegerType::UInt8, $picked->type);
+        self::assertSame([8, 8, 7], $picked->toArray());
+        self::assertSame([], $runtime->gather($prices, $runtime->upload([], IntegerType::UInt32))->toArray());
+
+        foreach ([
+            [static fn () => $runtime->gather($prices, $runtime->upload([4], IntegerType::UInt8)), 'Gather index outside the values'],
+            [static fn () => $runtime->gather($prices, $runtime->upload([-1], IntegerType::Int32)), 'Gather index outside the values'],
+            [static fn () => $runtime->gather($prices, $prices), 'Gather takes an integer buffer of indexes'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+    }
+
     public function testBigIntegers(): void
     {
         $runtime = new Runtime(new CpuBackend());

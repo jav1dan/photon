@@ -55,7 +55,7 @@ void output(photon_id *out) {
 }
 } // namespace
 
-int photon_abi_version() { return 4; }
+int photon_abi_version() { return 5; }
 const char *photon_last_error() { return fallback ? fallback : error.c_str(); }
 
 int photon_device_count(int *out) {
@@ -198,6 +198,14 @@ int photon_sort(photon_context *token, photon_id module, photon_id input,
   return active(token, [&](Context &ctx) {
     output(out);
     *out = sort(ctx, ctx.modules.get(module), ctx.buffers.get(input));
+  });
+}
+
+int photon_argsort(photon_context *token, photon_id module, photon_id input,
+                   photon_id *out) {
+  return active(token, [&](Context &ctx) {
+    output(out);
+    *out = argsort(ctx, ctx.modules.get(module), ctx.buffers.get(input));
   });
 }
 
@@ -374,7 +382,7 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
     require(entry && *entry, "Missing entry name");
     require(layout, "Missing argument layout");
     require(width == 1 || width == 4 || width == 8, "Invalid element width");
-    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_TRANSPOSE,
+    require(kind >= PHOTON_MODULE_MAP && kind <= PHOTON_MODULE_ARGSORT,
             "Invalid module kind");
     std::string kinds(layout);
     check_layout(kinds);
@@ -389,7 +397,7 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
       names.push_back(name + "_fold");
     if (kind == PHOTON_MODULE_SCAN)
       names.insert(names.end(), {name + "_acc", name + "_add"});
-    if (kind == PHOTON_MODULE_SORT)
+    if (kind == PHOTON_MODULE_SORT || kind == PHOTON_MODULE_ARGSORT)
       names.insert(names.end(), {name + "_scatter", name + "_counts_acc",
                                  name + "_counts_add"});
     std::string text(ptx);
@@ -402,7 +410,7 @@ int photon_module_load_entry(photon_context *token, const char *ptx,
         Module::Kind::Compaction,   Module::Kind::MapReduction,
         Module::Kind::Scan,         Module::Kind::Histogram,
         Module::Kind::Sort,         Module::Kind::Matmul,
-        Module::Kind::Transpose};
+        Module::Kind::Transpose,    Module::Kind::ArgSort};
     auto loaded = std::make_unique<Module>(text, ctx.device, name.c_str(),
                                            kinds, modules[kind]);
     loaded->width = width;

@@ -70,6 +70,8 @@ const char *failure_message(int failure) {
     return "Histogram value outside the bins in CUDA kernel";
   case 8:
     return "BigInt operand not below the modulus in CUDA kernel";
+  case 9:
+    return "Gather index outside the values in CUDA kernel";
   default:
     return "Division by zero in CUDA kernel";
   }

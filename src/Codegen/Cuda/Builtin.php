@@ -11,6 +11,8 @@ enum Builtin
     case Scan;
     case Histogram;
     case Sort;
+    case ArgSort;
+    case Gather;
     case Multiword;
     case Matmul;
     case Transpose;

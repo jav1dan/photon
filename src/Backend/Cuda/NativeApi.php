@@ -43,6 +43,7 @@ interface NativeApi
     public function photon_histogram(CData $ctx, int $module, int $input, int $bins, CData $out): int;
 
     public function photon_sort(CData $ctx, int $module, int $input, CData $out): int;
+    public function photon_argsort(CData $ctx, int $module, int $input, CData $out): int;
     public function photon_compaction_load(CData $ctx, string $ptx, CData $out): int;
     public function photon_compact(CData $ctx, int $module, int $values, int $mask, CData $out, CData $count): int;
     public function photon_filter_load(CData $ctx, string $ptx, string $layout, CData $out): int;

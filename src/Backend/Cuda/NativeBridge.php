@@ -39,7 +39,7 @@ use Photon\Runtime\KernelDefinition;
 final class NativeBridge
 {
     /** Version of native/include/photon.h. Raise it with every change to the C API. */
-    public const int ABI = 4;
+    public const int ABI = 5;
 
     /** @var NativeApi */
     private readonly object $api;
@@ -216,7 +216,7 @@ final class NativeBridge
             // A reduction takes one input; compaction takes values and a mask.
             $types = [$types[0] ?? Resources::precision($this->type)];
             Resources::reducible($types[0], $this->type, $kernel);
-        } elseif ($kernel instanceof Builtin && $kernel !== Builtin::Compaction) {
+        } elseif ($kernel instanceof Builtin && $kernel !== Builtin::Compaction && $kernel !== Builtin::Gather) {
             $types = [$types[0] ?? $this->type];
         } elseif ($kernel instanceof Builtin) {
             $values = $types[0] ?? $this->type;
@@ -238,6 +238,11 @@ final class NativeBridge
                 $kernel === Builtin::Scan => (new BlockGenerator())->scan($fused ?? throw new \LogicException('Missing scan operation'), $input ?? $type),
                 $kernel === Builtin::Histogram => (new BlockGenerator())->histogram($input instanceof IntegerType ? $input : throw new \LogicException('Histograms count integers')),
                 $kernel === Builtin::Sort => (new BlockGenerator())->sort($input ?? $type),
+                $kernel === Builtin::ArgSort => (new BlockGenerator())->sort($input ?? $type, true),
+                $kernel === Builtin::Gather => (new BlockGenerator())->gather(
+                    $input ?? $type,
+                    $types[1] instanceof IntegerType ? $types[1] : throw new \LogicException('Gathers take integer indexes'),
+                ),
                 $kernel === Builtin::Matmul => (new MatrixGenerator())->matmul($input instanceof FloatType ? $input : throw new \LogicException('Matrix products take floats')),
                 $kernel === Builtin::Transpose => (new MatrixGenerator())->transpose($input ?? $type),
                 $kernel instanceof Builtin => (new CompactionGenerator())->generate(...($pair ?? throw new \LogicException('Missing compaction types'))),
@@ -465,6 +470,29 @@ final class NativeBridge
         $out = $this->api->new('photon_id[1]');
         $this->check($this->api->photon_sort($this->context, $module, $input, $out));
         return $this->id($out);
+    }
+
+    /** The UInt32 input positions of the elements in sorted order. */
+    public function argsort(int $input, FloatType|IntegerType $type): int
+    {
+        $program = $this->compile(Builtin::ArgSort, types: [$type]);
+        $module = $this->module($program, ReductionGenerator::entry('photon_argsort', $type), '', 9, IntegerType::UInt32->width());
+        $out = $this->api->new('photon_id[1]');
+        $this->check($this->api->photon_argsort($this->context, $module, $input, $out));
+        return $this->id($out);
+    }
+
+    /** Read the values at nonempty integer indexes, as a map over the indexes. */
+    public function gather(int $values, int $length, int $indexes, FloatType|IntegerType $type, IntegerType $index): int
+    {
+        $program = $this->compile(Builtin::Gather, layout: 'bts', types: [$type, $index]);
+        $key = $program->key->hash;
+        if (!isset($this->modules[$key])) {
+            $module = $this->api->new('photon_id[1]');
+            $this->check($this->api->photon_map_load($this->context, $program->ptx, 'bts', $type->width(), $module));
+            $this->modules[$key] = $this->id($module);
+        }
+        return $this->launch($this->modules[$key], [$indexes, $values, new IntegerArgument($length)]);
     }
 
     /**

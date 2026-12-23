@@ -278,6 +278,25 @@ final class CudaBackend implements Backend, MapReductionBackend, FilterBackend, 
         return $this->buffer($this->bridge->sort($id, $values->type), $values->count(), $values->type);
     }
 
+    public function argsort(Buffer $values): Buffer
+    {
+        $id = $this->resources->data($values);
+        Resources::sortable($values);
+        return $this->buffer($this->bridge->argsort($id, $values->type), $values->count(), IntegerType::UInt32);
+    }
+
+    public function gather(Buffer $values, Buffer $indexes): Buffer
+    {
+        $data = $this->resources->data($values);
+        $positions = $this->resources->data($indexes);
+        $type = Resources::indexes($indexes);
+        if ($indexes->count() === 0) {
+            return $this->allocate(0, $values->type);
+        }
+        $id = $this->bridge->gather($data, $values->count(), $positions, $values->type, $type);
+        return $this->buffer($id, $indexes->count(), $values->type);
+    }
+
     public function multiword(string $operation, int $limbs, int $count, Buffer ...$operands): Buffer
     {
         // A per-element operand is a buffer; a broadcast one, and the

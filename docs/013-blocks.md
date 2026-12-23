@@ -1,7 +1,7 @@
 # Block algorithms
 
-`Runtime::scan()`, `histogram()` and `sort()` run on backends that
-implement `BlockBackend`: CUDA and the CPU backend. Each returns a new
+`Runtime::scan()`, `histogram()`, `sort()`, `argsort()` and `gather()` run
+on backends that implement `BlockBackend`: CUDA and the CPU backend. Each returns a new
 buffer and leaves its input unchanged. Every CUDA kernel runs 256-thread
 blocks that cooperate through shared memory.
 
@@ -55,11 +55,45 @@ and the round order keeps equal digits in input order. Passes alternate
 between the result and a temporary buffer so that the last pass writes
 the result. The CPU backend sorts by the same keys.
 
+## Argsort and gather
+
+`argsort($values)` returns the input positions of the elements in the order
+of `sort()`, as a UInt32 buffer. `gather($values, $indexes)` returns a
+buffer of the type of `$values` whose element k is the element at
+`$indexes[k]`. Together they order buffers by a key:
+
+```php
+$order = $runtime->argsort($prices);
+$cheapest = $runtime->gather($names, $order);
+```
+
+Argsort takes every element type and at most 2^32 elements. Each radix pass
+moves the position with its key. The first pass takes the positions from the
+element index, and the last one writes no keys. Besides the result it needs
+two temporary copies of the keys and one of the positions, or none of them
+for UInt8. Equal keys keep their input order, so sorting by several keys
+means gathering and sorting from the least significant key to the most
+significant one.
+
+Indexes may have any integer type, any length and repeated values. An index
+outside the values raises KernelExecutionException. Elements move as raw
+bits. On CUDA a gather is a map over the indexes that reads the values as a
+[lookup table](type-system.md#lookup-tables).
+
 ## Performance
 
 On an RTX 3060 with 50 million elements, a UInt32 scan takes 7.9 ms and
 a Float64 or Int64 scan 9 ms. A UInt32 sort takes 27 ms and a Float64 or
 Int64 sort 61 ms. A 256-bin histogram takes 0.9 ms.
+
+The time of a sort depends on the distribution of the digits. Medians for
+50 million elements of random bits, with random positions for the gather:
+
+| Type | sort | argsort | gather |
+|---|---:|---:|---:|
+| UInt8 | 10 ms | 12 ms | 6.5 ms |
+| UInt32 | 41 ms | 76 ms | 16 ms |
+| Float64 | 106 ms | 207 ms | 17 ms |
 
 ## Native interface
 
@@ -70,3 +104,7 @@ module defines `entry`, `entry_acc` and `entry_add`; a sort module
 defines `entry`, `entry_scatter`, `entry_counts_acc` and
 `entry_counts_add`. Error status 7 reports a histogram value outside the
 bins.
+
+ABI 5 adds `PHOTON_MODULE_ARGSORT`, whose modules define the entries of a
+sort module, and `photon_argsort`. Error status 9 reports a gather index
+outside the values.

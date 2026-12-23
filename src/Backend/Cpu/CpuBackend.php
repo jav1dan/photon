@@ -381,6 +381,50 @@ final class CpuBackend implements Backend, CompactionBackend, ReductionBackend, 
         return $this->uploadBinary($bytes, $type);
     }
 
+    public function argsort(Buffer $values): Buffer
+    {
+        $type = $values->type;
+        $data = (string) $this->resources->data($values);
+        Resources::sortable($values);
+        [$format, $flip] = match ($type) {
+            FloatType::Float32 => ['l*', 0x7FFFFFFF],
+            FloatType::Float64 => ['q*', PHP_INT_MAX],
+            default => [null, 0],
+        };
+        if ($format === null) {
+            /** @var list<int> $keys */
+            $keys = $type->decode($data);
+            if ($type === IntegerType::UInt64) {
+                $keys = array_map(static fn (int $v): int => $v ^ PHP_INT_MIN, $keys);
+            }
+        } else {
+            /** @var array<int> $words */
+            $words = $data === '' ? [] : unpack($format, $data);
+            // The keys of sort(), so NaN and signed zeros order alike.
+            $keys = array_map(static fn (int $v): int => $v >= 0 ? $v : $v ^ $flip, array_values($words));
+        }
+        // PHP sorts are stable.
+        asort($keys);
+        return $this->upload(array_keys($keys), IntegerType::UInt32);
+    }
+
+    public function gather(Buffer $values, Buffer $indexes): Buffer
+    {
+        $data = (string) $this->resources->data($values);
+        $positions = (string) $this->resources->data($indexes);
+        $width = $values->type->width();
+        $count = $values->count();
+        $result = '';
+        /** @var int $index */
+        foreach (Resources::indexes($indexes)->decode($positions) as $index) {
+            if ($index < 0 || $index >= $count) {
+                throw new KernelExecutionException('Gather index outside the values');
+            }
+            $result .= substr($data, $index * $width, $width);
+        }
+        return $this->uploadBinary($result, $values->type);
+    }
+
     /**
      * Integer operations are associative, so any order matches CUDA. Sums
      * wrap modulo 2^64.

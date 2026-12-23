@@ -1,6 +1,6 @@
 #pragma once
 
-/* ABI 4. Single-threaded Linux x86-64 CLI. All sizes are element counts
+/* ABI 5. Single-threaded Linux x86-64 CLI. All sizes are element counts
  * unless named bytes. IDs are opaque and belong to their creating context. */
 typedef struct photon_context photon_context;
 typedef unsigned long long photon_id;
@@ -95,13 +95,16 @@ int photon_map_reduce_load(photon_context *ctx, const char *ptx,
  * histogram counts integer values in [0, bins) into bins 64-bit counters
  * and fails on other values. A sort returns the elements in ascending key
  * order and keeps equal keys in input order; the module width must match
- * the input. */
+ * the input. An argsort returns the 32-bit input positions of the elements
+ * in that order, for at most 2^32 elements and a module width of 4. */
 int photon_scan(photon_context *ctx, photon_id module, photon_id input,
                 photon_id *out);
 int photon_histogram(photon_context *ctx, photon_id module, photon_id input,
                      photon_id bins, photon_id *out);
 int photon_sort(photon_context *ctx, photon_id module, photon_id input,
                 photon_id *out);
+int photon_argsort(photon_context *ctx, photon_id module, photon_id input,
+                   photon_id *out);
 /* Row-major matrices: out = a b for a of m x k and b of k x n, with a
  * matmul module of their element type. */
 int photon_matmul(photon_context *ctx, photon_id module, photon_id a,
@@ -122,12 +125,13 @@ typedef enum {
   PHOTON_MODULE_HISTOGRAM = 5,
   PHOTON_MODULE_SORT = 6,
   PHOTON_MODULE_MATMUL = 7,
-  PHOTON_MODULE_TRANSPOSE = 8
+  PHOTON_MODULE_TRANSPOSE = 8,
+  PHOTON_MODULE_ARGSORT = 9
 } photon_module_kind;
 
 /* Load any generated module by its entry name. Compaction modules also
  * define entry_scan and entry_scatter, map-reduction modules entry_fold,
- * scan modules entry_acc and entry_add, and sort modules entry_scatter,
+ * scan modules entry_acc and entry_add, and sort and argsort modules entry_scatter,
  * entry_counts_acc and entry_counts_add. Outputs and reduction passes have width bytes per element
  * (1, 4 or 8). Layouts follow photon_module_load_layout; reductions take
  * an empty layout. Launch with the operation that matches the kind. */

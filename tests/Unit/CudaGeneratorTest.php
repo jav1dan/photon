@@ -241,6 +241,15 @@ final class CudaGeneratorTest extends TestCase
             self::assertStringContainsString($needle, $sort);
         }
         self::assertStringContainsString('^ 0x80000000u', $generator->sort(IntegerType::Int32));
+        self::assertStringNotContainsString('from', $sort);
+        $argsort = $generator->sort(IntegerType::UInt8, true);
+        foreach (['photon_argsort_uint8(', 'photon_argsort_uint8_scatter(', 'photon_argsort_uint8_counts_add(', 'to[at] = from ? from[i] : (unsigned int)i;'] as $needle) {
+            self::assertStringContainsString($needle, $argsort);
+        }
+        $gather = $generator->gather(FloatType::Float32, IntegerType::Int32);
+        foreach (['void photon_map_f32_bts(', 'const unsigned int* input1', '(unsigned long long)(long long)(input0[i])', 'atomicExch(status, 9);'] as $needle) {
+            self::assertStringContainsString($needle, $gather);
+        }
         self::assertStringContainsString('atomicExch(status, 7);', $generator->histogram(IntegerType::UInt8));
         $this->expectException(\InvalidArgumentException::class);
         $generator->scan(Reduction::BitAnd, FloatType::Float64);

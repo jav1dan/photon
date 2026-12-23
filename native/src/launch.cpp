@@ -70,13 +70,13 @@ Module::Module(const std::string &ptx, const photon_device &device,
       require(threads == 256, "Expected 256-thread blocks");
     if (kind == Kind::Reduction || kind == Kind::Scan ||
         kind == Kind::Histogram || kind == Kind::Sort ||
-        kind == Kind::Transpose)
+        kind == Kind::Transpose || kind == Kind::ArgSort)
       require(arity == 1, "Invalid block operation signature");
     if (kind == Kind::Matmul)
       require(arity == 2, "Invalid matrix product signature");
-    if (kind == Kind::Scan || kind == Kind::Sort) {
+    if (kind == Kind::Scan || kind == Kind::Sort || kind == Kind::ArgSort) {
       std::string name(entry);
-      if (kind == Kind::Sort) {
+      if (kind != Kind::Scan) {
         check(api.function(&scatter, handle, (name + "_scatter").c_str()));
         name += "_counts";
       }
@@ -461,6 +461,64 @@ photon_id sort(Context &context, const Module &module, Buffer &input) {
   result->initialized = true;
   return context.buffers.store(std::move(result));
 }
+
+// The passes of sort, moving a 32-bit input position with each key. The
+// first pass takes the positions from the element index and the last one
+// writes no keys. Positions alternate so that the last pass writes the
+// result; keys alternate between two temporaries.
+photon_id argsort(Context &context, const Module &module, Buffer &input) {
+  require(module.kind == Module::Kind::ArgSort, "Expected argsort module");
+  require(input.initialized, "Uninitialized input buffer");
+  constexpr unsigned position = 4;
+  require(module.output_width(position) == position, "Argsort width mismatch");
+  const auto &api = driver();
+  auto width = input.width;
+  auto count = input.count;
+  require(count <= (photon_id{1} << 32), "Argsort input too large");
+  auto result = std::make_unique<Buffer>(count, position, &context.pool);
+  if (count) {
+    auto blocks = (count + scan_tile - 1) / scan_tile;
+    require(blocks <= static_cast<unsigned>(context.device.max_grid_x),
+            "Sort grid too large");
+    Passes passes;
+    auto digits = blocks * 256;
+    auto counts = pass(context, passes, digits, 8);
+    auto offsets = pass(context, passes, digits, 8);
+    CUdeviceptr keys[2] = {}, positions = 0;
+    if (width > 1) {
+      positions = pass(context, passes, count, position);
+      for (auto &key : keys)
+        key = pass(context, passes, count, width);
+    }
+    auto source = input.ptr;
+    CUdeviceptr from = 0;
+    for (unsigned p = 0; p < width; ++p) {
+      CUdeviceptr target = p + 1 < width ? keys[p % 2] : 0;
+      auto to = (width - 1 - p) % 2 == 0 ? result->ptr : positions;
+      photon_id shift = 8 * p;
+      {
+        void *args[] = {&source, &counts, &count, &shift};
+        check(api.launch(module.kernel, static_cast<unsigned>(blocks), 1, 1,
+                         256, 1, 1, 0, nullptr, args, nullptr));
+      }
+      scan_level(context, module, module.fold, counts, offsets, digits, 8,
+                 passes);
+      {
+        void *args[] = {&source, &target,  &from,  &to,
+                        &counts, &offsets, &count, &shift};
+        check(api.launch(module.scatter, static_cast<unsigned>(blocks), 1, 1,
+                         256, 1, 1, 0, nullptr, args, nullptr));
+      }
+      source = target;
+      from = to;
+    }
+    if (!context.deferred)
+      check(api.sync());
+  }
+  result->initialized = true;
+  return context.buffers.store(std::move(result));
+}
+
 // C = A B for row-major A of m x k and B of k x n. A block of 256
 // threads computes a 64 x 64 tile of C.
 photon_id matmul(Context &context, const Module &module, Buffer &a, Buffer &b,

@@ -802,6 +802,61 @@ final class CudaMapTest extends TestCase
         }
     }
 
+    public function testOrderingBuffersMatchesTheCpu(): void
+    {
+        mt_srand(59);
+        $specials = [0.0, -0.0, INF, -INF, NAN, -NAN, 1e-310, -1e-310];
+        $gpu = $this->runtime();
+        $cpu = new Runtime(new CpuBackend());
+        foreach ([0, 1, 7, 2049, 70001] as $length) {
+            $payload = $length === 0 ? [] : range(0, $length - 1);
+            foreach ([...FloatType::cases(), ...IntegerType::cases()] as $type) {
+                // Few distinct values, so that equal keys test the stability.
+                $values = [];
+                for ($k = 0; $k < $length; ++$k) {
+                    $values[] = $type instanceof IntegerType
+                        ? $type->wrap(($k % 3 === 0 ? mt_rand(PHP_INT_MIN, PHP_INT_MAX) : mt_rand(-20, 20)))
+                        : ($k % 5 === 0 ? $specials[mt_rand(0, 7)] : (float) mt_rand(-20, 20));
+                }
+                $keys = $gpu->upload($values, $type);
+                $order = $gpu->argsort($keys);
+                self::assertSame(IntegerType::UInt32, $order->type);
+                self::assertSame($cpu->argsort($cpu->upload($values, $type))->toArray(), $order->toArray(), "$length $type->name");
+                self::assertSame($gpu->sort($keys)->toBinary(), $gpu->gather($keys, $order)->toBinary(), "$length $type->name");
+                self::assertSame($order->toArray(), $gpu->gather($gpu->upload($payload, IntegerType::Int64), $order)->toArray());
+            }
+            foreach (IntegerType::cases() as $type) {
+                $indexes = [];
+                for ($k = 0; $k < $length; ++$k) {
+                    $indexes[] = ($k * 7) % max(1, min($length, 256));
+                }
+                self::assertSame(
+                    $cpu->gather($cpu->upload($payload, IntegerType::Int32), $cpu->upload($indexes, $type))->toArray(),
+                    $gpu->gather($gpu->upload($payload, IntegerType::Int32), $gpu->upload($indexes, $type))->toArray(),
+                    "$length $type->name",
+                );
+            }
+        }
+        $x = $gpu->upload([3.0, 1.0, 2.0]);
+        self::assertSame([1.0, 2.0, 3.0], $gpu->batch(static fn (Runtime $r) => $r->gather($x, $r->argsort($x)))->toArray());
+        foreach ([
+            [static fn () => $gpu->gather($x, $gpu->upload([0, 3], IntegerType::UInt8)), 'Gather index outside the values in CUDA kernel'],
+            [static fn () => $gpu->gather($x, $gpu->upload([-1], IntegerType::Int32)), 'Gather index outside the values in CUDA kernel'],
+            [static fn () => $gpu->gather($gpu->upload([]), $gpu->upload([0], IntegerType::Int64)), 'Gather index outside the values in CUDA kernel'],
+            [static fn () => $gpu->batch(static fn (Runtime $r) => $r->gather($x, $r->upload([3], IntegerType::UInt32))), 'Gather index outside the values in CUDA kernel'],
+            [static fn () => $gpu->gather($x, $x), 'Gather takes an integer buffer of indexes'],
+        ] as [$call, $message]) {
+            try {
+                $call();
+                self::fail("Expected: $message");
+            } catch (\Photon\Exception\PhotonException $error) {
+                self::assertStringContainsString($message, $error->getMessage());
+            }
+        }
+        // A failed gather leaves the runtime usable.
+        self::assertSame([2.0], $gpu->gather($x, $gpu->upload([2], IntegerType::UInt8))->toArray());
+    }
+
     public function testEarlyReturnsAndTernariesMatchTheCpu(): void
     {
         mt_srand(71);

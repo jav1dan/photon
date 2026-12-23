@@ -198,6 +198,26 @@ final readonly class Runtime
     }
 
     /**
+     * The UInt32 input positions of the elements in the order of sort():
+     * gather($values, argsort($values)) equals sort($values), and gathering
+     * other buffers with the same positions reorders them alongside.
+     */
+    public function argsort(Buffer $values): Buffer
+    {
+        return $this->blocks()->argsort($values);
+    }
+
+    /**
+     * Element k of the result is the element of $values at $indexes[k]. The
+     * indexes are an integer buffer of any length and may repeat. An index
+     * outside the values raises an error.
+     */
+    public function gather(Buffer $values, Buffer $indexes): Buffer
+    {
+        return $this->blocks()->gather($values, $indexes);
+    }
+
+    /**
      * Upload a matrix given as a list of rows of equal length. Without a
      * type, the matrix has the backend's element type.
      *
@@ -272,7 +292,7 @@ final readonly class Runtime
     private function blocks(): BlockBackend
     {
         if (!$this->backend instanceof BlockBackend) {
-            throw new KernelExecutionException('Backend does not support scans, histograms and sorts');
+            throw new KernelExecutionException('Backend does not support scans, histograms, sorts and gathers');
         }
         return $this->backend;
     }
@@ -326,8 +346,8 @@ final readonly class Runtime
 
     /**
      * Run $work with deferred launches: map(), reduce(), mapReduce(),
-     * scan(), histogram(), sort() and the BigIntegers operations return
-     * their buffers without waiting for the GPU, so consecutive operations
+     * scan(), histogram(), sort(), argsort(), gather() and the BigIntegers
+     * operations return their buffers without waiting for the GPU, so consecutive operations
      * queue back to back and PHP code between them overlaps with the GPU.
      * Operations keep their order, and buffers may be passed on, released
      * or downloaded at any time. A download waits for the queue.

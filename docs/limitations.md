@@ -19,8 +19,8 @@
 - Filter and compaction keep values in input order. CUDA filters evaluate
   the predicate twice per element. Backends without a fused filter, such
   as the CPU, build a temporary mask.
-- Sorts are ascending and return the sorted values, without the permutation
-  that would reorder other buffers. Scans are inclusive.
+- Sorts are ascending. `argsort()` takes at most 2^32 elements. Scans are
+  inclusive.
 - `matmul()` takes two float matrices of one type. It uses no fused
   multiply-add, which halves the peak rate of the GPU. There are no
   reductions by row or column.
