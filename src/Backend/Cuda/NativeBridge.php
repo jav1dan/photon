@@ -38,6 +38,9 @@ use Photon\Runtime\KernelDefinition;
 /** @internal One CUDA context. All native pointers stay inside this binding. */
 final class NativeBridge
 {
+    /** Version of native/include/photon.h. Raise it with every change to the C API. */
+    public const int ABI = 4;
+
     /** @var NativeApi */
     private readonly object $api;
     private readonly CData $context;
@@ -89,14 +92,20 @@ final class NativeBridge
         if ($header === false) {
             throw new BackendUnavailableException('Missing native header');
         }
+        $library = "$root/build/libphoton.so";
         try {
+            // Loading the full header fails on symbols that another version
+            // lacks, so check the version alone first.
+            /** @var NativeApi $probe */
+            $probe = FFI::cdef('int photon_abi_version(void);', $library); // @phpstan-ignore varTag.nativeType (dynamic FFI declarations)
+            $version = $probe->photon_abi_version();
+            if ($version !== self::ABI) {
+                throw new BackendUnavailableException(sprintf('Incompatible PHoton ABI %d, expected %d: rebuild libphoton.so', $version, self::ABI));
+            }
             /** @var NativeApi $api */
-            $api = FFI::cdef($header, "$root/build/libphoton.so"); // @phpstan-ignore varTag.nativeType (dynamic FFI declarations)
+            $api = FFI::cdef($header, $library); // @phpstan-ignore varTag.nativeType (dynamic FFI declarations)
         } catch (FFI\Exception $error) {
             throw new BackendUnavailableException('Cannot load libphoton.so: ' . $error->getMessage(), 0, $error);
-        }
-        if ($api->photon_abi_version() !== 3) {
-            throw new BackendUnavailableException('Incompatible PHoton ABI, rebuild libphoton.so');
         }
         return $binding = $api;
     }

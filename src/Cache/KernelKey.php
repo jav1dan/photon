@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Photon\Cache;
 
+use Photon\Backend\Cuda\NativeBridge;
 use Photon\Codegen\Cuda\BlockGenerator;
 use Photon\Codegen\Cuda\Builtin;
 use Photon\Codegen\Cuda\CompactionGenerator;
@@ -59,7 +60,7 @@ final readonly class KernelKey
             // Element types of buffer parameters. The output type follows the result kind and precision.
             'types' => implode(',', array_map(static fn ($type): string => $type === null ? '-' : $type->name, $types)),
             'backend' => 'cuda',
-            'abi' => '3',
+            'abi' => (string) NativeBridge::ABI,
             'target' => $target,
             'nvrtc' => $nvrtc,
             'flags' => "--gpu-architecture=$target --fmad=false"

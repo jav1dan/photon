@@ -1,6 +1,6 @@
 #pragma once
 
-/* ABI 3. Single-threaded Linux x86-64 CLI. All sizes are element counts
+/* ABI 4. Single-threaded Linux x86-64 CLI. All sizes are element counts
  * unless named bytes. IDs are opaque and belong to their creating context. */
 typedef struct photon_context photon_context;
 typedef unsigned long long photon_id;
