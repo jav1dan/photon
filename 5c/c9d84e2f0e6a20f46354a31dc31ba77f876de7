@@ -1,0 +1,21 @@
+.gitattributes
+  s_e285641037ca7c::t_a5dc8c7b344f94 1-10
+.gitignore
+  s_e285641037ca7c::t_9baca52270a1f3 7
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "5cc9d84e2f0e6a20f46354a31dc31ba77f876de7",
+  "prompts": {},
+  "sessions": {
+    "s_e285641037ca7c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2c80eb41-a29b-4f66-a08d-302557de972d",
+        "model": "unknown"
+      },
+      "human_author": "Javidan Sadygov <jav1dan@live.com>"
+    }
+  }
+}
