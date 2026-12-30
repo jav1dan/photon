@@ -559,6 +559,28 @@ range are acceptable.
 | trig | 3.482 | 1.513 | 2.30× | 40.24× |
 | iterate | 7.072 | 1.679 | 4.21× | 233.58× |
 
+### RTX 3080 Laptop under WSL2
+
+A contributed run of v0.4.0 used the same precision comparison with 20
+repetitions on an Intel Core i9-12900H and GeForce RTX 3080 Laptop (8 GB,
+compute 8.6), WSL2, PHP 8.5.14 and NVRTC 12.6. Times are medians in
+milliseconds for one million elements, and speedups use the plain PHP time
+of the same machine.
+
+| Workload | PHP | Handwritten CUDA | PHoton Float64 | PHoton Float32 | Float64 vs PHP | Float32 vs PHP |
+|---|---:|---:|---:|---:|---:|---:|
+| add | 49.596 | 2.446 | 3.486 | 1.947 | 14.23× | 25.47× |
+| multiply | 52.701 | 2.953 | 3.909 | 1.822 | 13.48× | 28.93× |
+| norm | 58.789 | 2.586 | 3.658 | 1.915 | 16.07× | 30.69× |
+| polynomial | 58.065 | 2.595 | 3.475 | 1.949 | 16.71× | 29.80× |
+| trig | 72.659 | 3.101 | 3.942 | 2.239 | 18.43× | 32.45× |
+| iterate | 478.676 | 5.649 | 6.414 | 2.152 | 74.63× | 222.42× |
+
+Float64 kernels ran 1.2 to 1.5 times faster than on the RTX 3060, but uploads
+took about twice as long, so only `iterate` finished sooner in total. PHP was
+also slower here, which raises the speedups. See the
+[full results](docs/benchmarks/rtx3080-laptop-wsl2-0.4.0.json).
+
 ### Reproduce the sweep
 
 Add `--compare-precision` to include a CUDA `photon_f32` row alongside
@@ -579,7 +601,7 @@ Use `--cpu` for the four CPU baselines. The CLI writes JSON when the run
 finishes. See the [measurement protocol](docs/benchmark-methodology.md)
 for p95, CUDA Events, cold and warm compilation, and the optional 100M run.
 
-The charts come from the [sweep data](docs/benchmarks/rtx3060-0.4.0.json).
+The charts come from the [RTX 3060 sweep data](docs/benchmarks/rtx3060-0.4.0.json).
 Redraw them from a new run with
 `php benchmarks/charts.php benchmark.json docs/images`.
 
