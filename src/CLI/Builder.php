@@ -57,10 +57,12 @@ final class Builder
     {
         // A list runs without a shell, and the process inherits the streams.
         $process = @proc_open($command, [], $pipes);
-        if ($process === false) {
+        // Depending on how PHP starts processes, a missing command fails here
+        // or exits with 127, as in a shell.
+        $status = $process === false ? 127 : proc_close($process);
+        if ($status === 127) {
             throw new PhotonException('Cannot run cmake: install CMake 3.19 or later');
         }
-        $status = proc_close($process);
         if ($status !== 0) {
             throw new PhotonException("cmake failed with exit code $status");
         }
