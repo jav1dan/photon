@@ -561,11 +561,13 @@ range are acceptable.
 
 ### RTX 3080 Laptop under WSL2
 
-A contributed run of v0.4.0 used the same precision comparison with 20
-repetitions on an Intel Core i9-12900H and GeForce RTX 3080 Laptop (8 GB,
-compute 8.6), WSL2, PHP 8.5.14 and NVRTC 12.6. Times are medians in
-milliseconds for one million elements, and speedups use the plain PHP time
-of the same machine.
+[@andreicotaga-ebank](https://github.com/andreicotaga-ebank) ran the same
+precision comparison of v0.4.0 with 20 repetitions on an Intel Core
+i9-12900H and GeForce RTX 3080 Laptop (8 GB, compute 8.6), WSL2, PHP 8.5.14
+and NVRTC 12.6. Times are medians in milliseconds, and speedups use the
+plain PHP time of the same machine.
+
+**RTX 3080 Laptop GPU under WSL2, 1M elements. Not comparable with a desktop RTX 3080.**
 
 | Workload | PHP | Handwritten CUDA | PHoton Float64 | PHoton Float32 | Float64 vs PHP | Float32 vs PHP |
 |---|---:|---:|---:|---:|---:|---:|
