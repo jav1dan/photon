@@ -42,7 +42,7 @@ final class ApplicationTest extends TestCase
             #!/bin/sh
             here=${0%/*}
             for argument; do echo "$argument" >> "$here/log"; done
-            [ ! -e "$here/fail" ] || exit 3
+            [ ! -e "$here/fail" ] || exit "$(cat "$here/fail")"
             [ "$1" != --build ] || : > "$2/libphoton.so"
             SH);
         chmod("$dir/cmake", 0700);
@@ -63,8 +63,11 @@ final class ApplicationTest extends TestCase
             putenv("PHOTON_LIBRARY=$dir/libphoton.so");
             self::assertSame("Built $dir/libphoton.so", (new Application())->run($arguments));
 
-            touch("$dir/fail");
+            file_put_contents("$dir/fail", '3');
             self::assertBuildFails('cmake failed with exit code 3', $arguments);
+            // Some PHP builds report a missing command as exit code 127.
+            file_put_contents("$dir/fail", '127');
+            self::assertBuildFails('install CMake', $arguments);
             putenv("PATH=$dir/missing");
             self::assertBuildFails('install CMake', $arguments);
             putenv('PHOTON_LIBRARY=libphoton.so');
