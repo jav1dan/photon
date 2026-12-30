@@ -497,6 +497,10 @@ final class RangeAnalyzer
         // |a / b| <= |a| / min |b|, and |PHP_INT_MIN| exceeds PHP_INT_MAX by one.
         $smallest = $divisor[0] > 0 ? $divisor[0] : ($divisor[1] < 0 ? -max($divisor[1], -PHP_INT_MAX) : 1);
         $largest = max($value[0] === PHP_INT_MIN ? PHP_INT_MAX : abs($value[0]), abs($value[1]));
+        if ($value[0] === PHP_INT_MIN && $smallest === 1) {
+            // Dividing by one keeps PHP_INT_MIN, and adding one below would yield a float.
+            return self::TOP;
+        }
         $magnitude = min(PHP_INT_MAX, intdiv($largest, $smallest) + ($value[0] === PHP_INT_MIN ? 1 : 0));
         return [-$magnitude, $magnitude];
     }

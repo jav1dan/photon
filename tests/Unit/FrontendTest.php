@@ -458,6 +458,7 @@ final class FrontendTest extends TestCase
         yield 'bytes' => ['return $x * $y * 255 + -$x;', '(#[\Photon\Attributes\UInt8] int $x, #[\Photon\Attributes\UInt8] int $y): int'];
         yield 'signed words' => ['return $x * $y - $x;', '(#[\Photon\Attributes\Int32] int $x, #[\Photon\Attributes\Int32] int $y): int'];
         yield 'remainder' => ['return ($x % 1000) * ($x % 1000) + intdiv($x, 1 << 40) * 7;', '(int $x): int'];
+        yield 'halved quotient' => ['return -intdiv($x, 2);', '(int $x): int'];
         yield 'intrinsics' => ['return \Photon\u32\mul($x, $x) * \Photon\u8\add($x, 1) + \Photon\u64\shr($x, 40);', '(int $x): int'];
         yield 'counter' => ['$s = 0; for ($i = 0; $i < 100; ++$i) { $s = $i * $i + 5; } return $s * 2;', '(int $x): int'];
         yield 'branches' => ['if ($x > 0) { $t = $x & 3; } else { $t = 7; } return $t * 100;', '(int $x): int'];
@@ -488,6 +489,22 @@ final class FrontendTest extends TestCase
     public function testRangesProveIntegerArithmetic(string $body, string $signature): void
     {
         self::assertSame('compute', $this->analyze($body, '', $signature)->function->name->toString());
+    }
+
+    /** @return iterable<string, array{string}> */
+    public static function unprovenQuotients(): iterable
+    {
+        // intdiv(PHP_INT_MIN, 1) is PHP_INT_MIN, whose negation is a float.
+        yield 'negated quotient by one' => ['return -intdiv($x, 1);'];
+        yield 'negated quotient by any int' => ['return -intdiv($x, $y);'];
+        yield 'shifted quotient' => ['return (intdiv($x, 1) >> 1) + (1 << 62) + 1;'];
+    }
+
+    #[DataProvider('unprovenQuotients')]
+    public function testQuotientRangesIncludeTheSmallestInt(string $body): void
+    {
+        $this->expectExceptionMessage('PHT2004');
+        $this->analyze($body, '', '(int $x, int $y): int');
     }
 
     public function testDiagnosticPointsToFailingExpression(): void
